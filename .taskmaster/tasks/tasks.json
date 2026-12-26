@@ -103,7 +103,7 @@
         "description": "Needs, approval, links, one-time consent, referral states, duplicate checks, protection period and disputes.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [
@@ -189,14 +189,14 @@
             "title": "Final checks and review of step 2",
             "description": "Browser tests, mutation checks, review and handover",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 2,
             "parentId": "undefined",
-            "updatedAt": "2026-12-26T05:22:30.286Z"
+            "updatedAt": "2026-12-26T05:26:33.828Z"
           }
         ],
-        "updatedAt": "2026-12-26T05:22:30.286Z"
+        "updatedAt": "2026-12-26T05:26:33.828Z"
       },
       {
         "id": "3",
@@ -357,9 +357,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T05:22:30.287Z",
+      "lastModified": "2026-12-26T05:26:33.829Z",
       "taskCount": 12,
-      "completedCount": 2,
+      "completedCount": 3,
       "tags": [
         "master"
       ]

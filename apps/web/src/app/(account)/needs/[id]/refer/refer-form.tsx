@@ -15,7 +15,7 @@ export function ReferForm({ needId }: { needId: string }) {
         name: text(data, 'name') ? undefined : 'Enter the name.',
         email: emailError(text(data, 'email')),
         phoneNumber:
-          phone && !/^\+[1-9]\d{6,14}$/.test(phone)
+          phone && !/^\+[1-9]\d{7,14}$/.test(phone)
             ? 'Start with + and the country code, for example +91.'
             : undefined,
         permissionConfirmed: data.has('permissionConfirmed')

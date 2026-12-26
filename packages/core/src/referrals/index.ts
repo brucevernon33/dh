@@ -8,7 +8,7 @@ import {
   withActor,
   withContext,
 } from '@dh/db';
-import { and, desc, eq, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { record } from '../audit/index.ts';
 import { isUniqueViolation } from '../database-errors.ts';
@@ -56,6 +56,8 @@ const { disputes, referralCandidates, referralLinks, referrals, users } = schema
 
 /** One error for all cases. Thus, a referrer cannot learn who referred a person. */
 const CANNOT_REFER = 'This person cannot be referred for this need.';
+/** Each sent referral sends an email to a person who did not ask for it. */
+const MAX_SENT_EACH_DAY = 20;
 const email = z.email().max(254);
 const E164 = /^\+[1-9]\d{7,14}$/;
 
@@ -135,6 +137,23 @@ const readOwnUser = async (tx: Tx, userId: string) => {
   return user;
 };
 
+async function checkDailyLimit(tx: Tx, userId: string): Promise<void> {
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`dh.sender:${userId}`}, 0))`,
+  );
+  const sent = await tx.$count(
+    referrals,
+    and(
+      eq(referrals.referrerId, userId),
+      eq(referrals.source, 'direct'),
+      gt(referrals.createdAt, sql`now() - interval '1 day'`),
+    ),
+  );
+  if (sent >= MAX_SENT_EACH_DAY) {
+    throw new ConflictError('You sent too many referrals today. Try again tomorrow.');
+  }
+}
+
 /** Sends a referral. The worker then asks the person for consent. */
 export async function send(
   db: Db,
@@ -165,6 +184,7 @@ export async function send(
     if (own.email === candidate.email || (phoneNumber && own.phoneNumber === phoneNumber)) {
       throw new ValidationError('You cannot refer yourself.');
     }
+    await checkDailyLimit(tx, userId);
     const referral = await insertReferral(
       tx,
       need,

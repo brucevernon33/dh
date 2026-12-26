@@ -177,6 +177,16 @@ describe('referrals', () => {
     expect(await withConsent(database.app, key, (tx) => rows(tx, consent))).toHaveLength(1);
   });
 
+  it('does not let the requester or an administrator change the consent dates', async () => {
+    const { id } = await addReferral(await addNeed(), 'accepted');
+    for (const user of [author, indiaAdmin]) {
+      for (const column of [sql`consented_at`, sql`consent_removed_at`]) {
+        const change = sql`update referrals set ${column} = now() where id = ${id}`;
+        expect(await code(run(user, change))).toBe(DENIED);
+      }
+    }
+  });
+
   it('refuses a new referral that says that the candidate gave consent', async () => {
     const need = await addNeed();
     const insert = (status: string) => sql`insert into referrals (need_id, referrer_id,
@@ -229,5 +239,23 @@ describe('disputes', () => {
     expect(await run(author, decide)).toEqual([]);
     expect(await run(referrer, decide)).toEqual([]);
     expect(await run(indiaAdmin, decide)).toHaveLength(1);
+  });
+
+  it('does not let an administrator decide a dispute in which they are a party', async () => {
+    const own = await addReferral(await addNeed({ author: indiaAdmin }), 'accepted');
+    const sent = await addReferral(await addNeed(), 'accepted');
+    await database.admin.query('update referrals set referrer_id = $1 where id = $2', [
+      indiaAdmin,
+      sent.id,
+    ]);
+    for (const { id } of [own, sent]) {
+      await database.admin.query(
+        `insert into disputes (referral_id, opened_by, opened_as, country_code, reason)
+         values ($1, $2, 'referrer', 'IN', 'No answer')`,
+        [id, referrer],
+      );
+      const decide = sql`update disputes set status = 'resolved' where referral_id = ${id} returning id`;
+      expect(await run(indiaAdmin, decide)).toEqual([]);
+    }
   });
 });

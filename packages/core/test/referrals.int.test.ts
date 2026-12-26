@@ -1,6 +1,6 @@
 import { type ActorIdentity, withContext } from '@dh/db';
 import { addRole, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ConflictError,
   ForbiddenError,
@@ -102,6 +102,8 @@ beforeAll(async () => {
   admin = { userId: adminId, authStrength: 'mfa' };
 });
 afterAll(() => database.drop());
+// The limit for each day counts only the referrals of one test.
+beforeEach(() => query(`update referrals set created_at = created_at - interval '1 day'`));
 
 describe('a need', () => {
   it('starts as a draft that only its author sees, with the currency of its country', async () => {
@@ -335,6 +337,30 @@ describe('a referral', () => {
       [id],
     );
     await send((await publish()).id, input, second);
+  });
+
+  it('does not protect a referral that the person refused', async () => {
+    const input = candidate();
+    await send((await publish()).id, input);
+    await answer(input.email, 'refuse');
+    await send((await publish()).id, input, second);
+  });
+
+  it('permits 20 sent referrals in 24 hours, because each one sends an email', async () => {
+    const need = await publish();
+    const sender = weak(await addUser(database));
+    const results = await Promise.allSettled(
+      Array.from({ length: 22 }, () => send(need.id, candidate(), sender)),
+    );
+    const failed = results.filter((result) => result.status === 'rejected');
+    expect(failed.map((result) => result.reason.message)).toEqual(
+      Array(2).fill('You sent too many referrals today. Try again tomorrow.'),
+    );
+    await query(
+      `update referrals set created_at = now() - interval '25 hours' where referrer_id = $1`,
+      [sender.userId],
+    );
+    await send(need.id, candidate(), sender);
   });
 
   it('refuses a referral of oneself and to oneself (rule 2.7)', async () => {

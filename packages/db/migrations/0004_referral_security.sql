@@ -124,6 +124,7 @@ AS $$
 $$;
 
 -- Tells if a different referrer already referred this person to the same requester (rule 2.16).
+-- A person who refused has no referrer. Thus, nobody can block a person without permission.
 CREATE FUNCTION app.candidate_is_protected(p_need_id uuid, p_key text, p_referrer_id uuid)
   RETURNS boolean
   LANGUAGE sql STABLE SECURITY DEFINER
@@ -137,6 +138,7 @@ AS $$
     WHERE r.candidate_key = p_key
       AND r.referrer_id <> p_referrer_id
       AND r.status <> 'expired'
+      AND NOT (r.status = 'rejected' AND r.consented_at IS NULL)
       AND r.protected_until > now()
       AND CASE WHEN new.organisation_id IS NULL
         THEN old.organisation_id IS NULL AND old.author_id = new.author_id

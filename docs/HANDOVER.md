@@ -5,8 +5,8 @@ Last update: 2026-12-26
 ## Status
 
 Step 1 (Foundation) and task 10 (encryption of contact data) are complete and in pull request 1.
-Step 2 (Referral core) is in progress on the branch `step-2-referral-core`. Its design is `docs/architecture/step-2-referral-core.md`.
-The database, core, worker, API and web parts are complete and committed. The final checks (2.8) remain.
+Step 2 (Referral core) is complete on the branch `step-2-referral-core`. Its design is `docs/architecture/step-2-referral-core.md`.
+Steps 3 to 8 are not started. The branches wait for a merge by the user.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).
@@ -25,11 +25,12 @@ The database, core, worker, API and web parts are complete and committed. The fi
 - The worker sends the emails of the outbox events and closes old referrals. It now needs `CONTACT_DATA_KEY`, `SMTP_URL`, `MAIL_FROM` and `APP_URL`.
 - The web has the pages `/needs`, `/referrals`, `/r/[code]`, `/consent/[token]` and `/admin/disputes`. The home page shows real data.
 - The browser test server also starts the worker. The old `e2e/stub-api.ts` is removed, because the real API replaces it.
-- All unit, integration and browser tests passed.
+- The review added a limit of 20 sent referrals in 24 hours. A referral that the person refused gives no protection now.
+- All unit, integration and browser tests passed. A test failed when each of eight database and code protections was removed.
 
 ## Next steps
 
-1. Subtask 2.8: removal checks of the protections, review, `pnpm db:migrate`, push and CI.
+1. Examine the CI result of the step 2 pull request. Merge pull request 1 first, then the step 2 pull request.
 2. Task 3: money. Write its design in `docs/architecture/` first.
 3. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 

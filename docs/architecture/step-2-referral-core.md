@@ -55,6 +55,8 @@ An approver can return a need to `draft` with a reason. The requester can move e
 
 - One candidate has one referral for each need. An expired referral does not count. A unique index applies this rule to simultaneous requests.
 - The protection period starts when the referral is sent. The default is 180 days. During this time, a different referrer cannot refer the same person to the same requester.
+- A referral that the person refused gives no protection.
+- A referrer can send 20 referrals in 24 hours, because each one sends an email.
 - A lock on the hash of the candidate puts simultaneous first referrals in sequence.
 - The referrer cannot be the author, a member of the organisation of the need, or the candidate. The candidate cannot be the author.
 
