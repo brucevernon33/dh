@@ -1,5 +1,5 @@
-import { envText, isPublic, loadEnv } from '@dh/config';
-import { money } from '@dh/core';
+import { envText, isPublic, isSearchSafe, loadEnv } from '@dh/config';
+import { money, search } from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
 import { contactData } from '@dh/db';
 import { serve } from '@hono/node-server';
@@ -19,12 +19,14 @@ const env = loadEnv(
       CONTACT_DATA_KEY: envText.key256(),
       SMTP_URL: z.url({ protocol: /^smtps?$/ }),
       MAIL_FROM: z.string().min(3),
+      ...envText.searchIndex(),
       PAYMENT_PROVIDER: z.enum(['none', 'test']).default('none'),
     })
     .refine((env) => env.PAYMENT_PROVIDER !== 'test' || !isPublic(env), {
       path: ['PAYMENT_PROVIDER'],
       message: 'production must not use the test provider',
-    }),
+    })
+    .refine(isSearchSafe, { path: ['SEARCH_KEY'], message: 'production needs its own key' }),
 );
 const log = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
 contactData.setContactDataKey(env.CONTACT_DATA_KEY);
@@ -36,6 +38,9 @@ const worker = await startWorker({
     env.PAYMENT_PROVIDER === 'test'
       ? money.createTestProvider(env.APP_URL)
       : money.createNoProvider(),
+  searchIndex: env.SEARCH_URL
+    ? search.createMeilisearch({ url: env.SEARCH_URL, key: env.SEARCH_KEY ?? '' })
+    : null,
   notifications: { appName: env.APP_NAME, baseUrl: env.APP_URL, mailer },
 });
 const server = serve({ fetch: worker.health.fetch, port: env.WORKER_HEALTH_PORT }, ({ port }) =>

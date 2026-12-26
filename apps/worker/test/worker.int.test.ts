@@ -1,4 +1,4 @@
-import { type Email, money, outbox } from '@dh/core';
+import { type Email, money, outbox, type search } from '@dh/core';
 import { contactData, withContext } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
 import { addPlan, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
@@ -20,6 +20,16 @@ const notifications = {
   },
 };
 const provider = money.createTestProvider('http://localhost:3000');
+let indexed = new Set<string>();
+const searchIndex: search.SearchIndex = {
+  search: async () => [],
+  put: async (documents) => {
+    for (const { id } of documents) indexed.add(id);
+  },
+  remove: async (ids) => {
+    for (const id of ids) indexed.delete(id);
+  },
+};
 const lines: string[] = [];
 const write = (data: object, message: string) => void lines.push(JSON.stringify([message, data]));
 const log = { info: write, error: write };
@@ -46,6 +56,7 @@ const start = async () => {
     log,
     notifications,
     provider,
+    searchIndex,
     pollMilliseconds: 20,
   });
   return worker;
@@ -219,6 +230,7 @@ it('is not ready if the database does not operate', async () => {
     log,
     notifications,
     provider,
+    searchIndex,
     pollMilliseconds: 20,
   });
   try {
@@ -231,3 +243,45 @@ it('is not ready if the database does not operate', async () => {
     await running.stop();
   }
 });
+
+it('puts a new need in the search index, sends alerts, and removes a closed need', async () => {
+  const [author, reader] = [
+    await addUser(database),
+    await addUser(database, { email: 'alert@example.com' }),
+  ];
+  const add = async (status: string) => {
+    const need = await database.admin.query(
+      `insert into needs (author_id, type, title, description, category, country_code, reward_type,
+         success_fee, currency, success_conditions, ends_at, status, payment_confirmed_at, published_at)
+       values ($1, 'job', 'A need', 'Text', 'Software', 'IN', 'success', 1000, 'INR', 'Done',
+         now() + interval '30 days', $2, now(), now()) returning id`,
+      [author, status],
+    );
+    return need.rows[0].id as string;
+  };
+  const send = (topic: 'need.published' | 'need.closed', needId: string) =>
+    withContext(database.app, 'system', (tx) =>
+      outbox.enqueue(tx, { topic, payload: { needId }, idempotencyKey: `${topic}:${needId}` }),
+    );
+  await database.admin.query(
+    `insert into saved_searches (user_id, name, filters) values ($1, 'Jobs', '{"type":"job"}')`,
+    [reader],
+  );
+  indexed = new Set();
+  const old = await add('published');
+  await start();
+  // The worker fills the index when it starts.
+  await vi.waitFor(() => expect(indexed).toContain(old), 5000);
+
+  const needId = await add('published');
+  await send('need.published', needId);
+  await vi.waitFor(() => expect(indexed).toContain(needId), 10_000);
+  await vi.waitFor(
+    () => expect(emails.map((email) => email.to)).toEqual(['alert@example.com']),
+    10_000,
+  );
+
+  await database.admin.query(`update needs set status = 'closed' where id = $1`, [needId]);
+  await send('need.closed', needId);
+  await vi.waitFor(() => expect(indexed).not.toContain(needId), 10_000);
+}, 40_000);

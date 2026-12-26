@@ -17,16 +17,6 @@ export function addReferralRoutes(
   app.openapi(
     createRoute({
       method: 'get',
-      path: '/api/v1/needs',
-      ...signedIn,
-      request: { query: schemas.needsQuery },
-      responses: { 200: many(schemas.need), ...errors },
-    }),
-    async (c) => c.json(wirePage(await needs.list(db, c.get('actor'), c.req.valid('query'))), 200),
-  );
-  app.openapi(
-    createRoute({
-      method: 'get',
       path: '/api/v1/me/needs',
       ...signedIn,
       request: { query: schemas.pageQuery },

@@ -1,4 +1,4 @@
-import { envText, isPublic, loadEnv } from '@dh/config';
+import { envText, isPublic, isSearchSafe, loadEnv } from '@dh/config';
 import { z } from 'zod';
 
 const LOCAL_SECRET = /local-only|replace-this/i;
@@ -19,6 +19,8 @@ const apiEnv = z
     SMTP_URL: z.url({ protocol: /^smtps?$/ }),
     MAIL_FROM: z.string().min(3),
     SMS_ADAPTER: z.enum(['none', 'console']).default('none'),
+    ...envText.searchIndex(),
+    ...envText.aiKeys(),
     /** `test` moves no money. Stripe and Razorpay come later (task 13). */
     PAYMENT_PROVIDER: z.enum(['none', 'test']).default('none'),
   })
@@ -36,6 +38,7 @@ const apiEnv = z
     if (env.SMS_ADAPTER === 'console') {
       refuse('SMS_ADAPTER', 'production must not write codes to the log');
     }
+    if (!isSearchSafe(env)) refuse('SEARCH_KEY', 'production needs its own key');
     if (env.PAYMENT_PROVIDER === 'test') {
       refuse('PAYMENT_PROVIDER', 'production must not use the test provider');
     }
@@ -49,6 +52,7 @@ const apiEnv = z
     ...env,
     trustedOrigins: [...new Set([env.APP_URL, ...env.TRUSTED_ORIGINS])],
     rateLimit: env.AUTH_RATE_LIMIT === 'on',
+    isPublic: isPublic(env),
   }));
 
 export type ApiEnv = z.output<typeof apiEnv>;

@@ -30,6 +30,7 @@ export const PERMISSIONS = [
   'payments.manage',
   'prices.read',
   'prices.update',
+  'assistant.update',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -121,7 +122,10 @@ export type NeedInput = {
   description: string;
   category: string;
   countryCode: string;
+  /** A place gives the city. Without a place, `city` is free text. */
+  placeId?: string | null | undefined;
   city?: string | null | undefined;
+  locality?: string | null | undefined;
   remote: boolean;
   rewardType: RewardType;
   /** Fees are in the smallest unit of the currency, for example paise or cents. */
@@ -132,16 +136,32 @@ export type NeedInput = {
   endsAt: IsoDateTime;
 };
 
+export type Score = {
+  completed: number;
+  successful: number;
+  reviews: number;
+  stars: number | null;
+  /** From 0 to 100. `null`: less than five results, thus the profile is new. */
+  score: number | null;
+};
+/** One person or one organisation. */
+export type Subject = { kind: 'person' | 'organisation'; id: string };
+export type Profile = Subject & { name: string; score: Score };
+
 export type Need = {
   id: string;
   organisationId: string | null;
+  requester: Subject & { score: Score };
   requesterName: string;
   type: NeedType;
   title: string;
   description: string;
   category: string;
   countryCode: string;
+  placeId: string | null;
+  state: string | null;
   city: string | null;
+  locality: string | null;
   remote: boolean;
   rewardType: RewardType;
   acceptedFee: number | null;
@@ -424,6 +444,8 @@ export const AUDIT_ACTIONS = [
   'referral.expired',
   'dispute.opened',
   'dispute.resolved',
+  'review.created',
+  'review.appealed',
   'payment.refunded',
   'payment.reversed',
   'payout.requested',
@@ -432,6 +454,7 @@ export const AUDIT_ACTIONS = [
   'price.proposed',
   'price.approved',
   'price.cancelled',
+  'assistant.updated',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -462,6 +485,7 @@ export type ApiErrorCode =
   | 'LAST_SUPERADMIN'
   | 'PLAN_REQUIRED'
   | 'PAYLOAD_TOO_LARGE'
+  | 'TOO_MANY_REQUESTS'
   | 'INTERNAL_ERROR'
   | 'NETWORK_ERROR';
 
@@ -476,10 +500,81 @@ export type ListUsersQuery = PageQuery & {
   country?: string | undefined;
   status?: UserStatus | undefined;
 };
-export type ListNeedsQuery = PageQuery & {
+export type SearchFilters = {
+  words?: string | undefined;
   type?: NeedType | undefined;
+  category?: string | undefined;
   country?: string | undefined;
+  state?: string | undefined;
+  city?: string | undefined;
+  locality?: string | undefined;
+  /** The center of a search with `distanceKm`. */
+  placeId?: string | undefined;
+  distanceKm?: number | undefined;
   remote?: boolean | undefined;
+  /** In the smallest unit of the currency of `country`. */
+  minReward?: number | undefined;
+  publishedDays?: number | undefined;
+  /** From 1 to 100. */
+  minScore?: number | undefined;
+};
+export type ListNeedsQuery = PageQuery & SearchFilters;
+export type Place = {
+  id: string;
+  countryCode: string;
+  state: string;
+  city: string;
+  timeZone: string;
+};
+export type SavedSearch = {
+  id: string;
+  name: string;
+  filters: SearchFilters;
+  /** True: an email tells the person about each new need. */
+  alerts: boolean;
+  createdAt: IsoDateTime;
+};
+
+export type Review = {
+  id: string;
+  stars: number;
+  body: string;
+  reply: string | null;
+  repliedAt: IsoDateTime | null;
+  writtenBy: 'referrer' | 'requester';
+  /** The state of the appeal of the signed-in user. */
+  appeal: 'open' | 'resolved' | null;
+  createdAt: IsoDateTime;
+  permissions: { reply: boolean; appeal: boolean };
+};
+export type ReferralReviews = {
+  items: Review[];
+  canReview: boolean;
+  referrer: Subject & { score: Score };
+};
+
+export const AI_PROVIDERS = ['anthropic', 'openai', 'groq', 'azure', 'bedrock', 'custom'] as const;
+export type AiProvider = (typeof AI_PROVIDERS)[number];
+/** A proposal of the assistant. The person changes it and saves it. */
+export type DraftProposal = {
+  type: NeedType;
+  title: string;
+  description: string;
+  category: string;
+  remote: boolean;
+  successConditions: string;
+};
+export type AssistantInput = {
+  provider: AiProvider;
+  model: string;
+  /** Only for `azure`, `bedrock` and `custom`. */
+  endpoint: string | null;
+  isEnabled: boolean;
+};
+export type AssistantSettings = {
+  /** The providers that have a key on the server. */
+  providers: AiProvider[];
+  current: (AssistantInput & { updatedByName: string | null; createdAt: IsoDateTime }) | null;
 };
 export type ListDisputesQuery = PageQuery & { status?: Dispute['status'] | undefined };
 export type ListAuditQuery = PageQuery & {
@@ -588,9 +683,47 @@ export function createApiClient(options: ApiClientOptions = {}) {
       create: (body: CreateOrganisationInput) =>
         request<Organisation>('POST', '/organisations', { body }),
     },
+    /** The cities of a country. Public data. */
+    places: (country: string) => request<Place[]>('GET', '/places', { query: { country } }),
+    searches: {
+      list: () => request<SavedSearch[]>('GET', '/me/searches'),
+      create: (body: { name: string; filters: SearchFilters; alerts: boolean }) =>
+        request<SavedSearch>('POST', '/me/searches', { body }),
+      setAlerts: (searchId: string, alerts: boolean) =>
+        request<SavedSearch>('PATCH', `/me/searches/${id(searchId)}`, { body: { alerts } }),
+      remove: (searchId: string) =>
+        request<{ id: string }>('DELETE', `/me/searches/${id(searchId)}`),
+    },
+    reviews: {
+      forReferral: (referralId: string) =>
+        request<ReferralReviews>('GET', `/referrals/${id(referralId)}/reviews`),
+      create: (referralId: string, body: { stars: number; body: string }) =>
+        request<Review>('POST', `/referrals/${id(referralId)}/reviews`, { body }),
+      reply: (reviewId: string, reply: string) =>
+        request<Review>('POST', `/reviews/${id(reviewId)}/reply`, { body: { reply } }),
+      /** Asks an administrator to examine the review. */
+      appeal: (reviewId: string, reason: string) =>
+        request<Review>('POST', `/reviews/${id(reviewId)}/appeal`, { body: { reason } }),
+    },
+    profiles: {
+      get: (subject: Subject) =>
+        request<Profile>('GET', `/profiles/${subject.kind}/${id(subject.id)}`),
+      reviews: (subject: Subject, query: PageQuery = {}) =>
+        request<Review[]>('GET', `/profiles/${subject.kind}/${id(subject.id)}/reviews`, { query }),
+    },
+    assistant: {
+      status: () => request<{ available: boolean }>('GET', '/assistant'),
+      draft: (text: string) =>
+        request<DraftProposal>('POST', '/assistant/draft', { body: { text } }),
+      /** Changes a normal question into filters. */
+      question: (text: string) =>
+        request<SearchFilters>('POST', '/assistant/question', { body: { text } }),
+    },
     needs: {
       list: (query: ListNeedsQuery = {}) => request<Need[]>('GET', '/needs', { query }),
       mine: (query: PageQuery = {}) => request<Need[]>('GET', '/me/needs', { query }),
+      /** Public needs with almost the same text. */
+      similar: (needId: string) => request<Need[]>('GET', `/needs/${id(needId)}/similar`),
       get: (needId: string) => request<Need>('GET', `/needs/${id(needId)}`),
       create: (body: NeedInput) => request<Need>('POST', '/needs', { body }),
       update: (needId: string, body: NeedInput) =>
@@ -668,6 +801,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<ConsentView>('POST', `/consent/${id(token)}`, { body }),
     },
     admin: {
+      assistant: {
+        get: () => request<AssistantSettings>('GET', '/admin/assistant'),
+        update: (body: AssistantInput) =>
+          request<AssistantSettings>('PUT', '/admin/assistant', { body }),
+      },
       disputes: {
         list: (query: ListDisputesQuery = {}) =>
           request<AdminDispute[]>('GET', '/admin/disputes', { query }),

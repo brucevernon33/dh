@@ -33,13 +33,15 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
-      - name: Start PostgreSQL and Mailpit
-        run: docker compose up -d --wait --build
+      - name: Start PostgreSQL, Mailpit and Meilisearch
+        run: docker compose --profile search up -d --wait --build
       - name: Run the database commands
         env:
           DATABASE_OWNER_URL: postgres://dh_owner:dh_owner_local@localhost:5432/dh
         run: pnpm db:migrate && pnpm db:seed
       - run: pnpm test:integration
+        env:
+          TEST_MEILI_URL: http://127.0.0.1:7700
       - run: pnpm --filter @dh/web exec playwright install --with-deps chromium
       - run: pnpm test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

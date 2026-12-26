@@ -8,12 +8,15 @@ import {
   type AdminPrice,
   type AdminRole,
   type AdminUser,
+  AI_PROVIDERS,
+  type AssistantSettings,
   AUDIT_ACTIONS,
   type AuditEvent,
   type Checkout,
   type ConsentView,
   type Country,
   type Dispute,
+  type DraftProposal,
   type Earnings,
   type Me,
   NEED_TYPES,
@@ -25,14 +28,21 @@ import {
   type Payout,
   PERMISSIONS,
   PLATFORM_ROLES,
+  type Place,
   type Plan,
   type Price,
+  type Profile,
   REFERRAL_ACTIONS,
   REFERRAL_STATUSES,
   REWARD_TYPES,
   type Referral,
   type ReferralLink,
+  type ReferralReviews,
+  type Review,
   type Reward,
+  type SavedSearch,
+  type Score,
+  type SearchFilters,
   type SessionSummary,
   type TestCheckout,
 } from './client/index.ts';
@@ -168,18 +178,35 @@ export const auditEvent = z
 
 const needType = z.enum(NEED_TYPES);
 const rewardType = z.enum(REWARD_TYPES);
+const score = z
+  .object({
+    completed: count,
+    successful: count,
+    reviews: count,
+    stars: z.number().nullable(),
+    score: count.max(100).nullable(),
+  })
+  .openapi('Score') satisfies z.ZodType<Score>;
+const subject = z.object({ kind: z.enum(['person', 'organisation']), id });
+export const profile = subject
+  .extend({ name: z.string(), score })
+  .openapi('Profile') satisfies z.ZodType<Profile>;
 const fee = z.int().positive().nullable();
 export const need = z
   .object({
     id,
     organisationId: id.nullable(),
     requesterName: z.string(),
+    requester: subject.extend({ score }),
     type: needType,
     title: z.string(),
     description: z.string(),
     category: z.string(),
     countryCode,
+    placeId: id.nullable(),
+    state: z.string().nullable(),
     city: z.string().nullable(),
+    locality: z.string().nullable(),
     remote: z.boolean(),
     rewardType,
     acceptedFee: fee,
@@ -202,6 +229,85 @@ export const need = z
     }),
   })
   .openapi('Need') satisfies z.ZodType<Need>;
+
+export const place = z
+  .object({ id, countryCode, state: z.string(), city: z.string(), timeZone: z.string() })
+  .openapi('Place') satisfies z.ZodType<Place>;
+/** The core examines the values and the combinations. */
+export const searchFilters = z
+  .strictObject({
+    words: z.string().max(300).optional(),
+    type: needType.optional(),
+    category: z.string().max(300).optional(),
+    country: countryCode.optional(),
+    state: z.string().max(300).optional(),
+    city: z.string().max(300).optional(),
+    locality: z.string().max(300).optional(),
+    placeId: z.string().max(36).optional(),
+    distanceKm: z.number().optional(),
+    remote: z.boolean().optional(),
+    minReward: z.number().optional(),
+    publishedDays: z.number().optional(),
+    minScore: z.number().optional(),
+  })
+  .openapi('SearchFilters') satisfies z.ZodType<SearchFilters>;
+export const savedSearch = z
+  .object({
+    id,
+    name: z.string(),
+    filters: searchFilters,
+    alerts: z.boolean(),
+    createdAt: time,
+  })
+  .openapi('SavedSearch') satisfies z.ZodType<SavedSearch>;
+export const review = z
+  .object({
+    id,
+    stars: z.int().min(1).max(5),
+    body: z.string(),
+    reply: z.string().nullable(),
+    repliedAt: time.nullable(),
+    writtenBy: z.enum(['referrer', 'requester']),
+    appeal: z.enum(['open', 'resolved']).nullable(),
+    createdAt: time,
+    permissions: z.object({ reply: z.boolean(), appeal: z.boolean() }),
+  })
+  .openapi('Review') satisfies z.ZodType<Review>;
+export const referralReviews = z.object({
+  items: z.array(review),
+  canReview: z.boolean(),
+  referrer: subject.extend({ score }),
+}) satisfies z.ZodType<ReferralReviews>;
+export const draftProposal = z
+  .object({
+    type: needType,
+    title: z.string(),
+    description: z.string(),
+    category: z.string(),
+    remote: z.boolean(),
+    successConditions: z.string(),
+  })
+  .openapi('DraftProposal') satisfies z.ZodType<DraftProposal>;
+export const assistantStatus = z.object({ available: z.boolean() });
+const aiProvider = z.enum(AI_PROVIDERS);
+export const assistantInput = z.strictObject({
+  provider: aiProvider,
+  model: z.string().max(200),
+  endpoint: z.string().max(500).nullable(),
+  isEnabled: z.boolean(),
+});
+export const assistantSettings = z
+  .object({
+    providers: z.array(aiProvider),
+    current: z
+      .object({
+        ...assistantInput.shape,
+        updatedByName: z.string().nullable(),
+        createdAt: time,
+      })
+      .nullable(),
+  })
+  .openapi('AssistantSettings') satisfies z.ZodType<AssistantSettings>;
 
 const referralStatus = z.enum(REFERRAL_STATUSES);
 const party = z.enum(['requester', 'referrer', 'candidate', 'administrator', 'system']);
@@ -431,15 +537,30 @@ export const newRole = z.strictObject({
 });
 export const countryChange = z.strictObject({ status: countryStatus, reason });
 
+const number = z.coerce.number().optional();
 export const needsQuery = z.strictObject({
   ...page,
-  type: needType.optional(),
-  country: countryCode.optional(),
+  ...searchFilters.shape,
+  distanceKm: number,
+  minReward: number,
+  publishedDays: number,
+  minScore: number,
   remote: z
     .enum(['true', 'false'])
     .transform((value) => value === 'true')
     .optional(),
 });
+export const placesQuery = z.strictObject({ country: countryCode });
+export const profileParam = z.object({ kind: subject.shape.kind, id: z.string() });
+export const newSavedSearch = z.strictObject({
+  name: z.string().max(200),
+  filters: searchFilters,
+  alerts: z.boolean(),
+});
+export const savedSearchChange = z.strictObject({ alerts: z.boolean() });
+export const newReview = z.strictObject({ stars: z.number(), body: z.string().max(10_000) });
+export const replyBody = z.strictObject({ reply: z.string().max(10_000) });
+export const assistantText = z.strictObject({ text: z.string().max(10_000) });
 export const disputesQuery = z.strictObject({ ...page, status: disputeStatus.optional() });
 export const tokenParam = z.object({ token: z.string().max(100) });
 export const linkParam = z.object({ code: z.string().max(100) });
@@ -454,7 +575,9 @@ export const needInput = z.strictObject({
   description: text,
   category: text,
   countryCode,
+  placeId: z.string().nullable().optional(),
   city: text.nullable().optional(),
+  locality: text.nullable().optional(),
   remote: z.boolean(),
   rewardType,
   acceptedFee: feeInput,

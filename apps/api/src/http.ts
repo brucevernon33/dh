@@ -27,6 +27,7 @@ const STATUS = {
   LAST_SUPERADMIN: 409,
   PLAN_REQUIRED: 402,
   PAYLOAD_TOO_LARGE: 413,
+  TOO_MANY_REQUESTS: 429,
   INTERNAL_ERROR: 500,
 } as const satisfies Record<Exclude<ApiErrorCode, 'NETWORK_ERROR'> | DomainError['code'], number>;
 

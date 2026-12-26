@@ -1,4 +1,4 @@
-import { createIdentity, money, safeError } from '@dh/core';
+import { assistant, createIdentity, money, safeError, search } from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
 import { closeDb, contactData, createDb } from '@dh/db';
 import { serve } from '@hono/node-server';
@@ -39,6 +39,20 @@ const app = createApp({
     env.PAYMENT_PROVIDER === 'test'
       ? money.createTestProvider(env.APP_URL)
       : money.createNoProvider(),
+  searchIndex: env.SEARCH_URL
+    ? search.createMeilisearch({ url: env.SEARCH_URL, key: env.SEARCH_KEY ?? '' })
+    : null,
+  connector: assistant.createConnector({
+    keys: {
+      anthropic: env.AI_ANTHROPIC_KEY,
+      openai: env.AI_OPENAI_KEY,
+      groq: env.AI_GROQ_KEY,
+      azure: env.AI_AZURE_KEY,
+      bedrock: env.AI_BEDROCK_KEY,
+      custom: env.AI_CUSTOM_KEY,
+    },
+    allowLocal: !env.isPublic,
+  }),
   appName: env.APP_NAME,
   trustedOrigins: env.trustedOrigins,
   trustedProxies: env.TRUSTED_PROXIES,
