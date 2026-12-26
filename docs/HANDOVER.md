@@ -30,7 +30,7 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 ## Next steps
 
 1. Merge the pull requests in sequence, from step 1 to step 5.
-2. Continue step 6 with task 6.1. The design is in `docs/architecture/step-6-partners.md`. Then steps 7 and 8.
+2. Continue step 6 with task 6.2 (partner tables). Task 6.1, the design, is done. The design is in `docs/architecture/step-6-partners.md`. Then steps 7 and 8.
 3. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
 4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
