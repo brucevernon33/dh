@@ -13,6 +13,20 @@ const METADATA_KEYS = {
   'country.updated': ['from', 'to', 'reason'],
   'organisation.created': [],
   'admin.bootstrapped': ['role'],
+  'need.submitted': [],
+  'need.published': [],
+  'need.returned': ['reason'],
+  'need.closed': [],
+  'referral.sent': [],
+  'referral.consented': [],
+  'referral.consent_removed': [],
+  'referral.accepted': [],
+  'referral.started': [],
+  'referral.succeeded': [],
+  'referral.rejected': ['reason'],
+  'referral.expired': [],
+  'dispute.opened': ['reason'],
+  'dispute.resolved': ['decidedFor', 'reason'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof METADATA_KEYS;
@@ -24,10 +38,11 @@ export type AuditMetadata<Action extends AuditAction = AuditAction> = {
 };
 
 export type AuditEventInput<Action extends AuditAction = AuditAction> = {
-  /** `null` means that the system did the action. */
+  /** `null` means that the system did the action, or a referred person without an account. */
   actorUserId: string | null;
+  actorType?: 'candidate';
   action: Action;
-  targetType: 'user' | 'country' | 'organisation';
+  targetType: 'user' | 'country' | 'organisation' | 'need' | 'referral' | 'dispute';
   targetId: string;
   countryCode: string | null;
   requestId: string | null;
@@ -70,7 +85,7 @@ export async function record<Action extends AuditAction>(
   await tx.insert(schema.auditEvents).values({
     id,
     actorUserId: event.actorUserId,
-    actorType: event.actorUserId === null ? 'system' : 'user',
+    actorType: event.actorType ?? (event.actorUserId === null ? 'system' : 'user'),
     action: event.action,
     targetType: event.targetType,
     targetId: event.targetId,

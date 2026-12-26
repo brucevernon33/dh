@@ -1,4 +1,4 @@
-import { outbox, safeError } from '@dh/core';
+import { notifications, outbox, referrals, safeError } from '@dh/core';
 import { closeDb, createDb } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
 import { sql } from 'drizzle-orm';
@@ -9,13 +9,22 @@ export type Log = {
   info(data: object, message: string): void;
   error(data: object, message: string): void;
 };
-export type WorkerOptions = { databaseUrl: string; log: Log; pollMilliseconds?: number };
+export type WorkerOptions = {
+  databaseUrl: string;
+  log: Log;
+  notifications: notifications.NotificationOptions;
+  pollMilliseconds?: number;
+};
 export type Worker = { health: Hono; stop(): Promise<void> };
 
 const BATCH = 100;
 const LONGEST_WAIT = 30_000;
+const EXPIRY_INTERVAL = 60_000;
 
-/** Moves the outbox events to the queue until `stop` is called. */
+/**
+ * Moves the outbox events to the queue, sends the messages of the events and closes old referrals,
+ * until `stop` is called.
+ */
 export async function startWorker(options: WorkerOptions): Promise<Worker> {
   const { databaseUrl, log, pollMilliseconds = 1000 } = options;
   const onError = (error: Error) => log.error({ error: safeError(error) }, 'A connection failed.');
@@ -31,6 +40,19 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   });
   boss.on('error', onError);
   await boss.start();
+  await boss.work<outbox.OutboxEvent>(DOMAIN_EVENTS_QUEUE, async (jobs) => {
+    for (const { data: event } of jobs) {
+      try {
+        await notifications.deliver(db, event, options.notifications);
+      } catch (error) {
+        log.error(
+          { eventId: event.id, topic: event.topic, error: safeError(error) },
+          'A message did not go out. The queue tries again.',
+        );
+        throw error;
+      }
+    }
+  });
 
   let isHealthy = false;
   let failures = 0;
@@ -78,8 +100,23 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
       stopping.signal.addEventListener('abort', done);
     });
 
+  let nextExpiry = 0;
+  async function expireReferrals(): Promise<void> {
+    if (Date.now() < nextExpiry) return;
+    nextExpiry = Date.now() + EXPIRY_INTERVAL;
+    try {
+      const expired = await referrals.expireOverdue(db);
+      if (expired > 0) log.info({ expired }, 'Old referrals are closed.');
+    } catch (error) {
+      log.error({ error: safeError(error) }, 'The worker cannot close old referrals.');
+    }
+  }
+
   async function run(): Promise<void> {
-    while (!stopping.signal.aborted) await wait(await publishBatch());
+    while (!stopping.signal.aborted) {
+      await expireReferrals();
+      await wait(await publishBatch());
+    }
   }
   const running = run();
 

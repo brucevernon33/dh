@@ -60,7 +60,7 @@ An approver can return a need to `draft` with a reason. The requester can move e
 
 ## Disputes
 
-- The referrer or the requester can open one dispute for each referral, after consent. The time limit is 30 days after the last state change.
+- The referrer or the requester can open one dispute for each referral, after the decision of the requester. The time limit is 30 days after the last state change.
 - An administrator with `disputes.resolve` in the country of the need decides for the requester or the referrer. The decision changes the referral to `rejected` or `successful`.
 
 ## HTTP API
@@ -71,7 +71,7 @@ All endpoints need a session, except the consent endpoints.
 - `POST /api/v1/needs`, `PUT /api/v1/needs/:id`.
 - `POST /api/v1/needs/:id/submit`, `/approve`, `/return`, `/close`, `/link`.
 - `POST|GET /api/v1/needs/:id/referrals`, `GET /api/v1/me/referrals`, `GET /api/v1/referrals/:id`.
-- `POST /api/v1/referrals/:id/accept`, `/progress`, `/succeed`, `/reject`, `/dispute`.
+- `POST /api/v1/referrals/:id/accept`, `/start`, `/succeed`, `/reject`, `/dispute`, `/remove-consent`.
 - `GET /api/v1/links/:code`, `POST /api/v1/links/:code/respond`.
 - `GET /api/v1/consent/:token`, `POST /api/v1/consent/:token/code`, `POST /api/v1/consent/:token`. No session.
 - `GET /api/v1/admin/disputes`, `POST /api/v1/admin/disputes/:id/resolve`.
@@ -82,3 +82,11 @@ All endpoints need a session, except the consent endpoints.
 - An opportunity without a need (2.3): step 4, with leads in search.
 - Payments, plans, free action and earnings (2.14, 2.17): step 3.
 - Invitations for organisation members: before release. The first member is the owner.
+
+## Worker
+
+- The worker moves the outbox events to the `domain-events` queue, and reads that queue. `notifications.deliver` sends the emails of an event one time for each recipient.
+- If the mail server fails, the queue tries the event again. The log contains no address.
+- The worker closes old referrals one time each minute.
+- The worker needs `CONTACT_DATA_KEY`, `SMTP_URL`, `MAIL_FROM` and `APP_URL`.
+- The API log replaces the consent token and the link code with `[token]`.

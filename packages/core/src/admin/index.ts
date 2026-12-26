@@ -7,6 +7,12 @@ export {
   listCountries,
   updateCountry,
 } from './countries.ts';
+export {
+  type AdminDispute,
+  type ListDisputesInput,
+  listDisputes,
+  resolveDispute,
+} from './disputes.ts';
 export { type AdminOverview, overview } from './overview.ts';
 export { type AdminRole, type GrantRoleInput, grantRole, listRoles, revokeRole } from './roles.ts';
 export {

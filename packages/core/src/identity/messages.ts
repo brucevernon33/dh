@@ -25,7 +25,7 @@ type Content = {
  * Do not put the name of the user in an email. A person can sign up with the address of a
  * different person, and can write a message or a link in the name.
  */
-function email({ to, subject, lines, link }: Content): Email {
+export function composeEmail({ to, subject, lines, link }: Content): Email {
   const text = [...lines, ...(link ? [`${link.label}: ${link.url}`] : [])].join('\n\n');
   const paragraphs = lines.map((line) => `<p>${escapeHtml(line)}</p>`).join('');
   const button = link
@@ -40,7 +40,7 @@ function email({ to, subject, lines, link }: Content): Email {
 }
 
 export const verificationEmail = (appName: string, to: string, url: string) =>
-  email({
+  composeEmail({
     to,
     subject: `Verify your email address for ${appName}`,
     lines: [
@@ -51,7 +51,7 @@ export const verificationEmail = (appName: string, to: string, url: string) =>
   });
 
 export const resetPasswordEmail = (appName: string, to: string, url: string) =>
-  email({
+  composeEmail({
     to,
     subject: `Set a new password for ${appName}`,
     lines: [
@@ -62,7 +62,7 @@ export const resetPasswordEmail = (appName: string, to: string, url: string) =>
   });
 
 export const existingAccountEmail = (appName: string, to: string, url: string) =>
-  email({
+  composeEmail({
     to,
     subject: `You already have an account for ${appName}`,
     lines: [

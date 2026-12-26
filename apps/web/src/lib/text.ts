@@ -69,6 +69,20 @@ export const auditNames: Record<AuditAction, string> = {
   'country.updated': 'Changed a country',
   'organisation.created': 'Created an organisation',
   'admin.bootstrapped': 'Set up the first superadmin',
+  'need.submitted': 'Sent a need for approval',
+  'need.published': 'Published a need',
+  'need.returned': 'Returned a need to its author',
+  'need.closed': 'Closed a need',
+  'referral.sent': 'Sent a referral',
+  'referral.consented': 'Gave consent to a referral',
+  'referral.consent_removed': 'Removed consent from a referral',
+  'referral.accepted': 'Accepted a referral',
+  'referral.started': 'Started the work of a referral',
+  'referral.succeeded': 'Confirmed the result of a referral',
+  'referral.rejected': 'Rejected a referral',
+  'referral.expired': 'Closed an old referral',
+  'dispute.opened': 'Opened a dispute',
+  'dispute.resolved': 'Decided a dispute',
 };
 
 export const statusTone = {

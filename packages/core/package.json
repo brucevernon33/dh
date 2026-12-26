@@ -8,6 +8,11 @@
       "dh-source": "./src/index.ts",
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./mail": {
+      "dh-source": "./src/mail.ts",
+      "types": "./dist/mail.d.ts",
+      "default": "./dist/mail.js"
     }
   },
   "scripts": {
@@ -23,6 +28,10 @@
     "@dh/db": "workspace:*",
     "better-auth": "1.7.31",
     "drizzle-orm": "0.45.4",
+    "nodemailer": "11.1.0",
     "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "8.0.2"
   }
 }

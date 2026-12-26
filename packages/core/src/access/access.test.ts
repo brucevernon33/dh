@@ -21,7 +21,13 @@ const allowed = (who: Actor, countryCode: string | null) =>
   PERMISSIONS.filter((permission) => can(who, permission, { countryCode }));
 
 const MODERATOR: Permission[] = ['admin.panel.view', 'users.read', 'organisations.read'];
-const ADMIN: Permission[] = [...MODERATOR, 'users.suspend', 'audit.read'];
+const ADMIN: Permission[] = [
+  ...MODERATOR,
+  'users.suspend',
+  'audit.read',
+  'disputes.read',
+  'disputes.resolve',
+];
 const sorted = (list: Permission[]) =>
   PERMISSIONS.filter((permission) => list.includes(permission));
 

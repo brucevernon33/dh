@@ -1,0 +1,168 @@
+import { type Db, schema, type Tx, withContext } from '@dh/db';
+import { eq } from 'drizzle-orm';
+import type { Email, Mailer } from '../identity/messages.ts';
+import type { OutboxEvent } from '../outbox/index.ts';
+import { consentToken } from '../referrals/shared.ts';
+import { consentRequestEmail, noticeEmail } from './messages.ts';
+
+const { eventDeliveries, needs, referralCandidates, referrals, users } = schema;
+
+export type NotificationOptions = { appName: string; baseUrl: string; mailer: Mailer };
+
+const CONSUMER = 'email';
+
+/** `to` tells which party gets the message. */
+type Rule = { to: ('referrer' | 'requester' | 'candidate')[]; subject: string; line: string };
+const REFERRAL_RULES: Record<string, Rule> = {
+  'referral.consented': {
+    to: ['requester', 'referrer'],
+    subject: 'A referral has consent',
+    line: 'The referred person gave consent. The requester has 30 days to answer.',
+  },
+  'referral.accepted': {
+    to: ['referrer', 'candidate'],
+    subject: 'A referral is accepted',
+    line: 'The requester accepted the referral.',
+  },
+  'referral.succeeded': {
+    to: ['referrer', 'candidate'],
+    subject: 'A referral is successful',
+    line: 'The requester confirmed the success of the referral.',
+  },
+  'referral.rejected': {
+    to: ['referrer', 'candidate'],
+    subject: 'A referral ended',
+    line: 'The referral is rejected. The page shows the reason, if there is one.',
+  },
+  'referral.expired': {
+    to: ['referrer', 'candidate'],
+    subject: 'A referral ended',
+    line: 'The referral got no answer in time.',
+  },
+  'referral.consent_removed': {
+    to: ['referrer', 'requester'],
+    subject: 'A person removed consent',
+    line: 'The referred person removed consent. You must not use the contact data now.',
+  },
+  'dispute.opened': {
+    to: ['referrer', 'requester'],
+    subject: 'A referral has a dispute',
+    line: 'A party opened a dispute. An administrator will examine it.',
+  },
+  'dispute.resolved': {
+    to: ['referrer', 'requester'],
+    subject: 'A dispute has a decision',
+    line: 'An administrator decided the dispute.',
+  },
+};
+const NEED_RULES: Record<string, Pick<Rule, 'subject' | 'line'>> = {
+  'need.returned': {
+    subject: 'A need came back to you',
+    line: 'An approver returned the need. The page shows the reason.',
+  },
+  'need.published': { subject: 'A need is public', line: 'The need is public now.' },
+};
+
+async function referralEmails(
+  tx: Tx,
+  topic: string,
+  id: string,
+  { appName, baseUrl }: NotificationOptions,
+): Promise<Email[]> {
+  const [row] = await tx
+    .select({
+      status: referrals.status,
+      referrerId: referrals.referrerId,
+      candidateUserId: referrals.candidateUserId,
+      authorId: needs.authorId,
+      candidateEmail: referralCandidates.email,
+    })
+    .from(referrals)
+    .innerJoin(needs, eq(needs.id, referrals.needId))
+    .innerJoin(referralCandidates, eq(referralCandidates.referralId, referrals.id))
+    .where(eq(referrals.id, id));
+  if (!row) return [];
+  if (topic === 'referral.sent') {
+    // The event can come late. Do not ask a person who already answered.
+    if (row.status !== 'sent') return [];
+    const url = new URL(`/consent/${consentToken(id)}`, baseUrl).href;
+    return [consentRequestEmail(appName, row.candidateEmail, url)];
+  }
+  const rule = REFERRAL_RULES[topic];
+  if (!rule) return [];
+  const ids = {
+    referrer: row.referrerId,
+    requester: row.authorId,
+    candidate: row.candidateUserId,
+  };
+  const emails: Email[] = [];
+  if (topic === 'referral.accepted' && row.candidateUserId === null) {
+    const notice = {
+      subject: 'Your contact data is released',
+      line: 'The requester accepted your referral and can see your contact data now. You can remove your consent on the page.',
+      path: `/consent/${consentToken(id)}`,
+    };
+    emails.push(noticeEmail(appName, baseUrl, row.candidateEmail, notice));
+  }
+  for (const party of rule.to) {
+    const to = ids[party] && (await activeEmail(tx, ids[party]));
+    const notice = { subject: rule.subject, line: rule.line, path: `/referrals/${id}` };
+    if (to) emails.push(noticeEmail(appName, baseUrl, to, notice));
+  }
+  return emails;
+}
+
+async function activeEmail(tx: Tx, userId: string): Promise<string | null> {
+  const [user] = await tx
+    .select({ email: users.email, status: users.status })
+    .from(users)
+    .where(eq(users.id, userId));
+  return user?.status === 'active' ? user.email : null;
+}
+
+async function needEmails(
+  tx: Tx,
+  topic: string,
+  id: string,
+  { appName, baseUrl }: NotificationOptions,
+): Promise<Email[]> {
+  const rule = NEED_RULES[topic];
+  if (!rule) return [];
+  const [need] = await tx
+    .select({ authorId: needs.authorId, organisationId: needs.organisationId })
+    .from(needs)
+    .where(eq(needs.id, id));
+  // An individual published the need directly, and needs no message.
+  if (!need || need.organisationId === null) return [];
+  const to = await activeEmail(tx, need.authorId);
+  return to ? [noticeEmail(appName, baseUrl, to, { ...rule, path: `/needs/${id}` })] : [];
+}
+
+/**
+ * Sends the messages of one outbox event. Delivery to this function is at least once. The row in
+ * `event_deliveries` prevents a second message. If the mail server fails, the transaction removes
+ * the row, and the queue tries again.
+ */
+export function deliver(
+  db: Db,
+  event: Pick<OutboxEvent, 'id' | 'topic' | 'payload'>,
+  options: NotificationOptions,
+): Promise<void> {
+  const { needId, referralId } = event.payload;
+  return withContext(db, 'system', async (tx) => {
+    const emails =
+      typeof referralId === 'string'
+        ? await referralEmails(tx, event.topic, referralId, options)
+        : typeof needId === 'string'
+          ? await needEmails(tx, event.topic, needId, options)
+          : [];
+    if (emails.length === 0) return;
+    const isFirst = await tx
+      .insert(eventDeliveries)
+      .values({ eventId: event.id, consumer: CONSUMER })
+      .onConflictDoNothing()
+      .returning({ eventId: eventDeliveries.eventId });
+    if (isFirst.length === 0) return;
+    for (const email of emails) await options.mailer.send(email);
+  });
+}

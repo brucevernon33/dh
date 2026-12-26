@@ -1,4 +1,6 @@
 import { envText, loadEnv } from '@dh/config';
+import { createSmtpMailer } from '@dh/core/mail';
+import { contactData } from '@dh/db';
 import { serve } from '@hono/node-server';
 import { pino } from 'pino';
 import { z } from 'zod';
@@ -9,10 +11,21 @@ const env = loadEnv(
     LOG_LEVEL: envText.logLevel(),
     DATABASE_URL: envText.postgresUrl(),
     WORKER_HEALTH_PORT: envText.port(4001),
+    APP_NAME: z.string().min(1).max(50).default('Throughline'),
+    APP_URL: envText.webOrigin(),
+    CONTACT_DATA_KEY: envText.key256(),
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }),
+    MAIL_FROM: z.string().min(3),
   }),
 );
 const log = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
-const worker = await startWorker({ databaseUrl: env.DATABASE_URL, log });
+contactData.setContactDataKey(env.CONTACT_DATA_KEY);
+const mailer = createSmtpMailer(env.SMTP_URL, env.MAIL_FROM);
+const worker = await startWorker({
+  databaseUrl: env.DATABASE_URL,
+  log,
+  notifications: { appName: env.APP_NAME, baseUrl: env.APP_URL, mailer },
+});
 const server = serve({ fetch: worker.health.fetch, port: env.WORKER_HEALTH_PORT }, ({ port }) =>
   log.info({ port }, 'The worker is ready.'),
 );
@@ -24,6 +37,7 @@ async function stop(): Promise<void> {
   setTimeout(() => process.exit(1), 10_000).unref();
   server.close();
   await worker.stop();
+  mailer.close();
 }
 process.on('SIGTERM', stop);
 process.on('SIGINT', stop);

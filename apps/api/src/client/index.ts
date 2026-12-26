@@ -24,6 +24,8 @@ export const PERMISSIONS = [
   'audit.read',
   'countries.read',
   'countries.update',
+  'disputes.read',
+  'disputes.resolve',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -101,6 +103,153 @@ export type Organisation = {
   createdAt: IsoDateTime;
 };
 
+export const NEED_TYPES = ['service', 'lead', 'job', 'referral', 'other'] as const;
+export type NeedType = (typeof NEED_TYPES)[number];
+export const REWARD_TYPES = ['accepted', 'success', 'both'] as const;
+export type RewardType = (typeof REWARD_TYPES)[number];
+export type NeedStatus = 'draft' | 'pending_approval' | 'published' | 'closed';
+
+export type NeedInput = {
+  /** Without this value, the user posts as an individual. */
+  organisationId?: string | null | undefined;
+  type: NeedType;
+  title: string;
+  description: string;
+  category: string;
+  countryCode: string;
+  city?: string | null | undefined;
+  remote: boolean;
+  rewardType: RewardType;
+  /** Fees are in the smallest unit of the currency, for example paise or cents. */
+  acceptedFee?: number | null | undefined;
+  successFee?: number | null | undefined;
+  successConditions: string;
+  protectionDays?: number | undefined;
+  endsAt: IsoDateTime;
+};
+
+export type Need = {
+  id: string;
+  organisationId: string | null;
+  requesterName: string;
+  type: NeedType;
+  title: string;
+  description: string;
+  category: string;
+  countryCode: string;
+  city: string | null;
+  remote: boolean;
+  rewardType: RewardType;
+  acceptedFee: number | null;
+  successFee: number | null;
+  currency: string;
+  successConditions: string;
+  protectionDays: number;
+  endsAt: IsoDateTime;
+  status: NeedStatus;
+  returnReason: string | null;
+  publishedAt: IsoDateTime | null;
+  createdAt: IsoDateTime;
+  isRequester: boolean;
+  /** The actions that the signed-in user can do now. */
+  permissions: { edit: boolean; submit: boolean; approve: boolean; close: boolean; refer: boolean };
+};
+
+export const REFERRAL_STATUSES = [
+  'sent',
+  'consented',
+  'accepted',
+  'in_progress',
+  'successful',
+  'rejected',
+  'expired',
+] as const;
+export type ReferralStatus = (typeof REFERRAL_STATUSES)[number];
+export type ReferralParty = 'requester' | 'referrer' | 'candidate' | 'administrator' | 'system';
+export const REFERRAL_ACTIONS = [
+  'accept',
+  'start',
+  'succeed',
+  'reject',
+  'dispute',
+  'remove_consent',
+] as const;
+export type ReferralAction = (typeof REFERRAL_ACTIONS)[number];
+
+export type Dispute = {
+  id: string;
+  status: 'open' | 'resolved';
+  openedAs: ReferralParty;
+  reason: string;
+  decidedFor: ReferralParty | null;
+  decision: string | null;
+  createdAt: IsoDateTime;
+  decidedAt: IsoDateTime | null;
+};
+
+export type Referral = {
+  id: string;
+  /** The function of the signed-in user in this referral. */
+  role: 'candidate' | 'referrer' | 'requester';
+  need: { id: string; title: string; requesterName: string };
+  referrerName: string;
+  status: ReferralStatus;
+  source: 'direct' | 'link';
+  note: string | null;
+  reason: string | null;
+  closedBy: ReferralParty | null;
+  /** `null` until the signed-in user can see the data. */
+  candidate: { name: string; email: string; phoneNumber: string | null } | null;
+  dispute: Dispute | null;
+  expiresAt: IsoDateTime;
+  protectedUntil: IsoDateTime;
+  consentedAt: IsoDateTime | null;
+  consentRemovedAt: IsoDateTime | null;
+  acceptedAt: IsoDateTime | null;
+  statusChangedAt: IsoDateTime;
+  createdAt: IsoDateTime;
+  actions: ReferralAction[];
+};
+
+export type SendReferralInput = {
+  name: string;
+  email: string;
+  phoneNumber?: string | null | undefined;
+  note?: string | null | undefined;
+  permissionConfirmed: true;
+};
+export type ReferralLink = { code: string; needId: string };
+export type OpenedLink = { need: Need; referrerName: string; canRespond: boolean };
+export type RespondInput = {
+  consent: true;
+  sharePhone?: boolean | undefined;
+  note?: string | null | undefined;
+};
+
+export type ConsentDecision = 'give' | 'refuse' | 'remove';
+/** The page of a referred person. It does not show the data of the person. */
+export type ConsentView = {
+  status: ReferralStatus;
+  need: { title: string; description: string; requesterName: string };
+  referrerName: string;
+  maskedEmail: string;
+  sharesPhone: boolean;
+  consentRemoved: boolean;
+  expiresAt: IsoDateTime;
+  actions: ConsentDecision[];
+};
+
+export type AdminDispute = Dispute & {
+  referralId: string;
+  referralStatus: ReferralStatus;
+  needTitle: string;
+  successConditions: string;
+  requesterName: string;
+  referrerName: string;
+  rejectionReason: string | null;
+  countryCode: string;
+};
+
 /** A section is `null` if the actor does not have the permission for it. */
 export type AdminOverview = {
   users: { total: number; active: number; suspended: number } | null;
@@ -143,13 +292,28 @@ export const AUDIT_ACTIONS = [
   'country.updated',
   'organisation.created',
   'admin.bootstrapped',
+  'need.submitted',
+  'need.published',
+  'need.returned',
+  'need.closed',
+  'referral.sent',
+  'referral.consented',
+  'referral.consent_removed',
+  'referral.accepted',
+  'referral.started',
+  'referral.succeeded',
+  'referral.rejected',
+  'referral.expired',
+  'dispute.opened',
+  'dispute.resolved',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
 export type AuditEvent = {
   id: string;
   occurredAt: IsoDateTime;
-  actorType: 'user' | 'system';
+  /** A `candidate` is a referred person without an account. */
+  actorType: 'user' | 'system' | 'candidate';
   actorUserId: string | null;
   /** `null` if the user is outside the scope of the actor. */
   actorName: string | null;
@@ -185,6 +349,12 @@ export type ListUsersQuery = PageQuery & {
   country?: string | undefined;
   status?: UserStatus | undefined;
 };
+export type ListNeedsQuery = PageQuery & {
+  type?: NeedType | undefined;
+  country?: string | undefined;
+  remote?: boolean | undefined;
+};
+export type ListDisputesQuery = PageQuery & { status?: Dispute['status'] | undefined };
 export type ListAuditQuery = PageQuery & {
   action?: AuditAction | undefined;
   actor?: string | undefined;
@@ -225,7 +395,7 @@ export type ApiClientOptions = {
 };
 
 type RequestOptions = {
-  query?: Record<string, string | number | undefined>;
+  query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
   signal?: AbortSignal | undefined;
 };
@@ -291,7 +461,68 @@ export function createApiClient(options: ApiClientOptions = {}) {
       create: (body: CreateOrganisationInput) =>
         request<Organisation>('POST', '/organisations', { body }),
     },
+    needs: {
+      list: (query: ListNeedsQuery = {}) => request<Need[]>('GET', '/needs', { query }),
+      mine: (query: PageQuery = {}) => request<Need[]>('GET', '/me/needs', { query }),
+      get: (needId: string) => request<Need>('GET', `/needs/${id(needId)}`),
+      create: (body: NeedInput) => request<Need>('POST', '/needs', { body }),
+      update: (needId: string, body: NeedInput) =>
+        request<Need>('PUT', `/needs/${id(needId)}`, { body }),
+      /** The call states that the requester will pay the reward (rule 2.13). */
+      submit: (needId: string) =>
+        request<Need>('POST', `/needs/${id(needId)}/submit`, { body: { paymentConfirmed: true } }),
+      approve: (needId: string) => request<Need>('POST', `/needs/${id(needId)}/approve`),
+      returnToDraft: (needId: string, reason: string) =>
+        request<Need>('POST', `/needs/${id(needId)}/return`, { body: { reason } }),
+      close: (needId: string) => request<Need>('POST', `/needs/${id(needId)}/close`),
+      /** Gives the link of the signed-in referrer. The first call makes it. */
+      link: (needId: string) => request<ReferralLink>('POST', `/needs/${id(needId)}/link`),
+      refer: (needId: string, body: SendReferralInput) =>
+        request<Referral>('POST', `/needs/${id(needId)}/referrals`, { body }),
+      referrals: (needId: string, query: PageQuery = {}) =>
+        request<Referral[]>('GET', `/needs/${id(needId)}/referrals`, { query }),
+    },
+    referrals: {
+      list: (query: PageQuery = {}) => request<Referral[]>('GET', '/me/referrals', { query }),
+      get: (referralId: string) => request<Referral>('GET', `/referrals/${id(referralId)}`),
+      /** The call states that the requester accepts the terms (rule 7.1). */
+      accept: (referralId: string) =>
+        request<Referral>('POST', `/referrals/${id(referralId)}/accept`, {
+          body: { termsAccepted: true },
+        }),
+      start: (referralId: string) =>
+        request<Referral>('POST', `/referrals/${id(referralId)}/start`),
+      succeed: (referralId: string) =>
+        request<Referral>('POST', `/referrals/${id(referralId)}/succeed`),
+      reject: (referralId: string, reason: string) =>
+        request<Referral>('POST', `/referrals/${id(referralId)}/reject`, { body: { reason } }),
+      dispute: (referralId: string, reason: string) =>
+        request<Referral>('POST', `/referrals/${id(referralId)}/dispute`, { body: { reason } }),
+      removeConsent: (referralId: string) =>
+        request<Referral>('POST', `/referrals/${id(referralId)}/remove-consent`),
+    },
+    links: {
+      get: (code: string) => request<OpenedLink>('GET', `/links/${id(code)}`),
+      respond: (code: string, body: RespondInput) =>
+        request<Referral>('POST', `/links/${id(code)}/respond`, { body }),
+    },
+    /** These calls need no session. The token comes from the email. */
+    consent: {
+      get: (token: string) => request<ConsentView>('GET', `/consent/${id(token)}`),
+      requestCode: (token: string) =>
+        request<{ maskedEmail: string }>('POST', `/consent/${id(token)}/code`),
+      decide: (token: string, body: { code: string; decision: ConsentDecision }) =>
+        request<ConsentView>('POST', `/consent/${id(token)}`, { body }),
+    },
     admin: {
+      disputes: {
+        list: (query: ListDisputesQuery = {}) =>
+          request<AdminDispute[]>('GET', '/admin/disputes', { query }),
+        resolve: (
+          disputeId: string,
+          body: { decidedFor: 'requester' | 'referrer'; reason: string },
+        ) => request<AdminDispute>('POST', `/admin/disputes/${id(disputeId)}/resolve`, { body }),
+      },
       overview: () => request<AdminOverview>('GET', '/admin/overview'),
       users: {
         list: (query: ListUsersQuery = {}, signal?: AbortSignal) =>

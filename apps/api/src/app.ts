@@ -2,6 +2,7 @@ import {
   CLIENT_IP_HEADER,
   DomainError,
   type Identity,
+  type Mailer,
   safeError,
   UnauthenticatedError,
   uuidv7,
@@ -14,6 +15,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { createClientIp } from './client-ip.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
+import { addReferralRoutes } from './referral-routes.ts';
 import { addRoutes } from './routes.ts';
 
 export type { Log } from './http.ts';
@@ -21,6 +23,9 @@ export type { Log } from './http.ts';
 export type AppOptions = {
   db: Db;
   identity: Identity;
+  /** Sends the codes of the consent page. */
+  mailer: Mailer;
+  appName: string;
   trustedOrigins: string[];
   /** IP ranges of the proxies that can send `X-Forwarded-For`. */
   trustedProxies: string[];
@@ -30,9 +35,12 @@ export type AppOptions = {
 const MAX_BODY_BYTES = 100 * 1024;
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
-/** The query and the reset link can contain a token or an email address. Do not log them. */
+/** The query, and the links of an email, can contain a token or an email address. Do not log them. */
 const logPath = (path: string) =>
-  path.replace(/^(\/api\/auth\/reset-password)\/.+/, '$1/[token]').slice(0, 200);
+  path
+    .replace(/^(\/api\/auth\/reset-password)\/.+/, '$1/[token]')
+    .replace(/^(\/api\/v1\/(?:consent|links))\/[^/]+/, '$1/[token]')
+    .slice(0, 200);
 
 export function createApp(options: AppOptions) {
   const { db, identity, log } = options;
@@ -106,11 +114,12 @@ export function createApp(options: AppOptions) {
     await next();
   });
   // Hono also uses `/path/*` for `/path`.
-  for (const path of ['me', 'organisations', 'admin']) {
+  for (const path of ['me', 'organisations', 'needs', 'referrals', 'links', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);
   }
 
   addRoutes(app, db, identity);
+  addReferralRoutes(app, db, options);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
     type: 'apiKey',

@@ -123,61 +123,66 @@
             "title": "Needs in the core",
             "description": "Draft, submit, approve, return, close and list",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 2,
             "parentId": "undefined",
-            "updatedAt": "2026-12-26T04:56:53.821Z"
+            "updatedAt": "2026-12-26T05:07:53.483Z"
           },
           {
             "id": 3,
             "title": "Referrals, links and consent in the core",
             "description": "Send, duplicate and protection rules, consent code, state changes",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T05:07:59.046Z"
           },
           {
             "id": 4,
             "title": "Disputes in the core",
             "description": "Open and resolve, with permissions",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T05:08:04.356Z"
           },
           {
             "id": 5,
             "title": "Worker consumer and messages",
             "description": "Send emails from outbox events and expire old referrals",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T05:08:10.060Z"
           },
           {
             "id": 6,
             "title": "HTTP API and typed client for step 2",
             "description": "All endpoints of step-2-referral-core.md",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T05:08:15.418Z"
           },
           {
             "id": 7,
             "title": "Web pages for step 2",
             "description": "Needs, referrals, link, consent, admin disputes and home Prism",
             "details": "",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [],
             "parentTaskId": 2,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T05:08:20.774Z"
           },
           {
             "id": 8,
@@ -190,7 +195,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-12-26T04:56:53.821Z"
+        "updatedAt": "2026-12-26T05:08:20.774Z"
       },
       {
         "id": "3",
@@ -351,7 +356,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T04:56:53.824Z",
+      "lastModified": "2026-12-26T05:08:20.775Z",
       "taskCount": 12,
       "completedCount": 2,
       "tags": [

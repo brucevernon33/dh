@@ -11,6 +11,8 @@ export const PERMISSIONS = [
   'audit.read',
   'countries.read',
   'countries.update',
+  'disputes.read',
+  'disputes.resolve',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -23,7 +25,16 @@ const MODERATOR: readonly Permission[] = ['admin.panel.view', 'users.read', 'org
 /** The one table that connects each role to its permissions. All other pairs are denied. */
 const ROLE_PERMISSIONS: ReadonlyMap<PlatformRole, ReadonlySet<Permission>> = new Map([
   ['moderator', new Set(MODERATOR)],
-  ['admin', new Set<Permission>([...MODERATOR, 'users.suspend', 'audit.read'])],
+  [
+    'admin',
+    new Set<Permission>([
+      ...MODERATOR,
+      'users.suspend',
+      'audit.read',
+      'disputes.read',
+      'disputes.resolve',
+    ]),
+  ],
   ['country_superadmin', new Set(PERMISSIONS)],
   ['global_superadmin', new Set(PERMISSIONS)],
   // This role never gets personal data (rule 25.6).

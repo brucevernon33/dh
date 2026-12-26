@@ -25,6 +25,8 @@ export function startApi(database: TestDatabase) {
     log: (level, message, error) => write(level)({ error }, message),
   });
   const app = createApp({
+    appName: 'DH',
+    mailer: outbox.mailer,
     db: database.app,
     identity,
     trustedOrigins: [ORIGIN],
