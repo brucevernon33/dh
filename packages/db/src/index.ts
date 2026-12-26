@@ -16,6 +16,7 @@ export {
   loadActor,
   type PlatformRole,
   withActor,
+  withConsent,
   withContext,
 } from './context.ts';
 export * as schema from './schema.ts';

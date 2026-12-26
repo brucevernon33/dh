@@ -56,6 +56,17 @@ export async function loadActor(tx: Tx, identity: ActorIdentity): Promise<Actor>
 }
 
 /**
+ * Opens a transaction for a referred person without an account.
+ * The key is the keyed hash of the token in the consent link. It gives access to one referral.
+ */
+export function withConsent<T>(db: Db, consentKey: string, fn: (tx: Tx) => Promise<T>): Promise<T> {
+  return db.transaction(async (transaction) => {
+    await transaction.execute(sql`select app.begin_consent(${consentKey})`);
+    return fn(transaction as Tx);
+  });
+}
+
+/**
  * Opens a transaction without an actor.
  * - `identity`: sessions and sign-in data. Only `packages/core/identity` must use it.
  * - `system`: the worker and the bootstrap command.

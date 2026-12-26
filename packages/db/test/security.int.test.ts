@@ -40,6 +40,13 @@ const PROTECTED = [
   'organisation_members',
   'audit_events',
   'outbox_events',
+  'needs',
+  'referral_links',
+  'referrals',
+  'referral_candidates',
+  'consent_codes',
+  'disputes',
+  'event_deliveries',
 ];
 
 async function addOrganisation(ownerId: string, country: string): Promise<string> {

@@ -22,6 +22,20 @@
       "when": 1798260052623,
       "tag": "0002_contact_encryption",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798260955998,
+      "tag": "0003_referral_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798260956917,
+      "tag": "0004_referral_security",
+      "breakpoints": true
     }
   ]
 }
