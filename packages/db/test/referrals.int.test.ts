@@ -4,7 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Db, Tx } from '../src/client.ts';
 import { encryptForLookup, hash } from '../src/contact-data.ts';
 import { type ActorIdentity, withActor, withConsent, withContext } from '../src/context.ts';
-import { addRole, addUser, createTestDatabase, type TestDatabase } from '../src/testing.ts';
+import {
+  addPlan,
+  addRole,
+  addUser,
+  createTestDatabase,
+  type TestDatabase,
+} from '../src/testing.ts';
 
 let database: TestDatabase;
 let author: string;
@@ -66,6 +72,8 @@ beforeAll(async () => {
   stranger = await addUser(database);
   indiaAdmin = await addUser(database);
   usaAdmin = await addUser(database, { countryCode: 'US' });
+  await addPlan(database, author);
+  await addPlan(database, referrer);
   await addRole(database, indiaAdmin, 'admin', 'IN');
   await addRole(database, usaAdmin, 'admin', 'US');
 });

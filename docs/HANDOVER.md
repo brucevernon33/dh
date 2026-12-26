@@ -6,7 +6,9 @@ Last update: 2026-12-26
 
 Step 1 (Foundation) and task 10 (encryption of contact data) are complete and in pull request 1.
 Step 2 (Referral core) is complete on the branch `step-2-referral-core`. Its design is `docs/architecture/step-2-referral-core.md`.
-Steps 3 to 8 are not started. The branches wait for a merge by the user.
+Step 3 (Money) is in progress on the branch `step-3-money`. Its design is `docs/architecture/step-3-money.md`.
+The money tables and their security (3.1) are complete. The core (3.2) is next. Until then, the core tests that need a plan fail.
+Steps 4 to 8 are not started. The branches wait for a merge by the user.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).
@@ -31,7 +33,7 @@ Steps 3 to 8 are not started. The branches wait for a merge by the user.
 ## Next steps
 
 1. Examine the CI result of the step 2 pull request. Merge pull request 1 first, then the step 2 pull request.
-2. Task 3: money. Write its design in `docs/architecture/` first.
+2. Subtasks 3.2 to 3.6 with the test payment provider. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
 3. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
 ## Known problems
@@ -49,31 +51,17 @@ Steps 3 to 8 are not started. The branches wait for a merge by the user.
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-26T05:05Z, event SessionEnd (other)
-- Continue the session: `claude --resume d29e5635-6561-425d-b063-ea0514907e5a`
-- Tasks: 2 of 12 done. In progress:
-  - 2 Step 2: Referral core
-  - 2.2 Needs in the core (in-progress)
-  - 2.3 Referrals, links and consent in the core (pending)
-  - 2.4 Disputes in the core (pending)
-  - 2.5 Worker consumer and messages (pending)
-  - 2.6 HTTP API and typed client for step 2 (pending)
-  - 2.7 Web pages for step 2 (pending)
-  - 2.8 Final checks and review of step 2 (pending)
+- Saved: 2026-12-26T05:32Z, event PreCompact (auto)
+- Continue the session: `claude --resume a1a5787a-d21b-4f66-9dbb-97bfc167a1a3`
+- Tasks: 3 of 13 done. In progress:
+  - 3 Step 3: Money
+  - 3.1 Design and database tables for money (in-progress)
+  - 3.2 Money in the core: prices, plans, payments, rewards, payouts (pending)
+  - 3.3 Worker: settlement, refunds, payouts and reminders (pending)
+  - 3.4 HTTP API and typed client for money (pending)
+  - 3.5 Web pages for money (pending)
+  - 3.6 Final checks and review of step 3 (pending)
 - Code graph: updated
 - claude-mem: the worker operates
-- Files that changed after the last handover text: 48
-  - `apps/api/package.json`
-  - `apps/api/src/app.ts`
-  - `apps/api/src/client/index.ts`
-  - `apps/api/src/main.ts`
-  - `apps/api/src/messages.ts`
-  - `apps/api/src/referral-routes.ts`
-  - `apps/api/src/route-helpers.ts`
-  - `apps/api/src/routes.ts`
-  - `apps/api/src/schemas.ts`
-  - `apps/api/test/app.int.test.ts`
-  - `apps/api/test/helpers.ts`
-  - `apps/api/test/referrals.int.test.ts`
-  - and 36 more
+- Files that changed after the last handover text: 0
 <!-- auto:end -->

@@ -36,6 +36,20 @@
       "when": 1798260956917,
       "tag": "0004_referral_security",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1798263029122,
+      "tag": "0005_money_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798263116879,
+      "tag": "0006_money_security",
+      "breakpoints": true
     }
   ]
 }

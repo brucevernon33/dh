@@ -47,6 +47,14 @@ const PROTECTED = [
   'consent_codes',
   'disputes',
   'event_deliveries',
+  'payments',
+  'provider_events',
+  'subscriptions',
+  'free_actions',
+  'payouts',
+  'rewards',
+  'refunds',
+  'ledger_entries',
 ];
 
 async function addOrganisation(ownerId: string, country: string): Promise<string> {

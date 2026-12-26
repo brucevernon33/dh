@@ -1,5 +1,6 @@
+import { sql } from 'drizzle-orm';
 import { closeDb, createDb } from './client.ts';
-import { countries } from './schema.ts';
+import { countries, countryPrices } from './schema.ts';
 
 const seedCountries: (typeof countries.$inferInsert)[] = [
   {
@@ -9,6 +10,8 @@ const seedCountries: (typeof countries.$inferInsert)[] = [
     defaultLocale: 'en-IN',
     timeZone: 'Asia/Kolkata',
     status: 'active',
+    maxPlanPrice: 1_000_000,
+    providerMinimum: 100,
   },
   {
     code: 'US',
@@ -17,14 +20,30 @@ const seedCountries: (typeof countries.$inferInsert)[] = [
     defaultLocale: 'en-US',
     timeZone: 'America/New_York',
     status: 'active',
+    maxPlanPrice: 100_000,
+    providerMinimum: 50,
   },
 ];
 
-/** Adds the first countries. It does not change a country that exists. */
+/** The start prices: 5 units of local money (rule 21.3.1). The tax values are examples. */
+const seedPrices = [
+  { countryCode: 'IN', planPrice: 500, commissionBps: 1000, taxBps: 1800 },
+  { countryCode: 'US', planPrice: 500, commissionBps: 1000, taxBps: 0 },
+];
+
+/** Adds the first countries and prices. It does not change a country or a price that exists. */
 export async function seedDatabase(ownerUrl: string): Promise<void> {
   const db = createDb(ownerUrl, { max: 1, applicationName: 'dh-seed' });
   try {
     await db.insert(countries).values(seedCountries).onConflictDoNothing();
+    for (const price of seedPrices) {
+      const isMissing = sql`not exists (select 1 from ${countryPrices}
+        where ${countryPrices.countryCode} = ${price.countryCode})`;
+      await db.execute(sql`insert into ${countryPrices}
+        (country_code, plan_price, commission_bps, tax_bps, starts_at, status, reason)
+        select ${price.countryCode}::text, ${price.planPrice}::bigint, ${price.commissionBps}::integer,
+          ${price.taxBps}::integer, now(), 'approved', 'Start price' where ${isMissing}`);
+    }
   } finally {
     await closeDb(db);
   }

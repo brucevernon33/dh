@@ -148,3 +148,28 @@ export async function addRole(
   );
   return (result.rows[0] as { id: string }).id;
 }
+
+/** Adds a paid plan directly, without a payment provider. */
+export async function addPlan(
+  database: TestDatabase,
+  userId: string,
+  values: { startsAt?: Date; endsAt?: Date } = {},
+): Promise<string> {
+  const startsAt = values.startsAt ?? new Date(Date.now() - 60_000);
+  const endsAt = values.endsAt ?? new Date(startsAt.getTime() + 365 * 86_400_000);
+  const payment = await database.admin.query<{ id: string }>(
+    `insert into payments (user_id, kind, price_id, country_code, amount, currency, status, provider,
+       expires_at, paid_at)
+     select u.id, 'plan', p.id, u.country_code, p.plan_price, c.currency, 'paid', 'test', now(), now()
+     from users u join countries c on c.code = u.country_code
+       join country_prices p on p.country_code = c.code and p.status = 'approved'
+     where u.id = $1 limit 1 returning id`,
+    [userId],
+  );
+  const result = await database.admin.query<{ id: string }>(
+    `insert into subscriptions (user_id, payment_id, country_code, starts_at, ends_at)
+     select id, $2, country_code, $3, $4 from users where id = $1 returning id`,
+    [userId, payment.rows[0]?.id, startsAt, endsAt],
+  );
+  return (result.rows[0] as { id: string }).id;
+}
