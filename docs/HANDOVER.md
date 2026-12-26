@@ -5,7 +5,7 @@ Last update: 2026-12-26
 ## Status
 
 Steps 1 (Foundation), 2 (Referral core), 3 (Money) and 4 (Discovery) are complete. Each step has its own branch and pull request.
-Step 5 (Admin and safety) is complete in the code on `step-5-admin-safety`. Its pull request waits for the CI result. Steps 6 to 8 are not started. The branches wait for a merge by the user.
+Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Partners) is in progress on `step-6-partners`. Steps 7 and 8 are not started. The branches wait for a merge by the user.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).

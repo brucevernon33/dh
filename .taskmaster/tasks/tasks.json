@@ -373,7 +373,7 @@
         "description": "Full superadmin panel, moderation, fraud, VPN and IP limits, and privacy requests.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [
@@ -448,24 +448,25 @@
             "title": "API, client and web pages",
             "description": "Report button, appeal page, privacy page and admin pages",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 5,
             "parentId": "undefined",
-            "updatedAt": "2026-12-26T14:29:43.591Z"
+            "updatedAt": "2026-12-26T15:33:23.514Z"
           },
           {
             "id": 8,
             "title": "Final checks and review of step 5",
             "description": "All checks, documents, push and pull request",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 5,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T15:33:23.674Z"
           }
         ],
-        "updatedAt": "2026-12-26T14:29:43.591Z"
+        "updatedAt": "2026-12-26T15:33:23.674Z"
       },
       {
         "id": "6",
@@ -473,10 +474,11 @@
         "description": "REST API, webhooks, MCP server, OAuth and test access.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-26T15:33:38.654Z"
       },
       {
         "id": "7",
@@ -604,9 +606,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T14:29:43.593Z",
+      "lastModified": "2026-12-26T15:33:38.654Z",
       "taskCount": 13,
-      "completedCount": 5,
+      "completedCount": 6,
       "tags": [
         "master"
       ]
