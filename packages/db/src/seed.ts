@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { closeDb, createDb } from './client.ts';
-import { countries, countryPrices } from './schema.ts';
+import { seedPlaces } from './places.ts';
+import { countries, countryPrices, places } from './schema.ts';
 
 const seedCountries: (typeof countries.$inferInsert)[] = [
   {
@@ -31,7 +32,7 @@ const seedPrices = [
   { countryCode: 'US', planPrice: 500, commissionBps: 1000, taxBps: 0 },
 ];
 
-/** Adds the first countries and prices. It does not change a country or a price that exists. */
+/** Adds the first countries, prices and places. It does not change a row that exists. */
 export async function seedDatabase(ownerUrl: string): Promise<void> {
   const db = createDb(ownerUrl, { max: 1, applicationName: 'dh-seed' });
   try {
@@ -44,6 +45,15 @@ export async function seedDatabase(ownerUrl: string): Promise<void> {
         select ${price.countryCode}::text, ${price.planPrice}::bigint, ${price.commissionBps}::integer,
           ${price.taxBps}::integer, now(), 'approved', 'Start price' where ${isMissing}`);
     }
+    await db
+      .insert(places)
+      .values(
+        seedPlaces.map(({ latitude, longitude, ...place }) => ({
+          ...place,
+          point: sql`st_makepoint(${longitude}, ${latitude})::geography`,
+        })),
+      )
+      .onConflictDoNothing();
   } finally {
     await closeDb(db);
   }

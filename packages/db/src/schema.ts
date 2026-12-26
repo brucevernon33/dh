@@ -10,6 +10,8 @@ import {
   pgEnum,
   pgTable,
   primaryKey,
+  real,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -43,6 +45,8 @@ const encryptedValue = (name: string, column: EncryptedColumn) =>
     toDriver: (text) => encryptRandom(column, text),
     fromDriver: (stored) => decrypt(column, stored),
   })(name);
+/** A point on the earth. The migrations and queries write it with PostGIS functions. */
+const geography = customType<{ data: string }>({ dataType: () => 'geography(point, 4326)' });
 const createdAt = () => time('created_at').notNull().defaultNow();
 const updatedAt = () => time('updated_at').notNull().defaultNow();
 
@@ -156,6 +160,25 @@ export const countries = pgTable(
 // ---------------------------------------------------------------------------
 // Identity tables. Better Auth uses them in the `identity` context.
 // ---------------------------------------------------------------------------
+
+/** Cities with their center. A need never has a home address (rule 6.6). */
+export const places = pgTable(
+  'places',
+  {
+    id: id(),
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    state: text('state').notNull(),
+    city: text('city').notNull(),
+    timeZone: text('time_zone').notNull(),
+    point: geography('point').notNull(),
+  },
+  (t) => [
+    uniqueIndex('places_name_idx').on(t.countryCode, t.state, t.city),
+    index('places_point_idx').using('gist', t.point),
+  ],
+);
 
 export const users = pgTable(
   'users',
@@ -435,6 +458,8 @@ export const needs = pgTable(
       .notNull()
       .references(() => countries.code),
     city: text('city'),
+    placeId: uuid('place_id').references(() => places.id),
+    locality: text('locality'),
     remote: boolean('remote').notNull().default(false),
     rewardType: rewardType('reward_type').notNull(),
     /** Fees are in the smallest unit of the currency, for example paise or cents. */
@@ -455,6 +480,11 @@ export const needs = pgTable(
   (t) => [
     index('needs_status_id_idx').on(t.status, t.id),
     index('needs_country_status_id_idx').on(t.countryCode, t.status, t.id),
+    index('needs_place_idx').on(t.placeId),
+    index('needs_words_idx').using(
+      'gin',
+      sql`to_tsvector('simple', ${t.title} || ' ' || ${t.category} || ' ' || ${t.description})`,
+    ),
     index('needs_author_idx').on(t.authorId, t.id),
     index('needs_organisation_idx').on(t.organisationId, t.id),
     check(
@@ -870,6 +900,142 @@ export const ledgerEntries = pgTable(
     check('ledger_entries_amount', sql`${t.amount} <> 0`),
   ],
 );
+
+// ---------------------------------------------------------------------------
+// Discovery: saved searches, reviews, scores and the settings of the assistant.
+// ---------------------------------------------------------------------------
+
+export const savedSearches = pgTable(
+  'saved_searches',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    name: text('name').notNull(),
+    filters: jsonb('filters').notNull(),
+    alerts: boolean('alerts').notNull().default(true),
+    createdAt: createdAt(),
+  },
+  (t) => [index('saved_searches_user_idx').on(t.userId, t.id)],
+);
+
+/** One row for each alert. The key stops a second alert for the same need and person. */
+export const searchAlerts = pgTable(
+  'search_alerts',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    needId: uuid('need_id')
+      .notNull()
+      .references(() => needs.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.needId] }),
+    index('search_alerts_user_time_idx').on(t.userId, t.createdAt),
+  ],
+);
+
+export const reviews = pgTable(
+  'reviews',
+  {
+    id: id(),
+    referralId: uuid('referral_id')
+      .notNull()
+      .references(() => referrals.id),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    /** The subject is one person or one organisation. */
+    subjectUserId: uuid('subject_user_id').references(() => users.id),
+    subjectOrganisationId: uuid('subject_organisation_id').references(() => organisations.id),
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    stars: smallint('stars').notNull(),
+    body: text('body').notNull(),
+    reply: text('reply'),
+    repliedAt: time('replied_at'),
+    hiddenAt: time('hidden_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // One review for each side of a referral, also if an organisation has many members.
+    uniqueIndex('reviews_referral_subject_idx').on(
+      t.referralId,
+      sql`coalesce(${t.subjectUserId}, ${t.subjectOrganisationId})`,
+    ),
+    index('reviews_subject_user_idx').on(t.subjectUserId, t.id),
+    index('reviews_subject_organisation_idx').on(t.subjectOrganisationId, t.id),
+    check('reviews_subject', sql`num_nonnulls(${t.subjectUserId}, ${t.subjectOrganisationId}) = 1`),
+    check('reviews_stars', sql`${t.stars} between 1 and 5`),
+  ],
+);
+
+export const reviewAppeals = pgTable(
+  'review_appeals',
+  {
+    id: id(),
+    reviewId: uuid('review_id')
+      .notNull()
+      .unique()
+      .references(() => reviews.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    reason: text('reason').notNull(),
+    status: disputeStatus('status').notNull().default('open'),
+    isAccepted: boolean('is_accepted'),
+    decision: text('decision'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('review_appeals_status_idx').on(t.status, t.id)],
+);
+
+/** The system calculates a score again after each final result or review. */
+export const scores = pgTable(
+  'scores',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .unique()
+      .references(() => users.id),
+    organisationId: uuid('organisation_id')
+      .unique()
+      .references(() => organisations.id),
+    completed: integer('completed').notNull().default(0),
+    successful: integer('successful').notNull().default(0),
+    reviews: integer('reviews').notNull().default(0),
+    stars: real('stars'),
+    /** The lower limit of the Wilson interval, from 0 to 1 (rule 12.4). */
+    rank: real('rank').notNull().default(0),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('scores_subject', sql`num_nonnulls(${t.userId}, ${t.organisationId}) = 1`),
+    check('scores_values', sql`${t.successful} between 0 and ${t.completed}`),
+  ],
+);
+
+/** The newest row is the active setting. The keys of the providers stay in the environment. */
+export const aiSettings = pgTable('ai_settings', {
+  id: id(),
+  provider: text('provider').notNull(),
+  model: text('model').notNull(),
+  endpoint: text('endpoint'),
+  isEnabled: boolean('is_enabled').notNull().default(true),
+  updatedBy: uuid('updated_by')
+    .notNull()
+    .references(() => users.id),
+  createdAt: createdAt(),
+});
 
 // Better Auth reads a session and its user in one query with these relations.
 export const usersRelations = relations(users, ({ many }) => ({
