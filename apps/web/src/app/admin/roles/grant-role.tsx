@@ -76,11 +76,11 @@ function FindUser({ myId, onSelect }: { myId: string; onSelect: (user: AdminUser
 
   return (
     <div className="grid gap-4">
-      <Field label="Find the person" hint="Enter a part of the name or email address.">
+      <Field label="Find the person" hint="Enter a part of the name, or the full email address.">
         <Input
           type="search"
           value={query}
-          maxLength={100}
+          maxLength={254}
           autoComplete="off"
           onChange={(event) => setQuery(event.target.value)}
         />

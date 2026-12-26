@@ -3,7 +3,7 @@ import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createTestDatabase, prepareTemplate } from '../../../packages/db/src/testing.ts';
-import { API_PORT, APP_URL, DATABASE_SUFFIX, WEB_PORT } from './settings.ts';
+import { API_PORT, APP_URL, CONTACT_DATA_KEY, DATABASE_SUFFIX, WEB_PORT } from './settings.ts';
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 if (!existsSync(path('../.next/BUILD_ID'))) {
@@ -46,6 +46,7 @@ start(
     API_PORT: String(API_PORT),
     DATABASE_URL: database.appUrl,
     BETTER_AUTH_SECRET: 'local-only-secret-for-browser-tests-0123456789',
+    CONTACT_DATA_KEY,
     AUTH_RATE_LIMIT: 'off',
     TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
     SMTP_URL: process.env.SMTP_URL ?? 'smtp://localhost:1025',

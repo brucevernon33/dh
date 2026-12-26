@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import pg from 'pg';
 import { closeDb, createDb, type Db } from './client.ts';
+import { encryptForLookup, setContactDataKey } from './contact-data.ts';
 import { migrateDatabase } from './migrate.ts';
 import { seedDatabase } from './seed.ts';
 
@@ -12,6 +13,9 @@ import { seedDatabase } from './seed.ts';
 
 const DEFAULT_ADMIN_URL = 'postgres://postgres:postgres_local@localhost:5432/postgres';
 const TEMPLATE = 'dh_test_template';
+
+/** 32 bytes, for tests only. */
+setContactDataKey(Buffer.alloc(32, 'test-key').toString('base64'));
 
 export type TestDatabase = {
   /** The application role, without a context. */
@@ -113,12 +117,13 @@ export async function addUser(
   values: { email?: string; name?: string; countryCode?: string; emailVerified?: boolean } = {},
 ): Promise<string> {
   counter += 1;
+  const email = values.email ?? `user${counter}.${randomUUID().slice(0, 8)}@example.com`;
   const result = await database.admin.query<{ id: string }>(
     `insert into users (name, email, country_code, email_verified, age_confirmed)
      values ($1, $2, $3, $4, true) returning id`,
     [
       values.name ?? `User ${counter}`,
-      values.email ?? `user${counter}.${randomUUID().slice(0, 8)}@example.com`,
+      encryptForLookup('users.email', email),
       values.countryCode ?? 'IN',
       values.emailVerified ?? true,
     ],

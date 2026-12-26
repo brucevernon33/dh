@@ -17,6 +17,7 @@ const apiEnv = z
     API_PORT: envText.port(4000),
     DATABASE_URL: envText.postgresUrl(),
     BETTER_AUTH_SECRET: z.string().min(32),
+    CONTACT_DATA_KEY: envText.key256(),
     AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }),
     MAIL_FROM: z.string().min(3),
@@ -28,6 +29,9 @@ const apiEnv = z
       context.addIssue({ code: 'custom', path: [name], message });
     if (LOCAL_SECRET.test(env.BETTER_AUTH_SECRET)) {
       refuse('BETTER_AUTH_SECRET', 'production needs its own secret');
+    }
+    if (LOCAL_SECRET.test(Buffer.from(env.CONTACT_DATA_KEY, 'base64').toString('latin1'))) {
+      refuse('CONTACT_DATA_KEY', 'production needs its own key');
     }
     if (env.AUTH_RATE_LIMIT === 'off') refuse('AUTH_RATE_LIMIT', 'production needs the limits');
     if (env.SMS_ADAPTER === 'console') {

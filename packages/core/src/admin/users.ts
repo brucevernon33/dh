@@ -58,6 +58,7 @@ async function addRoles(tx: Tx, actor: Actor, rows: UserRow[]): Promise<AdminUse
 }
 
 export type ListUsersInput = PageInput & {
+  /** A part of the name, or the full email address. The database cannot search encrypted text. */
   query?: string | undefined;
   country?: string | undefined;
   status?: UserStatus | undefined;
@@ -82,7 +83,7 @@ export function listUsers(
           inScope(actor, 'users.read', users.countryCode),
           input.country ? eq(users.countryCode, input.country) : undefined,
           input.status ? eq(users.status, input.status) : undefined,
-          pattern ? or(ilike(users.email, pattern), ilike(users.name, pattern)) : undefined,
+          text && pattern ? or(eq(users.email, text), ilike(users.name, pattern)) : undefined,
           before ? lt(users.id, before) : undefined,
         ),
       )

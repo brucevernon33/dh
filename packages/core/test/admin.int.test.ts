@@ -426,7 +426,10 @@ describe('lists', () => {
     const id = await addUser(database, { name: 'Zed 100% Q', email: 'zed.q@example.com' });
     const find = async (text: string) =>
       (await admin.listUsers(database.app, strong(global), { query: text })).items.map((u) => u.id);
-    expect(await find('ZED.Q@')).toEqual([id]);
+    expect(await find(' ZED.Q@example.com ')).toEqual([id]);
+    expect(await find('zed 1')).toEqual([id]);
+    // The database has only the encrypted address. Thus, a part of it finds nothing.
+    expect(await find('zed.q@')).toEqual([]);
     expect(await find('100%')).toEqual([id]);
     expect(await find('z%q')).toEqual([]);
   });

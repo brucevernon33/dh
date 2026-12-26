@@ -578,3 +578,27 @@ describe('withContext', () => {
     expect(system).toEqual({ roles: true, sessions: [] });
   });
 });
+
+describe('contact data', () => {
+  it('refuses plain text in the encrypted columns', async () => {
+    const user = await addUser(database);
+    const code = (work: Promise<unknown>) =>
+      work.then(
+        () => 'no error',
+        (error: { constraint?: string }) => error.constraint,
+      );
+    const run = (text: string, values: unknown[]) => code(database.admin.query(text, values));
+    expect(await run('update users set email = $2 where id = $1', [user, 'a@example.com'])).toBe(
+      'users_email_encrypted',
+    );
+    expect(
+      await run('update users set phone_number = $2 where id = $1', [user, '+919876500001']),
+    ).toBe('users_phone_number_encrypted');
+    expect(
+      await run(
+        `insert into verifications (identifier, value, expires_at) values ($1, $2, now())`,
+        ['phone-number-otp-+919876500001', '123456:0'],
+      ),
+    ).toBe('verifications_encrypted');
+  });
+});

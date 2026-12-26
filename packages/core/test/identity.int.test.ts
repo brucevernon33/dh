@@ -1,3 +1,5 @@
+import { createHash } from 'node:crypto';
+import { contactData } from '@dh/db';
 import { addRole, createTestDatabase, type TestDatabase } from '@dh/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as admin from '../src/admin/index.ts';
@@ -36,6 +38,7 @@ afterAll(() => database.drop());
 
 const query = async (text: string, values: unknown[] = []) =>
   (await database.admin.query(text, values)).rows;
+const stored = (email: string) => contactData.encryptForLookup('users.email', email);
 const newEmail = () => {
   counter += 1;
   return `person${counter}@example.com`;
@@ -57,7 +60,7 @@ async function signUp(): Promise<{ email: string; id: string }> {
   const browser = new Browser(identity);
   expect((await browser.post('/sign-up/email', signUpBody(email))).status).toBe(200);
   expect((await follow(browser, outbox.lastLink(email))).status).toBe(302);
-  const [user] = await query('select id from users where email = $1', [email]);
+  const [user] = await query('select id from users where email = $1', [stored(email)]);
   return { email, id: user.id };
 }
 async function signIn(email: string, password = PASSWORD): Promise<Browser> {
@@ -118,7 +121,7 @@ describe('sign-up', () => {
     expect(await strength(await signIn(email))).toBe('password');
     const [user] = await query(
       'select id, country_code, status, age_confirmed from users where email = $1',
-      [email],
+      [stored(email)],
     );
     expect(user).toMatchObject({ country_code: 'IN', status: 'active', age_confirmed: true });
     expect(user.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
@@ -138,7 +141,7 @@ describe('sign-up', () => {
     expect(known.body.user.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/);
     // The owner of the address gets an email about it.
     expect(outbox.emails.findLast((item) => item.to === email)?.subject).toMatch(/already/i);
-    expect(await query('select 1 from users where email = $1', [email])).toHaveLength(1);
+    expect(await query('select 1 from users where email = $1', [stored(email)])).toHaveLength(1);
   });
 
   it.each([
@@ -155,7 +158,7 @@ describe('sign-up', () => {
     const email = newEmail();
     const reply = await new Browser(identity).post('/sign-up/email', signUpBody(email, extra));
     expect(reply).toMatchObject({ status: 400, body: { code } });
-    expect(await query('select 1 from users where email = $1', [email])).toEqual([]);
+    expect(await query('select 1 from users where email = $1', [stored(email)])).toEqual([]);
   });
 
   it('refuses a country that is not active, also for an address that exists', async () => {
@@ -539,7 +542,12 @@ describe('phone verification', () => {
     expect(reply.status).toBe(200);
     expect(
       await query('select phone_number, phone_number_verified from users where id = $1', [id]),
-    ).toEqual([{ phone_number: phoneNumber, phone_number_verified: true }]);
+    ).toEqual([
+      {
+        phone_number: contactData.encryptForLookup('users.phone_number', phoneNumber),
+        phone_number_verified: true,
+      },
+    ]);
     expect(await strength(browser)).toBe('password');
 
     // A code by phone must never start a session.
@@ -569,12 +577,75 @@ describe('phone verification', () => {
   });
 });
 
+describe('stored contact data (rule 15.3)', () => {
+  /** All rows of all tables, as text. */
+  async function dump(): Promise<string> {
+    const tables = await query(
+      `select format('%I.%I', schemaname, tablename) as name from pg_tables
+       where schemaname in ('public', 'pgboss') and tablename <> 'spatial_ref_sys'`,
+    );
+    const parts: string[] = [];
+    for (const { name } of tables) {
+      const [row] = await query(
+        `select coalesce(string_agg(t::text, ' '), '') as text from ${name} t`,
+      );
+      parts.push(row.text);
+    }
+    return parts.join(' ');
+  }
+
+  it('keeps no email address, phone number or code in plain text', async () => {
+    const { email, id } = await signUp();
+    const browser = await signIn(email);
+    const phoneNumber = '+919876500077';
+    const send = () => browser.post('/phone-number/send-otp', { phoneNumber });
+    await send();
+    const code = outbox.lastCode(phoneNumber);
+    await browser.post('/phone-number/verify', { phoneNumber, code, updatePhoneNumber: true });
+    await send();
+    // These requests wait for a second step. Thus, their rows stay in `verifications`.
+    expect((await browser.get('/passkey/generate-register-options')).status).toBe(200);
+    await new Browser(limited, '203.0.113.90').post('/request-password-reset', { email });
+    await limited.flush();
+
+    const text = await dump();
+    expect(text).toContain(id);
+    expect(text).not.toMatch(/@example\.com/i);
+    expect(text).not.toContain(phoneNumber.slice(1));
+    expect(text).not.toContain(`${outbox.lastCode(phoneNumber)}:0`);
+    // A hash without a key is not sufficient. A person can calculate it for each phone number.
+    for (const value of [email, phoneNumber]) {
+      for (const encoding of ['hex', 'base64url'] as const) {
+        expect(text).not.toContain(createHash('sha256').update(value).digest(encoding));
+      }
+    }
+  });
+
+  it('refuses a second account with the same address or phone number', async () => {
+    const first = await signUp();
+    const second = await signUp();
+    const phoneNumber = '+919876500078';
+    const verify = async (email: string) => {
+      const browser = await signIn(email);
+      await browser.post('/phone-number/send-otp', { phoneNumber });
+      const code = outbox.lastCode(phoneNumber);
+      return browser.post('/phone-number/verify', { phoneNumber, code, updatePhoneNumber: true });
+    };
+    expect((await verify(first.email)).status).toBe(200);
+    expect((await verify(second.email)).status).toBe(400);
+    await new Browser(identity).post('/sign-up/email', signUpBody(first.email.toUpperCase()));
+    expect(await query('select 1 from users where email = $1', [stored(first.email)])).toHaveLength(
+      1,
+    );
+  });
+});
+
 describe('the profile', () => {
   it('saves a name without the spaces around it', async () => {
     const email = newEmail();
     const name = `  Asha${' '.repeat(5000)}`;
     await new Browser(identity).post('/sign-up/email', signUpBody(email, { name }));
-    const saved = () => query('select name from users where email = $1', [email]);
+    const saved = () => query('select name from users where email = $1', [stored(email)]);
     expect(await saved()).toEqual([{ name: 'Asha' }]);
     await follow(new Browser(identity), outbox.lastLink(email));
     const browser = await signIn(email);

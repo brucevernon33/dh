@@ -1,12 +1,10 @@
-import { createHash } from 'node:crypto';
-import { type Db, schema } from '@dh/db';
+import { contactData, type Db, schema } from '@dh/db';
 import { sql } from 'drizzle-orm';
 
 const { rateLimits } = schema;
 
-/** The key has a hash, so the table does not contain an email address. */
-export const limitKey = (name: string, value: string) =>
-  `${name}:${createHash('sha256').update(value).digest('base64url')}`;
+/** The key has a keyed hash, so the table does not show an email address. */
+export const limitKey = (name: string, value: string) => `${name}:${contactData.hash(value)}`;
 
 /**
  * Counts one use in a fixed window. Returns the seconds to wait, or `null` if it is permitted.

@@ -6,6 +6,7 @@ export {
   type Schema,
   type Tx,
 } from './client.ts';
+export * as contactData from './contact-data.ts';
 export {
   type Actor,
   type ActorIdentity,

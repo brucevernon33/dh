@@ -3,6 +3,7 @@ import {
   bigint,
   boolean,
   check,
+  customType,
   index,
   integer,
   jsonb,
@@ -13,6 +14,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+import { decrypt, type EncryptedColumn, encryptForLookup, encryptRandom } from './contact-data.ts';
 
 /*
  * The table definitions. The migration `0001_security.sql` adds row-level security,
@@ -21,6 +23,25 @@ import {
 
 const id = () => uuid('id').primaryKey().default(sql`uuidv7()`);
 const time = (name: string) => timestamp(name, { withTimezone: true, mode: 'date' });
+
+/** Text that a query can find with `=` only. The database gets only the encrypted value. */
+const encryptedText = (
+  name: string,
+  column: EncryptedColumn,
+  normalise: (text: string) => string = (text) => text,
+) =>
+  customType<{ data: string; driverData: string }>({
+    dataType: () => 'text',
+    toDriver: (text) => encryptForLookup(column, normalise(text)),
+    fromDriver: (stored) => decrypt(column, stored),
+  })(name);
+/** Text that no query can find. */
+const encryptedValue = (name: string, column: EncryptedColumn) =>
+  customType<{ data: string; driverData: string }>({
+    dataType: () => 'text',
+    toDriver: (text) => encryptRandom(column, text),
+    fromDriver: (stored) => decrypt(column, stored),
+  })(name);
 const createdAt = () => time('created_at').notNull().defaultNow();
 const updatedAt = () => time('updated_at').notNull().defaultNow();
 
@@ -78,10 +99,13 @@ export const users = pgTable(
   {
     id: id(),
     name: text('name').notNull(),
-    email: text('email').notNull().unique(),
+    // Two spellings of one address must give the same value.
+    email: encryptedText('email', 'users.email', (email) => email.toLowerCase())
+      .notNull()
+      .unique(),
     emailVerified: boolean('email_verified').notNull().default(false),
     image: text('image'),
-    phoneNumber: text('phone_number').unique(),
+    phoneNumber: encryptedText('phone_number', 'users.phone_number').unique(),
     phoneNumberVerified: boolean('phone_number_verified').notNull().default(false),
     countryCode: text('country_code')
       .notNull()
@@ -95,7 +119,9 @@ export const users = pgTable(
   (t) => [
     index('users_country_status_id_idx').on(t.countryCode, t.status, t.id),
     index('users_status_id_idx').on(t.status, t.id),
-    check('users_email_lower_case', sql`${t.email} = lower(${t.email})`),
+    // These checks refuse plain text from code that does not use this schema.
+    check('users_email_encrypted', sql`${t.email} ~ '^v1[.]'`),
+    check('users_phone_number_encrypted', sql`${t.phoneNumber} ~ '^v1[.]'`),
   ],
 );
 
@@ -151,8 +177,9 @@ export const verifications = pgTable(
   'verifications',
   {
     id: id(),
-    identifier: text('identifier').notNull(),
-    value: text('value').notNull(),
+    // The identifier can contain a phone number, and the value can contain an email address.
+    identifier: encryptedText('identifier', 'verifications.identifier').notNull(),
+    value: encryptedValue('value', 'verifications.value').notNull(),
     expiresAt: time('expires_at').notNull(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -160,6 +187,7 @@ export const verifications = pgTable(
   (t) => [
     index('verifications_identifier_idx').on(t.identifier),
     index('verifications_expires_at_idx').on(t.expiresAt),
+    check('verifications_encrypted', sql`${t.identifier} ~ '^v1[.]' and ${t.value} ~ '^v1[.]'`),
   ],
 );
 

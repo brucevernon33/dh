@@ -195,8 +195,8 @@ createServer((request, response) => {
   }
   if (path === '/admin/users') {
     const query = (url.searchParams.get('query') ?? '').toLowerCase();
-    const found = users.filter((user) =>
-      `${user.name} ${user.email}`.toLowerCase().includes(query),
+    const found = users.filter(
+      (user) => user.name.toLowerCase().includes(query) || user.email.toLowerCase() === query,
     );
     return ok(found, query ? undefined : 'next');
   }

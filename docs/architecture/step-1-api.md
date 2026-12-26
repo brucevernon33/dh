@@ -108,7 +108,7 @@ All admin endpoints need a session with a strong factor.
 { "data": { "users": { "total": 12, "active": 11, "suspended": 1 }, "organisations": { "total": 3, "verified": 0 }, "roles": { "active": 2 }, "countries": { "total": 1, "active": 1 } } }
 ```
 
-`GET /api/v1/admin/users?query&country&status&cursor&limit` (`client.admin.users.list(query)`). `query` finds a part of the name or email.
+`GET /api/v1/admin/users?query&country&status&cursor&limit` (`client.admin.users.list(query)`). `query` finds a part of the name, or one full email address. The email is encrypted, so a part of it finds nothing.
 
 ```json
 { "data": [{ "id": "0199...", "name": "Asha Rao", "email": "asha@example.com", "emailVerified": true, "phoneNumberVerified": false, "countryCode": "IN", "status": "active", "twoFactorEnabled": false, "roles": [], "createdAt": "2026-12-24T10:00:00.000Z" }], "nextCursor": "MDE5OS4uLg" }

@@ -68,6 +68,31 @@ These functions use `SECURITY DEFINER`, because they must see more than the acto
 - A user who becomes inactive loses all sessions in the same transaction.
 - Sign-up and strong sign-in write their audit events in the same transaction.
 
+## Encryption of contact data (rule 15.3)
+
+The file `packages/db/src/contact-data.ts` encrypts these columns with AES-256-GCM. The database never gets the key or the plain text.
+
+| Column | Lookup | Reason |
+|---|---|---|
+| `users.email` | Equal value | Sign-in, unique address, exact search |
+| `users.phone_number` | Equal value | Unique number |
+| `verifications.identifier` | Equal value | Contains the phone number during a phone check |
+| `verifications.value` | None | Contains the email address during a passkey registration |
+
+- **Key:** `CONTACT_DATA_KEY` has 32 bytes. HKDF makes three keys from it: cipher, nonce and hash. The API and the bootstrap command need the key. The worker and the migrations do not.
+- **Lookup:** the nonce is a keyed hash of the column name and the text. Thus, the same text gives the same value, and `=` and unique constraints operate. A column without a lookup gets a random nonce.
+- **Column name:** it is part of the authentication tag. A value from one column is not valid in a different column.
+- **Checks:** the database refuses a value that does not start with `v1.`.
+- **Request limits:** the key in `rate_limits` contains a keyed hash of the email address.
+
+Limits:
+
+- `ILIKE`, sorting and a search for a part of the text do not operate on these columns. Search and matching in step 4 must not need them.
+- A person who can read the database can see the length of a value, and that two values in one column are equal.
+- A person who can change the database can move a value to a different row of the same column.
+- If the key is lost, nobody can read the contact data or sign in with an email address. Keep a safe copy of the key, separate from the database backups.
+- There is no key change procedure yet. The prefix `v1.` makes one possible. PLAN.md requires envelope encryption, so step 8 must connect the key to the key service of the host.
+
 ## Rules for a new table
 
 1. Enable and force row-level security. Add the policy `owner_all`.
@@ -75,3 +100,4 @@ These functions use `SECURITY DEFINER`, because they must see more than the acto
 3. Write one policy for each context that needs access.
 4. Add the table to the `PROTECTED` list in `security.int.test.ts`.
 5. Test access across countries and across organisations with direct SQL.
+6. Encrypt each column that can contain contact data.

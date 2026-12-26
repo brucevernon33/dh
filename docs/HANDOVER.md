@@ -4,8 +4,8 @@ Last update: 2026-12-26
 
 ## Status
 
-Step 1 (Foundation) of 8 has all its code. Its independent review is complete and the findings are corrected. Steps 2 to 8 are not started.
-The work is committed on the branch `step-1-foundation`, but it is not pushed.
+Step 1 (Foundation) of 8 has all its code. Task 10 (encryption of contact data) is complete. Steps 2 to 8 are not started.
+Step 1 is committed on the branch `step-1-foundation`, but it is not pushed. Task 10 is not committed.
 The design is in `docs/architecture/`: `step-1-foundation.md`, `step-1-api.md` and `step-1-database-security.md`.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -20,22 +20,22 @@ The design is in `docs/architecture/`: `step-1-foundation.md`, `step-1-api.md` a
 
 ## Last run
 
-- Corrected all findings of the independent review. The important ones were:
-  - The request for a verification email could show an unverified account.
-  - A suspension could ignore a role that a simultaneous transaction granted.
-  - The production checks did not operate if `NODE_ENV` was missing. They now apply to each `APP_URL` that is not local.
-  - Sign-up had no email limit for each address.
-- Added tests for security rules that had none. Each test failed when the rule was removed.
-- Wrote `step-1-database-security.md`. Removed skills that the project does not use.
+- Encrypted `users.email`, `users.phone_number`, `verifications.identifier` and `verifications.value` with AES-256-GCM. The code is in `packages/db/src/contact-data.ts`.
+- The request limits now use a keyed hash of the email address.
+- Admin search finds a part of the name or one full email address. It cannot find a part of an email address.
+- `CONTACT_DATA_KEY` is a new necessary variable for the API and the bootstrap command. The local `.env` has a local value.
+- All unit, integration and browser tests passed. The new storage test failed when each protection was removed.
 
 ## Next steps
 
 1. Task 1.8: push and run CI for the first time. The GitHub repository is public. The user must first decide if it becomes private.
-2. Task 10: encrypt contact data (`mvp.txt` 15.3). Do this before real users sign up.
-3. Task 2: start the referral core.
+2. Commit task 10 when the user asks.
+3. Task 2: start the referral core. Write its design in `docs/architecture/` first.
+4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
 ## Known problems
 
+- If Docker reports `container with given ID already exists`, run `docker compose up -d --wait --force-recreate`. The data stays in its volume.
 - Next.js keeps an `X-Forwarded-For` value from a visitor. The host must replace this header (task 9). Vercel does this.
 - No SMS provider is set. Production refuses the console adapter, so phone checks do not operate there.
 - No consumer reads the `domain-events` queue yet. The first one comes in step 2.
@@ -49,11 +49,10 @@ The design is in `docs/architecture/`: `step-1-foundation.md`, `step-1-api.md` a
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-26T01:26Z, event Stop
-- Continue the session: `claude --resume 6fb4e212-08ea-4fd4-8e32-f94efbf78a04`
-- Tasks: 0 of 9 done. In progress:
+- Saved: 2026-12-26T04:47Z, event Stop
+- Continue the session: `claude --resume a1a5787a-d21b-4f66-9dbb-97bfc167a1a3`
+- Tasks: 1 of 11 done. In progress:
   - 1 Step 1: Foundation
-  - 1.6 Final review of step 1 (in-progress)
   - 1.8 First run of CI on GitHub (pending)
 - Code graph: updated
 - claude-mem: the worker operates

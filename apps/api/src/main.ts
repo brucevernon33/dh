@@ -1,5 +1,5 @@
 import { createIdentity, safeError } from '@dh/core';
-import { closeDb, createDb } from '@dh/db';
+import { closeDb, contactData, createDb } from '@dh/db';
 import { serve } from '@hono/node-server';
 import { pino } from 'pino';
 import { createApp } from './app.ts';
@@ -7,6 +7,7 @@ import { loadApiEnv } from './env.ts';
 import { consoleSms, createSmtpMailer, noSms } from './messages.ts';
 
 const env = loadApiEnv();
+contactData.setContactDataKey(env.CONTACT_DATA_KEY);
 const log = pino({ level: env.LOG_LEVEL, base: { service: 'api' } });
 const onError = (error: Error) =>
   log.error({ error: safeError(error) }, 'A database connection failed.');

@@ -45,6 +45,11 @@ export const envText = {
           .filter(Boolean),
       ),
   postgresUrl: () => z.url({ protocol: /^postgres(ql)?$/, hostname: /.+/ }),
+  /** 32 bytes as base64, for AES-256. */
+  key256: () =>
+    z.string().refine((text) => /^[A-Za-z0-9+/]{43}=$/.test(text), {
+      message: 'expected 32 bytes as base64 (openssl rand -base64 32)',
+    }),
   webOrigin: () =>
     z.url({ protocol: /^https?$/, hostname: /.+/ }).transform((text) => new URL(text).origin),
   nodeEnv: () => z.enum(['development', 'test', 'production']).default('development'),

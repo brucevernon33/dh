@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { totpCode } from '../../../packages/core/test/helpers/totp';
-import { DATABASE_URL, MAILPIT_URL } from './settings';
+import { CONTACT_DATA_KEY, DATABASE_URL, MAILPIT_URL } from './settings';
 
 export const PASSWORD = 'correct horse battery';
 export type Person = { name: string; email: string };
@@ -83,6 +83,6 @@ export function bootstrapAdmin(email: string): string {
   return execFileSync(process.execPath, [...args, '--email', email], {
     cwd: api,
     encoding: 'utf8',
-    env: { ...process.env, DATABASE_URL },
+    env: { ...process.env, DATABASE_URL, CONTACT_DATA_KEY },
   });
 }

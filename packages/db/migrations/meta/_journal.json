@@ -15,6 +15,13 @@
       "when": 1798115267255,
       "tag": "0001_security",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798260052623,
+      "tag": "0002_contact_encryption",
+      "breakpoints": true
     }
   ]
 }

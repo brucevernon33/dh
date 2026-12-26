@@ -5,6 +5,7 @@ const local = {
   APP_URL: 'http://localhost:3000',
   DATABASE_URL: 'postgres://dh_app:secret@localhost:5432/dh',
   BETTER_AUTH_SECRET: 'local-only-secret-replace-this-value-0123456789',
+  CONTACT_DATA_KEY: Buffer.from('local-only-contact-data-key-0001').toString('base64'),
   SMTP_URL: 'smtp://localhost:1025',
   MAIL_FROM: 'DH <no-reply@dh.localhost>',
 };
@@ -13,6 +14,7 @@ const production = {
   NODE_ENV: 'production',
   APP_URL: 'https://app.example.com',
   BETTER_AUTH_SECRET: 'k3J9v0Qm2Xw7Rt5Lz8Bn4Hc6Fd1Gs0PaYeUiOoAq',
+  CONTACT_DATA_KEY: 'p7Vq0mXyB3sKcR9tLw2ZfHn6Jd8UgAe1QoTi5NbSxWk=',
   SMTP_URL: 'smtps://mail.example.com:465',
 };
 
@@ -29,6 +31,7 @@ it('refuses a missing variable', () => {
 
 it.each([
   ['BETTER_AUTH_SECRET', local.BETTER_AUTH_SECRET],
+  ['CONTACT_DATA_KEY', local.CONTACT_DATA_KEY],
   ['AUTH_RATE_LIMIT', 'off'],
   ['SMS_ADAPTER', 'console'],
   ['APP_URL', 'http://app.example.com'],
@@ -38,12 +41,24 @@ it.each([
 
 it.each([
   ['BETTER_AUTH_SECRET', local.BETTER_AUTH_SECRET],
+  ['CONTACT_DATA_KEY', local.CONTACT_DATA_KEY],
   ['AUTH_RATE_LIMIT', 'off'],
   ['SMS_ADAPTER', 'console'],
   ['APP_URL', 'http://app.example.com'],
 ])('refuses a local value of %s on a public address without NODE_ENV', (name, value) => {
   expect(() => loadApiEnv({ ...production, NODE_ENV: undefined, [name]: value })).toThrow(name);
 });
+
+it('accepts the production values', () => {
+  expect(loadApiEnv(production).NODE_ENV).toBe('production');
+});
+
+it.each(['', 'c2hvcnQ=', 'not base64 at all, but it is a long text'])(
+  'refuses the contact data key "%s"',
+  (key) => {
+    expect(() => loadApiEnv({ ...local, CONTACT_DATA_KEY: key })).toThrow('CONTACT_DATA_KEY');
+  },
+);
 
 it('does not show the value of a secret in an error', () => {
   const secret = 'short-secret';

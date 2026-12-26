@@ -33,7 +33,7 @@ export default async function UsersPage({ searchParams }: PageProps<'/admin/user
   if (refusal) return refusal;
 
   const params = await searchParams;
-  const query = one(params.query)?.slice(0, 100);
+  const query = one(params.query)?.slice(0, 254);
   const country = one(params.country)?.toUpperCase();
   const status = statuses.find((item) => item === one(params.status));
   const cursor = one(params.cursor);
@@ -58,8 +58,8 @@ export default async function UsersPage({ searchParams }: PageProps<'/admin/user
         action="/admin/users"
         className="mb-4 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_10rem_10rem_auto]"
       >
-        <Field label="Name or email">
-          <Input name="query" type="search" defaultValue={query} maxLength={100} />
+        <Field label="Name or full email">
+          <Input name="query" type="search" defaultValue={query} maxLength={254} />
         </Field>
         <Field label="Country">
           <Select name="country" defaultValue={country ?? ''}>
