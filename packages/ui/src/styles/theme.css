@@ -1,0 +1,37 @@
+/* Connects the tokens to Tailwind utilities, for example bg-surface and text-muted. */
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentcolor;
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-glass: var(--glass);
+  --color-edge: var(--edge);
+  --color-lit: var(--lit);
+  --color-lit-ink: var(--lit-ink);
+  --color-thread: var(--thread);
+  --color-focus: var(--focus);
+  --color-action: var(--action);
+  --color-action-hover: var(--action-hover);
+  --color-action-ink: var(--action-ink);
+  --color-line: var(--line);
+  --color-field-line: var(--field-line);
+  --color-ground: var(--ground);
+  --color-surface: var(--surface);
+  --color-sunken: var(--sunken);
+  --color-ok: var(--ok);
+  --color-ok-soft: var(--ok-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+  --color-backdrop: var(--backdrop);
+  --font-sans: var(--font-outfit), "Outfit", system-ui, sans-serif;
+  --shadow-lift: 0 24px 50px -26px var(--shade);
+  --shadow-float: 0 40px 90px -30px var(--shade), 0 8px 24px -12px var(--shade);
+  --radius-field: 16px;
+  --radius-panel: 22px;
+  --radius-card: 28px;
+  --tracking-display: -0.035em;
+}

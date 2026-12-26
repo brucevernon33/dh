@@ -1,0 +1,77 @@
+# Step 1: Database security
+
+The file `packages/db/migrations/0001_security.sql` contains the rules. If this file and the migration do not agree, the migration is correct.
+The tests are in `packages/db/test/security.int.test.ts`.
+
+## Purpose
+
+The rules in `packages/core` are the first protection. The database is the second. If a query in the code has no filter, row-level security still hides the rows of other countries and organisations.
+
+## Roles
+
+| Role | Use | Limits |
+|---|---|---|
+| `dh_owner` | Migrations and seed | Not a superuser. The API and the worker must not have its password. |
+| `dh_app` | API, worker and bootstrap command | Owns no table. `NOBYPASSRLS`. Cannot change tables. |
+
+Row-level security is enabled and forced on all tables. The policy `owner_all` lets `dh_owner` operate.
+
+## Contexts
+
+Each transaction of `dh_app` has one context. The setting `app.context` contains it.
+
+| Context | How it starts | Access |
+|---|---|---|
+| (none) | No action | Sees no protected row. It can read `countries`. |
+| `actor` | `withActor`, which calls `app.begin_actor` | The rows of one user, plus the administrator scope of that user. |
+| `identity` | A connection setting, only for Better Auth | Users, sessions and sign-in data. |
+| `system` | `withContext(db, 'system', ...)` | The outbox and the bootstrap command. |
+
+`app.begin_actor` receives only the user id and the strength of the session. It reads the roles from `role_assignments`. Thus, a caller cannot supply a false role.
+
+- A session with only a password gets no administrator scope.
+- `country_developer` gets no scope, because this role must not see personal data (rule 25.6).
+- A user who is not active gets no scope, and `withActor` stops with an error.
+- The settings are local to the transaction. They cannot stay on a connection in the pool.
+
+**Limit of this protection:** `dh_app` selects its own context. A person who can run any SQL as `dh_app` can select `identity` or `system`. Thus, row-level security protects against an incorrect query. It does not replace the protection against SQL injection.
+
+**The identity pool:** `app.context` is a setting of the connection there. Do not put a transaction pooler, such as PgBouncer, between this pool and PostgreSQL.
+
+## Access in the `actor` context
+
+| Table | Read | Change |
+|---|---|---|
+| `users` | Own row, and users in the administrator scope | Administrators, in their scope, but not their own row |
+| `role_assignments` | Own rows, and roles in the scope | Administrators, in their scope, but not their own roles |
+| `organisations` | Members, and administrators in the scope | Insert only: a new organisation starts as `unverified` |
+| `organisation_members` | Own rows, and the members of organisations that the actor can read | Insert only: the person who makes an organisation becomes its owner |
+| `audit_events` | Administrators in the scope | Insert only, with the actor as the author |
+| `outbox_events` | Nobody | Insert only |
+| Identity tables | Nobody | Nobody |
+
+A policy checks the scope of the country, not the exact role. For example, it does not know the difference between `moderator` and `admin`. `packages/core/access` makes that decision.
+
+## Functions with more rights
+
+These functions use `SECURITY DEFINER`, because they must see more than the actor. Each one has a fixed `search_path` and gives one small fact.
+
+- `app.is_member`: the actor is a member of the organisation.
+- `app.organisation_has_members`: prevents a claim on an old organisation.
+- `app.user_rank`: the highest rank of a user. A country administrator cannot read a global role, but must not suspend that person.
+
+## Triggers
+
+- `audit_events` refuses update, delete and truncate for all roles.
+- Only an active user can get a session. The trigger locks the user row, so a simultaneous suspension cannot leave a session.
+- The owner and the strength of a session never change.
+- A user who becomes inactive loses all sessions in the same transaction.
+- Sign-up and strong sign-in write their audit events in the same transaction.
+
+## Rules for a new table
+
+1. Enable and force row-level security. Add the policy `owner_all`.
+2. Give `dh_app` only the necessary grants. Name the columns for an update.
+3. Write one policy for each context that needs access.
+4. Add the table to the `PROTECTED` list in `security.int.test.ts`.
+5. Test access across countries and across organisations with direct SQL.

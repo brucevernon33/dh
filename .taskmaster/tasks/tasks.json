@@ -1,0 +1,212 @@
+{
+  "master": {
+    "tasks": [
+      {
+        "id": 1,
+        "title": "Step 1: Foundation",
+        "description": "Monorepo, design system, local containers, CI, login, roles, audit log and admin shell.",
+        "details": "",
+        "testStrategy": "",
+        "status": "in-progress",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Monorepo, database and core rules",
+            "description": "packages/config, db and core with integration tests",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Design system and web pages",
+            "description": "packages/ui and apps/web",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "parentId": "undefined"
+          },
+          {
+            "id": 3,
+            "title": "API server",
+            "description": "apps/api with the typed client, OpenAPI and the bootstrap command",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Worker",
+            "description": "apps/worker moves outbox events to the queue",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Lint, browser tests and CI file",
+            "description": "biome.json, Playwright and .github/workflows/ci.yml",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "parentId": "undefined"
+          },
+          {
+            "id": 6,
+            "title": "Final review of step 1",
+            "description": "Independent review against step-1-foundation.md and mvp.txt",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T01:38:57.194Z"
+          },
+          {
+            "id": 7,
+            "title": "Write step-1-database-security.md",
+            "description": "0001_security.sql refers to this document, but it does not exist",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "updatedAt": "2026-12-26T01:25:48.161Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 8,
+            "title": "First run of CI on GitHub",
+            "description": "The user must approve a commit and a push",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 1,
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-26T01:38:57.194Z"
+      },
+      {
+        "id": 2,
+        "title": "Step 2: Referral core",
+        "description": "Needs, approval, links, one-time consent, referral states, duplicate checks, protection period and disputes.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 3,
+        "title": "Step 3: Money",
+        "description": "Yearly plans, country prices, free action, ledger, rewards, refunds and payouts in provider test mode.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 4,
+        "title": "Step 4: Discovery",
+        "description": "Search, location filters, saved searches, matching, AI assistant, reviews and scores.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 5,
+        "title": "Step 5: Admin and safety",
+        "description": "Full superadmin panel, moderation, fraud, VPN and IP limits, and privacy requests.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 6,
+        "title": "Step 6: Partners",
+        "description": "REST API, webhooks, MCP server, OAuth and test access.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 7,
+        "title": "Step 7: Agents and promotions",
+        "description": "Mercur agent marketplace, A2A, spending rules and sponsored auctions.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 8,
+        "title": "Step 8: Production",
+        "description": "Load tests, security test, backup restoration, monitoring and deployment files.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 9,
+        "title": "Deployment: replace X-Forwarded-For at the edge",
+        "description": "Next.js keeps a value that the visitor sends, so a visitor can avoid the request limits. The host must replace the header. Do this in step 8 and add a test.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": 10,
+        "title": "Encrypt contact data with AES-256-GCM",
+        "description": "mvp.txt 15.3 and docs/PLAN.md need encryption of stored contact data. users.email and users.phone_number are plain text now. Decide how sign-in and search find an encrypted address (for example a keyed hash). Do this before real users sign up.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      }
+    ],
+    "metadata": {
+      "version": "1.0.0",
+      "lastModified": "2026-12-26T01:38:57.195Z",
+      "taskCount": 9,
+      "completedCount": 0,
+      "tags": [
+        "master"
+      ],
+      "created": "2026-12-26T01:39:02.314Z",
+      "description": "Tasks for master context",
+      "updated": "2026-12-26T01:39:02.318Z"
+    }
+  }
+}

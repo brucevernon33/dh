@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Product look options</title>
+<meta name="claude:search" content="Visual direction for a business referral marketplace that combines live threads and iridescent glass. Threads from contacts pass through a glass sphere and leave as colored light toward each reward. Select a need to light its path, compare day and night versions, and see a superadmin price table. Also called a brand concept or style preview.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+:root{--ink:#26102a;--mut:#604a66;--gl:#ffffff94;--ed:#ffffff;--on:#ffffff;--onk:#26102a;--th:#b04a78;--btn:#3a0f33;--bk:#fff;--core:#fffffff0;--sh:#7b3f7a45;--line:#7b3f7a2e;--ok:#0b6239;--okb:#d3f5e2;--wa:#744600;--wab:#ffeac2;
+--g:radial-gradient(45% 420px at 8% 90px,#ffc9b0,transparent),radial-gradient(50% 460px at 95% 60px,#b5e0ff,transparent),radial-gradient(60% 520px at 80% 760px,#ffbfd9,transparent),radial-gradient(60% 520px at 5% 900px,#d3f3e4,transparent),#f7eefb}
+:root.night{--ink:#fff0f3;--mut:#dcb4c6;--gl:#ffffff14;--ed:#ffffff2e;--on:#fff0f3;--onk:#3a0f2b;--th:#ff9db8;--btn:#fff0f3;--bk:#3a0f2b;--core:#2a0b20f2;--sh:#0007;--line:#ffffff24;--ok:#93efbd;--okb:#134230;--wa:#ffd591;--wab:#4d3413;
+--g:radial-gradient(50% 480px at 85% 60px,#6a1747,transparent),radial-gradient(55% 520px at 0 520px,#43154f,transparent),radial-gradient(60% 520px at 90% 980px,#4d1530,transparent),#1d0815}
+body{margin:0;overflow-x:clip;background:var(--g);color:var(--ink);font:17px/1.45 Outfit,system-ui,sans-serif;min-height:100vh}
+button{font:inherit;color:inherit;cursor:pointer;min-height:44px;text-align:left;border:0;background:none}:focus-visible{outline:3px solid var(--th);outline-offset:3px}
+h1,h2,p{margin:0;font-weight:300;letter-spacing:-.035em}main{max-width:1240px;margin:auto;padding:0 max(16px,3vw) 64px}
+.gl{background:var(--gl);border:1px solid var(--ed);border-radius:28px;box-shadow:0 24px 50px -26px var(--sh);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+nav{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;padding:18px 0}nav b{font-size:20px;font-weight:600;margin-right:auto}nav button{border-radius:99px;padding:8px 18px}
+h1{font-size:clamp(36px,5vw,64px);line-height:1.02;max-width:17ch;margin-top:14px}
+#web{position:relative;display:grid;grid-template-columns:120px minmax(260px,400px) minmax(230px,300px);justify-content:space-between;align-items:center;margin-top:10px}
+#web svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}#web path{fill:none;stroke-width:1.4;opacity:.38;transition:opacity .3s}#web .hot{opacity:1;stroke-width:4.5;stroke-linecap:round}#web .run{opacity:.95;stroke:#fff;stroke-width:4.5;stroke-linecap:round;stroke-dasharray:1 58;animation:r 2.6s linear infinite}@keyframes r{to{stroke-dashoffset:-118}}
+.who,.needs{display:grid;gap:18px;position:relative}.who{gap:64px;justify-items:center}.who div{text-align:center;font-size:15px}.who i{display:block;width:62px;height:62px;margin:0 auto 6px;border-radius:50%;background:radial-gradient(circle at 32% 26%,#fff 0 7%,transparent 26%),radial-gradient(circle at 50% 50%,#ffffffa0 20%,transparent 66%),conic-gradient(from 200deg,#ff8fb4,#ffca9c,#b8f0da,#94d2ff,#d0b4ff,#ff8fb4);transition:box-shadow .3s}.who .on i{box-shadow:0 0 0 6px #ff9db83d,0 0 46px #ff8fae}
+.orb{position:relative;aspect-ratio:1;border-radius:50%;display:grid;place-content:center;text-align:center;background:radial-gradient(circle at 30% 20%,#fffffff2 0 2%,transparent 12%),radial-gradient(circle,var(--core) 42%,transparent 69%),conic-gradient(from 210deg,#ff86ae,#ffbf8a,#ffe6a3,#a9f0cf,#83ccff,#c3a4ff,#ff86ae);box-shadow:0 46px 80px -34px var(--sh),0 0 90px -10px #ff9dbb70,inset 0 0 34px #ffffff80}
+.orb b{font-size:clamp(46px,5.4vw,68px);font-weight:300;letter-spacing:-.05em;line-height:1.05}.go{background:var(--btn);color:var(--bk);border-radius:99px;padding:12px 24px;font-weight:500;text-align:center}.orb .go{margin:14px auto 0}
+.needs button{padding:16px 22px;transition:transform .3s;border-radius:24px}.needs b{display:block;font-size:30px;font-weight:300;line-height:1.15;letter-spacing:-.03em}.needs strong{font-weight:500;font-size:18px}.needs span{display:block;font-size:15px}.needs .on{background:var(--on);color:var(--onk);transform:scale(1.04)}
+h2{font-size:clamp(28px,3.2vw,40px);line-height:1.1}.head{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin:72px 0 18px}
+.adm{padding:8px 24px}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}th{text-align:left;font-weight:400;font-size:15px;color:var(--mut)}td,th{padding:14px 14px 14px 0;border-bottom:1px solid var(--line)}tr:last-child td{border:0}td b{font-weight:500}
+td u{display:block;height:4px;border-radius:4px;background:var(--line);position:relative;width:min(240px,18vw)}td u::before{content:"";position:absolute;inset:0 auto 0 0;width:var(--v);border-radius:4px;background:linear-gradient(90deg,#ff86ae,#ffbf8a,#83ccff)}td u::after{content:"";position:absolute;left:var(--v);top:-6px;margin-left:-8px;width:16px;height:16px;border-radius:50%;background:radial-gradient(circle at 34% 28%,#fff 20%,#ffb3cc 60%,#83ccff);box-shadow:0 0 16px #ff9dbb}
+.tg{border-radius:99px;padding:4px 12px;font-size:14px;font-weight:500;background:var(--okb);color:var(--ok);white-space:nowrap}.tg.w{background:var(--wab);color:var(--wa)}.note{font-size:15px;color:var(--mut);letter-spacing:0;font-weight:400;margin-top:20px}
+@media(max-width:820px){#web{grid-template-columns:minmax(0,1fr);gap:46px;margin-top:30px}.who{grid-template-columns:repeat(3,1fr);gap:10px}.who div{display:flex;flex-direction:column-reverse;align-items:center;gap:6px}.who i{margin:0}.orb{width:min(300px,100%);margin:auto}.adm{padding:6px 16px}.x{display:none}td u{width:20vw}td,th{padding-right:10px;font-size:15px}.lk{display:none}nav{gap:10px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<nav><b>Product name</b><span class="lk">Needs</span><span class="lk">Referrals</span><span class="lk">Agents</span><span class="lk">Earnings</span><button class="gl" id="mode">Night version</button></nav>
+<h1>Your network, turned into rewards.</h1>
+<div id="web"><svg aria-hidden="true"></svg><div class="who" id="who"></div><div class="orb"><span>Pending rewards</span><b>₹84,500</b><button class="go">Send a referral</button></div><div class="needs" id="needs"></div></div>
+<div class="head"><h2>Superadmin: country prices</h2><button class="go">Schedule a price change</button></div>
+<div class="gl adm"><table><thead><tr><th>Country</th><th>Yearly plan</th><th class="x">Paid users</th><th>Next price level</th><th>Status</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p class="note">All names and numbers are samples. Select a need to light its path.</p>
+</main><script>
+{const $=i=>document.getElementById(i),web=$('web'),svg=web.querySelector('svg'),orb=web.querySelector('.orb'),root=document.documentElement;
+const who=['Asha','Marco','Agent K7'],via=[1,0,2],spec=['#ff7fa8','#ffb27a','#f2cf6b','#7fdcb4','#6cbcff','#b392ff'];let sel=0;
+const N=[['₹60,000','Finance lead','Job, Pune, after success'],['$450','Packaging supplier','Service, Austin, each accepted referral'],['$1.20','Import checker','AI agent, each passed result']];
+$('who').innerHTML=who.map(w=>`<div><i></i>${w}</div>`).join('');
+$('needs').innerHTML=N.map((n,i)=>`<button class="gl" data-s="${i}"><b>${n[0]}</b><strong>${n[1]}</strong><span>${n[2]}</span></button>`).join('');
+$('rows').innerHTML=[['India','₹499','8,240',82,'Active'],['USA','$49','3,115',31,'In review'],['Japan','¥4,900','940',94,'Active']].map(r=>`<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td class="x">${r[2]}</td><td><u style="--v:${r[3]}%" role="img" aria-label="${r[3]} percent"></u></td><td><span class="tg ${r[4]==='Active'?'':'w'}">${r[4]}</span></td></tr>`).join('');
+const draw=()=>{const W=web.getBoundingClientRect(),box=e=>{const r=e.getBoundingClientRect();return{x:r.left-W.left+r.width/2,y:r.top-W.top+r.height/2,w:r.width,h:r.height}};
+const o=box(orb),tall=innerWidth<=820,beads=[...$('who').querySelectorAll('i')].map(box),cards=[...$('needs').children].map(box);
+const curve=(a,b)=>tall?`M${a.x} ${a.y}C${a.x} ${(a.y+b.y)/2} ${b.x} ${(a.y+b.y)/2} ${b.x} ${b.y}`:`M${a.x} ${a.y}C${(a.x+b.x)/2} ${a.y} ${(a.x+b.x)/2} ${b.y} ${b.x} ${b.y}`;
+const off=(p,d)=>tall?{x:p.x+d,y:p.y}:{x:p.x,y:p.y+d};let s='';
+const inP=k=>tall?{x:o.x+(k-1)*40,y:o.y-o.h*.44}:{x:o.x-o.w*.44,y:o.y+(k-1)*46},outP=k=>tall?{x:o.x+(k-1)*40,y:o.y+o.h*.44}:{x:o.x+o.w*.44,y:o.y+(k-1)*46};
+const end=k=>tall?{x:cards[k].x+(k-1)*(cards[k].w/2-26),y:cards[k].y}:{x:cards[k].x-cards[k].w/2+12,y:cards[k].y};
+for(let k=0;k<3;k++){const b=beads[via[k]];for(let j=-4;j<5;j++){s+=`<path stroke="var(--th)" d="${curve(b,off(inP(k),j*7))}"/>`;s+=`<path stroke="${spec[(j+4)%6]}" style="opacity:.6" d="${curve(off(outP(k),j*7),off(end(k),j*2.5))}"/>`}}
+const a=curve(beads[via[sel]],inP(sel)),z=curve(outP(sel),end(sel));
+s+=`<defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="${outP(sel).x}" y1="${outP(sel).y}" x2="${end(sel).x+(tall?1:0)}" y2="${end(sel).y+(tall?0:1)}">${spec.map((c,i)=>`<stop offset="${i/5}" stop-color="${c}"/>`).join('')}</linearGradient></defs><path class="hot" stroke="#ff7fa8" d="${a}"/><path class="hot" stroke="url(#g)" d="${z}"/><path class="run" d="${a}"/><path class="run" d="${z}"/>`;
+svg.innerHTML=s;[...$('who').children].forEach((e,i)=>e.classList.toggle('on',i===via[sel]));[...$('needs').children].forEach((e,i)=>{e.classList.toggle('on',i===sel);e.setAttribute('aria-pressed',i===sel)})};
+const night=v=>{root.classList.toggle('night',v);root.style.colorScheme=v?'dark':'light';$('mode').textContent=v?'Day version':'Night version'};
+$('needs').onclick=e=>{const b=e.target.closest('button');if(b){sel=+b.dataset.s;draw()}};
+$('mode').onclick=()=>night(!root.classList.contains('night'));
+night(location.hash==='#night'||(location.hash!=='#day'&&(root.dataset.theme?root.dataset.theme==='dark':matchMedia('(prefers-color-scheme:dark)').matches)));
+const ro=new ResizeObserver(draw);ro.observe(web);document.fonts?.ready.then(draw);draw()}
+</script></body></html>

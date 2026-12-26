@@ -1,0 +1,38 @@
+{
+  "name": "@dh/api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./client": "./src/client/index.ts",
+    "./app": {
+      "dh-source": "./src/app.ts",
+      "types": "./dist/app.d.ts",
+      "default": "./dist/app.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "dev": "tsx watch --env-file-if-exists=../../.env --conditions=dh-source src/main.ts",
+    "start": "node dist/main.js",
+    "admin:bootstrap": "tsx --env-file-if-exists=../../.env --conditions=dh-source src/cli/bootstrap.ts"
+  },
+  "dependencies": {
+    "@dh/config": "workspace:*",
+    "@dh/core": "workspace:*",
+    "@dh/db": "workspace:*",
+    "@hono/node-server": "2.1.13",
+    "@hono/zod-openapi": "1.6.5",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.5",
+    "nodemailer": "11.1.0",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "8.0.2"
+  }
+}

@@ -1,0 +1,32 @@
+{
+  "name": "dh",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.16.1",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test && pnpm test:hooks",
+    "test:integration": "turbo run test:integration --concurrency=1",
+    "test:e2e": "turbo run build --filter=@dh/web && pnpm --filter @dh/web test:e2e",
+    "db:migrate": "pnpm --filter @dh/db migrate",
+    "db:seed": "pnpm --filter @dh/db seed",
+    "admin:bootstrap": "pnpm --filter @dh/api admin:bootstrap",
+    "check": "pnpm lint && pnpm typecheck && pnpm test",
+    "test:hooks": "node --test .claude/hooks/save-state.test.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.12",
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
+    "turbo": "2.11.17",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

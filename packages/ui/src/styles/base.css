@@ -1,0 +1,196 @@
+@layer base {
+  html {
+    background: var(--ground);
+    color: var(--ink);
+    font-family: var(--font-outfit), "Outfit", system-ui, sans-serif;
+    font-size: 100%;
+    -webkit-text-size-adjust: 100%;
+    scroll-padding-top: 96px;
+  }
+
+  body {
+    min-height: 100dvh;
+    font-size: 1.0625rem;
+    line-height: 1.45;
+    overflow-x: clip;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-weight: 300;
+    letter-spacing: -0.035em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  [role="button"],
+  select,
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+
+  ::selection {
+    background: #ff9dbb80;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      /* biome-ignore lint/complexity/noImportantStyles: the user selected reduced motion. */
+      animation: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the user selected reduced motion. */
+      transition: none !important;
+      /* biome-ignore lint/complexity/noImportantStyles: the user selected reduced motion. */
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+@layer components {
+  .atmosphere {
+    background:
+      var(--atmosphere) no-repeat,
+      var(--ground);
+  }
+
+  /* A long page gets the colors again near its end. */
+  .atmosphere-long {
+    background:
+      var(--atmosphere) no-repeat,
+      var(--atmosphere-end) no-repeat,
+      var(--ground);
+  }
+
+  .atmosphere-calm {
+    background:
+      var(--atmosphere-calm) no-repeat,
+      var(--ground);
+  }
+
+  /* The opaque background is the default. Glass applies only where the browser can blur. */
+  .glass {
+    background: var(--surface);
+    border: 1px solid var(--edge);
+    box-shadow: 0 24px 50px -26px var(--shade);
+  }
+
+  @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) {
+    .glass {
+      background: var(--glass);
+      -webkit-backdrop-filter: blur(18px);
+      backdrop-filter: blur(18px);
+    }
+  }
+
+  .sphere {
+    border-radius: 50%;
+    background: var(--sphere);
+  }
+
+  .theme-bead-night {
+    background:
+      radial-gradient(circle at 32% 26%, #ffffffd9 0 5%, transparent 24%),
+      radial-gradient(circle, #2a0b20 45%, transparent 78%),
+      conic-gradient(from 210deg, #ff86ae, #ffbf8a, #a9f0cf, #83ccff, #c3a4ff, #ff86ae);
+  }
+
+  .theme-bead-system {
+    background: linear-gradient(90deg, transparent 50%, #3a0f2be6 50%), var(--sphere);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+
+  .skeleton {
+    background: linear-gradient(100deg, var(--line) 30%, var(--sunken) 50%, var(--line) 70%);
+    background-size: 220% 100%;
+    animation: skeleton 1.6s ease-in-out infinite;
+  }
+
+  @keyframes skeleton {
+    from {
+      background-position: 120% 0;
+    }
+    to {
+      background-position: -60% 0;
+    }
+  }
+
+  .dialog-backdrop[data-state="open"] {
+    animation: fade-in 0.18s ease-out;
+  }
+
+  .dialog-panel[data-state="open"] {
+    animation: rise-in 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+  }
+
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px) scale(0.98);
+    }
+  }
+
+  /* Tables become a list of labelled rows on a small screen. */
+  @media (max-width: 899px) {
+    .stack-table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+
+    .stack-table,
+    .stack-table tbody,
+    .stack-table tr {
+      display: block;
+    }
+
+    .stack-table tr {
+      padding: 12px 0;
+    }
+
+    .stack-table td {
+      display: grid;
+      grid-template-columns: 7.5rem minmax(0, 1fr);
+      align-items: center;
+      gap: 12px;
+      border: 0;
+      padding: 5px 0;
+      overflow-wrap: anywhere;
+    }
+
+    .stack-table td:empty {
+      display: none;
+    }
+
+    .stack-table td > * {
+      justify-self: start;
+    }
+
+    .stack-table td[data-label]::before {
+      content: attr(data-label);
+      color: var(--muted);
+    }
+
+    .stack-table td:not([data-label]) {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

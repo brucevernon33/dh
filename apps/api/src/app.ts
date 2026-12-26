@@ -1,0 +1,141 @@
+import {
+  CLIENT_IP_HEADER,
+  DomainError,
+  type Identity,
+  safeError,
+  UnauthenticatedError,
+  uuidv7,
+} from '@dh/core';
+import { ActorNotActiveError, type Db } from '@dh/db';
+import { OpenAPIHono } from '@hono/zod-openapi';
+import { bodyLimit } from 'hono/body-limit';
+import { createMiddleware } from 'hono/factory';
+import { HTTPException } from 'hono/http-exception';
+import { secureHeaders } from 'hono/secure-headers';
+import { createClientIp } from './client-ip.ts';
+import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
+import { addRoutes } from './routes.ts';
+
+export type { Log } from './http.ts';
+
+export type AppOptions = {
+  db: Db;
+  identity: Identity;
+  trustedOrigins: string[];
+  /** IP ranges of the proxies that can send `X-Forwarded-For`. */
+  trustedProxies: string[];
+  log: Log;
+};
+
+const MAX_BODY_BYTES = 100 * 1024;
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/** The query and the reset link can contain a token or an email address. Do not log them. */
+const logPath = (path: string) =>
+  path.replace(/^(\/api\/auth\/reset-password)\/.+/, '$1/[token]').slice(0, 200);
+
+export function createApp(options: AppOptions) {
+  const { db, identity, log } = options;
+  const clientIp = createClientIp(options.trustedProxies);
+  const trustedOrigins = new Set(options.trustedOrigins);
+
+  const app = new OpenAPIHono<AppEnv>({
+    defaultHook: (result, c) => {
+      if (result.success) return;
+      const [issue] = result.error.issues;
+      const place = issue?.path.join('.');
+      const message = place ? `The value of ${place} is not correct.` : 'The input is not correct.';
+      return fail(c, 'VALIDATION_FAILED', message);
+    },
+  });
+
+  app.use(async (c, next) => {
+    const start = performance.now();
+    const requestId = uuidv7();
+    c.set('requestId', requestId);
+    await next();
+    c.header('x-request-id', requestId);
+    c.header('cache-control', 'no-store');
+    log.info(
+      {
+        requestId,
+        method: c.req.method,
+        path: logPath(c.req.path),
+        status: c.res.status,
+        milliseconds: Math.round(performance.now() - start),
+      },
+      'request',
+    );
+  });
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
+      xFrameOptions: 'DENY',
+    }),
+  );
+  app.use(async (c, next) => {
+    const isTrusted = trustedOrigins.has(c.req.header('origin') ?? '');
+    if (!SAFE_METHODS.has(c.req.method) && !isTrusted) {
+      return fail(c, 'UNTRUSTED_ORIGIN', 'The origin of this request is not trusted.');
+    }
+    return next();
+  });
+  app.use(
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => fail(c, 'PAYLOAD_TOO_LARGE', 'The request is too large.'),
+    }),
+  );
+
+  app.all(`${AUTH_PATH}*`, async (c) => {
+    const headers = new Headers(c.req.raw.headers);
+    // A caller must not select the address that the request limits use.
+    headers.delete(CLIENT_IP_HEADER);
+    const ip = clientIp(c.env?.incoming?.socket.remoteAddress, c.req.header('x-forwarded-for'));
+    if (ip) headers.set(CLIENT_IP_HEADER, ip);
+    const init: RequestInit = { method: c.req.method, headers };
+    if (!SAFE_METHODS.has(c.req.method)) init.body = await c.req.arrayBuffer();
+    return identity.handle(new Request(c.req.url, init));
+  });
+
+  const requireSession = createMiddleware<AppEnv>(async (c, next) => {
+    const session = await identity.authenticate(c.req.raw.headers);
+    if (!session) throw new UnauthenticatedError();
+    c.set('session', session);
+    c.set('actor', { userId: session.userId, authStrength: session.authStrength });
+    await next();
+  });
+  // Hono also uses `/path/*` for `/path`.
+  for (const path of ['me', 'organisations', 'admin']) {
+    app.use(`/api/v1/${path}/*`, requireSession);
+  }
+
+  addRoutes(app, db, identity);
+
+  app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
+    type: 'apiKey',
+    in: 'cookie',
+    name: 'dh.session_token',
+  });
+  app.doc31('/api/openapi.json', {
+    openapi: '3.1.0',
+    info: { title: 'Referral engine API', version: '1' },
+  });
+
+  app.notFound((c) => fail(c, 'NOT_FOUND', 'This endpoint does not exist.'));
+  app.onError((error, c) => {
+    if (error instanceof DomainError) return fail(c, error.code, error.message);
+    if (error instanceof ActorNotActiveError) {
+      return fail(c, 'UNAUTHENTICATED', 'Sign in to continue.');
+    }
+    if (error instanceof HTTPException && (error.status === 400 || error.status === 415)) {
+      return fail(c, 'VALIDATION_FAILED', 'The body must be correct JSON.');
+    }
+    log.error({ requestId: c.get('requestId'), error: safeError(error) }, 'The request failed.');
+    return fail(c, 'INTERNAL_ERROR', 'An unexpected error occurred.');
+  });
+
+  return app;
+}
+
+export type App = ReturnType<typeof createApp>;
