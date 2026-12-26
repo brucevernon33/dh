@@ -1,6 +1,6 @@
 import { contactData } from '@dh/db';
 import { z } from 'zod';
-import { ForbiddenError } from '../errors.ts';
+import { ConflictError, ForbiddenError } from '../errors.ts';
 
 /** A message of the provider about one payment. */
 export type PaymentEvent = {
@@ -60,5 +60,19 @@ export function createTestProvider(baseUrl: string): PaymentProvider {
     },
     refund: async ({ id }) => ({ ref: `test_${id}` }),
     payOut: async ({ id }) => ({ ref: `test_${id}` }),
+  };
+}
+
+/** For an environment without a provider account. A person sees that a payment is not possible. */
+export function createNoProvider(): PaymentProvider {
+  const refuse = () => {
+    throw new ConflictError('Payments are not available yet.');
+  };
+  return {
+    name: 'none',
+    createCheckout: async () => refuse(),
+    readEvent: refuse,
+    refund: async () => refuse(),
+    payOut: async () => refuse(),
   };
 }

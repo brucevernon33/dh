@@ -1,5 +1,6 @@
 export {
   type Checkout,
+  completeTestCheckout,
   expirePayments,
   listPayments,
   type PaymentView,
@@ -11,6 +12,7 @@ export {
 export { listPayouts, type Payout, requestPayout, sendTransfers } from './payouts.ts';
 export { getPlan, listPrices, type Plan, type PlanStatus, remindPlans } from './plans.ts';
 export {
+  createNoProvider,
   createTestProvider,
   type PaymentEvent,
   type PaymentProvider,

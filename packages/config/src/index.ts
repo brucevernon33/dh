@@ -56,3 +56,11 @@ export const envText = {
   logLevel: () =>
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 };
+
+/**
+ * Tells if the production rules apply. A host can forget NODE_ENV. Thus, an address that is not
+ * local also needs the production rules.
+ */
+export const isPublic = (env: { NODE_ENV: string; APP_URL: string }): boolean =>
+  env.NODE_ENV === 'production' ||
+  !/^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(env.APP_URL).hostname);

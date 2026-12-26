@@ -1,5 +1,5 @@
 import { notifications, outbox } from '@dh/core';
-import { addRole, createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import { addPlan, addRole, createTestDatabase, type TestDatabase } from '@dh/db/testing';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import type { NeedInput } from '../src/client/index.ts';
 import { ORIGIN, startApi } from './helpers.ts';
@@ -44,6 +44,8 @@ beforeAll(async () => {
   referrer = await api.member();
   admin = await api.strongMember();
   await addRole(database, admin.id, 'admin', 'IN');
+  await addPlan(database, author.id);
+  await addPlan(database, referrer.id);
 });
 afterAll(() => database.drop());
 
@@ -77,7 +79,9 @@ it('moves a referral from the need to a decision of a dispute', async () => {
 
   const { data: received } = await author.client.needs.referrals(need.id);
   expect(received).toMatchObject([{ id: sent.id, candidate: null, actions: ['accept', 'reject'] }]);
-  const { data: accepted } = await author.client.referrals.accept(sent.id);
+  const { data: checkout } = await author.client.referrals.accept(sent.id);
+  await author.client.testCheckout.complete(checkout.paymentId, 'paid');
+  const { data: accepted } = await author.client.referrals.get(sent.id);
   expect(accepted.candidate).toEqual({ name: 'Ravi Kumar', email, phoneNumber: null });
   await author.client.referrals.start(sent.id);
   const { data: rejected } = await author.client.referrals.reject(sent.id, 'No contract.');

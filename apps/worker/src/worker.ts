@@ -1,4 +1,4 @@
-import { notifications, outbox, referrals, safeError } from '@dh/core';
+import { money, notifications, outbox, referrals, safeError } from '@dh/core';
 import { closeDb, createDb } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
 import { sql } from 'drizzle-orm';
@@ -13,17 +13,19 @@ export type WorkerOptions = {
   databaseUrl: string;
   log: Log;
   notifications: notifications.NotificationOptions;
+  /** Sends the refunds and the payouts. */
+  provider: money.PaymentProvider;
   pollMilliseconds?: number;
 };
 export type Worker = { health: Hono; stop(): Promise<void> };
 
 const BATCH = 100;
 const LONGEST_WAIT = 30_000;
-const EXPIRY_INTERVAL = 60_000;
+const CHORES_INTERVAL = 60_000;
 
 /**
- * Moves the outbox events to the queue, sends the messages of the events and closes old referrals,
- * until `stop` is called.
+ * Moves the outbox events to the queue, sends the messages of the events and does the regular
+ * tasks for referrals and money, until `stop` is called.
  */
 export async function startWorker(options: WorkerOptions): Promise<Worker> {
   const { databaseUrl, log, pollMilliseconds = 1000 } = options;
@@ -100,21 +102,34 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
       stopping.signal.addEventListener('abort', done);
     });
 
-  let nextExpiry = 0;
-  async function expireReferrals(): Promise<void> {
-    if (Date.now() < nextExpiry) return;
-    nextExpiry = Date.now() + EXPIRY_INTERVAL;
-    try {
-      const expired = await referrals.expireOverdue(db);
-      if (expired > 0) log.info({ expired }, 'Old referrals are closed.');
-    } catch (error) {
-      log.error({ error: safeError(error) }, 'The worker cannot close old referrals.');
+  const onMoneyError = (error: unknown) =>
+    log.error({ error: safeError(error) }, 'A money task failed. The worker tries again.');
+  /** Each task finds its own rows. Thus, a task that failed continues at the next time. */
+  const chores: [name: string, work: () => Promise<number>][] = [
+    ['close old referrals', () => referrals.expireOverdue(db)],
+    ['close old checkouts', () => money.expirePayments(db)],
+    ['settle rewards', () => money.settleRewards(db, onMoneyError)],
+    ['send refunds and payouts', () => money.sendTransfers(db, options.provider, onMoneyError)],
+    ['send plan reminders', () => money.remindPlans(db)],
+  ];
+  let nextChores = 0;
+  async function doChores(): Promise<void> {
+    if (Date.now() < nextChores) return;
+    nextChores = Date.now() + CHORES_INTERVAL;
+    for (const [task, work] of chores) {
+      if (stopping.signal.aborted) return;
+      try {
+        const changed = await work();
+        if (changed > 0) log.info({ task, changed }, 'A regular task is complete.');
+      } catch (error) {
+        log.error({ task, error: safeError(error) }, 'A regular task failed.');
+      }
     }
   }
 
   async function run(): Promise<void> {
     while (!stopping.signal.aborted) {
-      await expireReferrals();
+      await doChores();
       await wait(await publishBatch());
     }
   }

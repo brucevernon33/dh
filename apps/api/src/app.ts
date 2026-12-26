@@ -3,6 +3,7 @@ import {
   DomainError,
   type Identity,
   type Mailer,
+  type money,
   safeError,
   UnauthenticatedError,
   uuidv7,
@@ -15,6 +16,7 @@ import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { createClientIp } from './client-ip.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
+import { addMoneyRoutes } from './money-routes.ts';
 import { addReferralRoutes } from './referral-routes.ts';
 import { addRoutes } from './routes.ts';
 
@@ -25,6 +27,8 @@ export type AppOptions = {
   identity: Identity;
   /** Sends the codes of the consent page. */
   mailer: Mailer;
+  /** Takes the payments. */
+  provider: money.PaymentProvider;
   appName: string;
   trustedOrigins: string[];
   /** IP ranges of the proxies that can send `X-Forwarded-For`. */
@@ -33,13 +37,15 @@ export type AppOptions = {
 };
 
 const MAX_BODY_BYTES = 100 * 1024;
+/** A provider sends no origin. Its signature proves the message. */
+const WEBHOOKS = '/api/v1/webhooks/';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
 /** The query, and the links of an email, can contain a token or an email address. Do not log them. */
 const logPath = (path: string) =>
   path
     .replace(/^(\/api\/auth\/reset-password)\/.+/, '$1/[token]')
-    .replace(/^(\/api\/v1\/(?:consent|links))\/[^/]+/, '$1/[token]')
+    .replace(/^(\/api\/v1\/(?:consent|links|test-checkout))\/[^/]+/, '$1/[token]')
     .slice(0, 200);
 
 export function createApp(options: AppOptions) {
@@ -83,7 +89,8 @@ export function createApp(options: AppOptions) {
   );
   app.use(async (c, next) => {
     const isTrusted = trustedOrigins.has(c.req.header('origin') ?? '');
-    if (!SAFE_METHODS.has(c.req.method) && !isTrusted) {
+    const needsOrigin = !SAFE_METHODS.has(c.req.method) && !c.req.path.startsWith(WEBHOOKS);
+    if (needsOrigin && !isTrusted) {
       return fail(c, 'UNTRUSTED_ORIGIN', 'The origin of this request is not trusted.');
     }
     return next();
@@ -120,6 +127,7 @@ export function createApp(options: AppOptions) {
 
   addRoutes(app, db, identity);
   addReferralRoutes(app, db, options);
+  addMoneyRoutes(app, db, options.provider);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
     type: 'apiKey',

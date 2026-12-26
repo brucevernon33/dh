@@ -26,6 +26,10 @@ export const PERMISSIONS = [
   'countries.update',
   'disputes.read',
   'disputes.resolve',
+  'payments.read',
+  'payments.manage',
+  'prices.read',
+  'prices.update',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -250,6 +254,120 @@ export type AdminDispute = Dispute & {
   countryCode: string;
 };
 
+/** Amounts are in the smallest unit of the currency. Shares are in basis points: 100 is 1%. */
+export type Price = {
+  countryCode: string;
+  countryName: string;
+  currency: string;
+  planPrice: number;
+  tax: number;
+  total: number;
+  taxBps: number;
+  commissionBps: number;
+};
+
+export type Plan = {
+  /** `grace`: the 3 days after the end. */
+  status: 'none' | 'active' | 'grace';
+  endsAt: IsoDateTime | null;
+  canPay: boolean;
+  /** One need without a plan. `off`: the country does not offer it. */
+  freeAction: 'available' | 'used' | 'off';
+  price: Price | null;
+};
+
+/** The browser must open `url` to pay. */
+export type Checkout = { paymentId: string; url: string };
+export type PaymentKind = 'plan' | 'reward';
+export const PAYMENT_STATUSES = [
+  'pending',
+  'paid',
+  'failed',
+  'expired',
+  'refunded',
+  'reversed',
+] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+/** A payment page of the test provider. */
+export type TestCheckout = {
+  id: string;
+  kind: PaymentKind;
+  referralId: string | null;
+  amount: number;
+  tax: number;
+  currency: string;
+  status: PaymentStatus;
+};
+
+type PaymentRow = TestCheckout & {
+  countryCode: string;
+  /** The part that went back, or that will go back. */
+  refunded: number;
+  paidAt: IsoDateTime | null;
+  createdAt: IsoDateTime;
+};
+export type Payment = PaymentRow & { needTitle: string | null };
+export type AdminPayment = PaymentRow & { userName: string | null };
+
+/** The totals of a referrer in one currency, less the commission. */
+export type Earnings = {
+  currency: string;
+  pending: number;
+  available: number;
+  onHold: number;
+  paid: number;
+};
+export type Reward = {
+  id: string;
+  referralId: string;
+  needTitle: string | null;
+  kind: 'accepted' | 'success';
+  amount: number;
+  commission: number;
+  currency: string;
+  status: 'held' | 'available' | 'paid' | 'refunded';
+  onHold: boolean;
+  availableAt: IsoDateTime | null;
+  createdAt: IsoDateTime;
+};
+export type Payout = {
+  id: string;
+  countryCode: string;
+  amount: number;
+  currency: string;
+  status: 'pending' | 'sent' | 'failed';
+  onHold: boolean;
+  sentAt: IsoDateTime | null;
+  createdAt: IsoDateTime;
+};
+export type AdminPayout = Payout & { userName: string | null };
+export type AdminPrice = {
+  id: string;
+  countryCode: string;
+  currency: string;
+  planPrice: number;
+  commissionBps: number;
+  taxBps: number;
+  startsAt: IsoDateTime;
+  status: 'proposed' | 'approved' | 'cancelled';
+  reason: string;
+  proposedByName: string | null;
+  approvedByName: string | null;
+  createdAt: IsoDateTime;
+  canApprove: boolean;
+  canCancel: boolean;
+};
+export type ProposePriceInput = {
+  countryCode: string;
+  planPrice: number;
+  commissionBps: number;
+  taxBps: number;
+  /** Without this value, the price starts immediately after the approval. */
+  startsAt?: IsoDateTime | undefined;
+  reason: string;
+};
+
 /** A section is `null` if the actor does not have the permission for it. */
 export type AdminOverview = {
   users: { total: number; active: number; suspended: number } | null;
@@ -306,6 +424,14 @@ export const AUDIT_ACTIONS = [
   'referral.expired',
   'dispute.opened',
   'dispute.resolved',
+  'payment.refunded',
+  'payment.reversed',
+  'payout.requested',
+  'payout.held',
+  'payout.released',
+  'price.proposed',
+  'price.approved',
+  'price.cancelled',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -334,6 +460,7 @@ export type ApiErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'LAST_SUPERADMIN'
+  | 'PLAN_REQUIRED'
   | 'PAYLOAD_TOO_LARGE'
   | 'INTERNAL_ERROR'
   | 'NETWORK_ERROR';
@@ -485,9 +612,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
     referrals: {
       list: (query: PageQuery = {}) => request<Referral[]>('GET', '/me/referrals', { query }),
       get: (referralId: string) => request<Referral>('GET', `/referrals/${id(referralId)}`),
-      /** The call states that the requester accepts the terms (rule 7.1). */
+      /**
+       * The call states that the requester accepts the terms (rule 7.1). The state changes when
+       * the payment arrives.
+       */
       accept: (referralId: string) =>
-        request<Referral>('POST', `/referrals/${id(referralId)}/accept`, {
+        request<Checkout>('POST', `/referrals/${id(referralId)}/accept`, {
           body: { termsAccepted: true },
         }),
       start: (referralId: string) =>
@@ -500,6 +630,29 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<Referral>('POST', `/referrals/${id(referralId)}/dispute`, { body: { reason } }),
       removeConsent: (referralId: string) =>
         request<Referral>('POST', `/referrals/${id(referralId)}/remove-consent`),
+    },
+    /** Public data. */
+    prices: () => request<Price[]>('GET', '/prices'),
+    plan: {
+      get: () => request<Plan>('GET', '/me/plan'),
+      checkout: () => request<Checkout>('POST', '/me/plan/checkout'),
+    },
+    payments: {
+      list: (query: PageQuery = {}) => request<Payment[]>('GET', '/me/payments', { query }),
+    },
+    earnings: {
+      get: () => request<Earnings[]>('GET', '/me/earnings'),
+      rewards: (query: PageQuery = {}) => request<Reward[]>('GET', '/me/rewards', { query }),
+      payouts: (query: PageQuery = {}) => request<Payout[]>('GET', '/me/payouts', { query }),
+      /** Asks for all available rewards in one currency. */
+      requestPayout: (currency: string) =>
+        request<Payout[]>('POST', '/me/payouts', { body: { currency } }),
+    },
+    /** Only with the test provider. */
+    testCheckout: {
+      get: (paymentId: string) => request<TestCheckout>('GET', `/test-checkout/${id(paymentId)}`),
+      complete: (paymentId: string, outcome: 'paid' | 'failed') =>
+        request<TestCheckout>('POST', `/test-checkout/${id(paymentId)}`, { body: { outcome } }),
     },
     links: {
       get: (code: string) => request<OpenedLink>('GET', `/links/${id(code)}`),
@@ -522,6 +675,37 @@ export function createApiClient(options: ApiClientOptions = {}) {
           disputeId: string,
           body: { decidedFor: 'requester' | 'referrer'; reason: string },
         ) => request<AdminDispute>('POST', `/admin/disputes/${id(disputeId)}/resolve`, { body }),
+      },
+      payments: {
+        list: (query: PageQuery = {}) =>
+          request<AdminPayment[]>('GET', '/admin/payments', { query }),
+        refund: (paymentId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/payments/${id(paymentId)}/refund`, {
+            body: { reason },
+          }),
+      },
+      payouts: {
+        list: (query: PageQuery = {}) => request<AdminPayout[]>('GET', '/admin/payouts', { query }),
+        hold: (payoutId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/payouts/${id(payoutId)}/hold`, {
+            body: { reason },
+          }),
+        release: (payoutId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/payouts/${id(payoutId)}/release`, {
+            body: { reason },
+          }),
+      },
+      prices: {
+        list: (query: PageQuery & { countryCode?: string | undefined } = {}) =>
+          request<AdminPrice[]>('GET', '/admin/prices', { query }),
+        propose: (body: ProposePriceInput) =>
+          request<{ id: string }>('POST', '/admin/prices', { body }),
+        approve: (priceId: string) =>
+          request<{ id: string }>('POST', `/admin/prices/${id(priceId)}/approve`),
+        cancel: (priceId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/prices/${id(priceId)}/cancel`, {
+            body: { reason },
+          }),
       },
       overview: () => request<AdminOverview>('GET', '/admin/overview'),
       users: {

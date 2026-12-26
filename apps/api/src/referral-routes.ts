@@ -192,20 +192,6 @@ export function addReferralRoutes(
       return c.json({ data: wire(data) }, 200);
     },
   );
-  app.openapi(
-    createRoute({
-      method: 'post',
-      path: '/api/v1/referrals/{id}/accept',
-      ...signedIn,
-      request: { params: schemas.idParam, body: body(schemas.acceptReferral) },
-      responses: referral,
-    }),
-    async (c) => {
-      const input = { referralId: c.req.valid('param').id, ...c.req.valid('json') };
-      const data = await referrals.accept(db, c.get('actor'), input, requestMeta(c));
-      return c.json({ data: wire(data) }, 200);
-    },
-  );
   for (const [action, change] of [
     ['start', referrals.start],
     ['succeed', referrals.succeed],

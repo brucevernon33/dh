@@ -3,26 +3,38 @@ import {
   type AdminCountry,
   type AdminDispute,
   type AdminOverview,
+  type AdminPayment,
+  type AdminPayout,
+  type AdminPrice,
   type AdminRole,
   type AdminUser,
   AUDIT_ACTIONS,
   type AuditEvent,
+  type Checkout,
   type ConsentView,
   type Country,
   type Dispute,
+  type Earnings,
   type Me,
   NEED_TYPES,
   type Need,
   type OpenedLink,
   type Organisation,
+  PAYMENT_STATUSES,
+  type Payment,
+  type Payout,
   PERMISSIONS,
   PLATFORM_ROLES,
+  type Plan,
+  type Price,
   REFERRAL_ACTIONS,
   REFERRAL_STATUSES,
   REWARD_TYPES,
   type Referral,
   type ReferralLink,
+  type Reward,
   type SessionSummary,
+  type TestCheckout,
 } from './client/index.ts';
 
 /*
@@ -268,6 +280,111 @@ export const adminDispute = dispute
   })
   .openapi('AdminDispute') satisfies z.ZodType<AdminDispute>;
 
+const money = z.int().min(0);
+const bps = z.int().min(0).max(5000);
+export const price = z
+  .object({
+    countryCode,
+    countryName: z.string(),
+    currency: z.string(),
+    planPrice: money,
+    tax: money,
+    total: money,
+    taxBps: bps,
+    commissionBps: bps,
+  })
+  .openapi('Price') satisfies z.ZodType<Price>;
+export const plan = z
+  .object({
+    status: z.enum(['none', 'active', 'grace']),
+    endsAt: time.nullable(),
+    canPay: z.boolean(),
+    freeAction: z.enum(['available', 'used', 'off']),
+    price: price.nullable(),
+  })
+  .openapi('Plan') satisfies z.ZodType<Plan>;
+export const checkout = z
+  .object({ paymentId: id, url: z.string() })
+  .openapi('Checkout') satisfies z.ZodType<Checkout>;
+export const testCheckout = z.object({
+  id,
+  kind: z.enum(['plan', 'reward']),
+  referralId: id.nullable(),
+  amount: money,
+  tax: money,
+  currency: z.string(),
+  status: z.enum(PAYMENT_STATUSES),
+}) satisfies z.ZodType<TestCheckout>;
+const paymentRow = testCheckout.extend({
+  countryCode,
+  refunded: money,
+  paidAt: time.nullable(),
+  createdAt: time,
+});
+export const payment = paymentRow
+  .extend({ needTitle: z.string().nullable() })
+  .openapi('Payment') satisfies z.ZodType<Payment>;
+export const adminPayment = paymentRow
+  .extend({ userName: z.string().nullable() })
+  .openapi('AdminPayment') satisfies z.ZodType<AdminPayment>;
+export const earnings = z
+  .object({
+    currency: z.string(),
+    pending: money,
+    available: money,
+    onHold: money,
+    paid: money,
+  })
+  .openapi('Earnings') satisfies z.ZodType<Earnings>;
+export const reward = z
+  .object({
+    id,
+    referralId: id,
+    needTitle: z.string().nullable(),
+    kind: z.enum(['accepted', 'success']),
+    amount: money,
+    commission: money,
+    currency: z.string(),
+    status: z.enum(['held', 'available', 'paid', 'refunded']),
+    onHold: z.boolean(),
+    availableAt: time.nullable(),
+    createdAt: time,
+  })
+  .openapi('Reward') satisfies z.ZodType<Reward>;
+export const payout = z
+  .object({
+    id,
+    countryCode,
+    amount: money,
+    currency: z.string(),
+    status: z.enum(['pending', 'sent', 'failed']),
+    onHold: z.boolean(),
+    sentAt: time.nullable(),
+    createdAt: time,
+  })
+  .openapi('Payout') satisfies z.ZodType<Payout>;
+export const adminPayout = payout
+  .extend({ userName: z.string().nullable() })
+  .openapi('AdminPayout') satisfies z.ZodType<AdminPayout>;
+export const adminPrice = z
+  .object({
+    id,
+    countryCode,
+    currency: z.string(),
+    planPrice: money,
+    commissionBps: bps,
+    taxBps: bps,
+    startsAt: time,
+    status: z.enum(['proposed', 'approved', 'cancelled']),
+    reason: z.string(),
+    proposedByName: z.string().nullable(),
+    approvedByName: z.string().nullable(),
+    createdAt: time,
+    canApprove: z.boolean(),
+    canCancel: z.boolean(),
+  })
+  .openapi('AdminPrice') satisfies z.ZodType<AdminPrice>;
+
 export const idOnly = z.object({ id });
 export const health = z.object({ status: z.enum(['ok', 'unavailable']) });
 export const failure = z
@@ -366,5 +483,18 @@ export const consentInput = z.strictObject({
 });
 export const disputeDecision = z.strictObject({
   decidedFor: z.enum(['requester', 'referrer']),
+  reason,
+});
+
+export const providerParam = z.object({ provider: z.string().max(30) });
+export const testOutcome = z.strictObject({ outcome: z.enum(['paid', 'failed']) });
+export const payoutRequest = z.strictObject({ currency: z.string().regex(/^[A-Z]{3}$/) });
+export const pricesQuery = z.strictObject({ ...page, countryCode: countryCode.optional() });
+export const newPrice = z.strictObject({
+  countryCode,
+  planPrice: z.number(),
+  commissionBps: z.number(),
+  taxBps: z.number(),
+  startsAt: time.optional(),
   reason,
 });

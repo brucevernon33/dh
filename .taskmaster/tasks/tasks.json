@@ -224,21 +224,22 @@
             "title": "Money in the core: prices, plans, payments, rewards, payouts",
             "description": "See docs/architecture/step-3-money.md",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 3,
             "parentId": "undefined",
-            "updatedAt": "2026-12-26T05:32:45.702Z"
+            "updatedAt": "2026-12-26T06:57:39.915Z"
           },
           {
             "id": 3,
             "title": "Worker: settlement, refunds, payouts and reminders",
             "description": "See docs/architecture/step-3-money.md",
             "details": "",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [],
             "parentTaskId": 3,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T06:57:45.254Z"
           },
           {
             "id": 4,
@@ -271,7 +272,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-12-26T05:32:45.702Z"
+        "updatedAt": "2026-12-26T06:57:45.254Z"
       },
       {
         "id": "4",
@@ -432,7 +433,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T05:32:45.703Z",
+      "lastModified": "2026-12-26T06:57:45.256Z",
       "taskCount": 13,
       "completedCount": 3,
       "tags": [

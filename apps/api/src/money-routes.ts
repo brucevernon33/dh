@@ -1,0 +1,253 @@
+import { admin, money, NotFoundError } from '@dh/core';
+import type { Db } from '@dh/db';
+import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
+import { type AppEnv, wire, wirePage } from './http.ts';
+import { body, errors, many, one, requestMeta, signedIn } from './route-helpers.ts';
+import * as schemas from './schemas.ts';
+
+/** Prices, plans, payments, rewards and payouts. See docs/architecture/step-3-money.md. */
+export function addMoneyRoutes(
+  app: OpenAPIHono<AppEnv>,
+  db: Db,
+  provider: money.PaymentProvider,
+): void {
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/prices',
+      responses: { 200: one(z.array(schemas.price)), ...errors },
+    }),
+    async (c) => {
+      const prices = await money.listPrices(db);
+      return c.json({ data: prices.map(toPrice) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/me/plan',
+      ...signedIn,
+      responses: { 200: one(schemas.plan), ...errors },
+    }),
+    async (c) => {
+      const plan = await money.getPlan(db, c.get('actor'));
+      return c.json({ data: wire({ ...plan, price: plan.price && toPrice(plan.price) }) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/me/plan/checkout',
+      ...signedIn,
+      responses: { 200: one(schemas.checkout), ...errors },
+    }),
+    async (c) => c.json({ data: await money.startPlan(db, provider, c.get('actor')) }, 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/referrals/{id}/accept',
+      ...signedIn,
+      request: { params: schemas.idParam, body: body(schemas.acceptReferral) },
+      responses: { 200: one(schemas.checkout), ...errors },
+    }),
+    async (c) => {
+      const input = { referralId: c.req.valid('param').id, ...c.req.valid('json') };
+      const data = await money.startAcceptance(db, provider, c.get('actor'), input);
+      return c.json({ data }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/me/payments',
+      ...signedIn,
+      request: { query: schemas.pageQuery },
+      responses: { 200: many(schemas.payment), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await money.listPayments(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/me/rewards',
+      ...signedIn,
+      request: { query: schemas.pageQuery },
+      responses: { 200: many(schemas.reward), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await money.listRewards(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/me/earnings',
+      ...signedIn,
+      responses: { 200: one(z.array(schemas.earnings)), ...errors },
+    }),
+    async (c) => c.json({ data: await money.getEarnings(db, c.get('actor')) }, 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/me/payouts',
+      ...signedIn,
+      request: { query: schemas.pageQuery },
+      responses: { 200: many(schemas.payout), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await money.listPayouts(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/me/payouts',
+      ...signedIn,
+      request: { body: body(schemas.payoutRequest) },
+      responses: { 201: one(z.array(schemas.payout)), ...errors },
+    }),
+    async (c) => {
+      const { currency } = c.req.valid('json');
+      const actor = c.get('actor');
+      const data = await money.requestPayout(db, provider, actor, currency, requestMeta(c));
+      return c.json({ data: wire(data) }, 201);
+    },
+  );
+
+  // The provider calls this endpoint. An error makes the provider send the message again.
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/webhooks/payments/{provider}',
+      request: { params: schemas.providerParam },
+      responses: { 200: one(z.object({ received: z.literal(true) })), ...errors },
+    }),
+    async (c) => {
+      if (c.req.valid('param').provider !== provider.name) throw new NotFoundError();
+      await money.receiveEvent(db, provider, await c.req.text(), c.req.raw.headers);
+      return c.json({ data: { received: true as const } }, 200);
+    },
+  );
+
+  // The payment page of the test provider. It needs no session, as the page of a real provider.
+  const requireTestProvider = () => {
+    if (provider.name !== 'test') throw new NotFoundError();
+  };
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/test-checkout/{id}',
+      request: { params: schemas.idParam },
+      responses: { 200: one(schemas.testCheckout), ...errors },
+    }),
+    async (c) => {
+      requireTestProvider();
+      return c.json({ data: await money.readTestCheckout(db, c.req.valid('param').id) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/test-checkout/{id}',
+      request: { params: schemas.idParam, body: body(schemas.testOutcome) },
+      responses: { 200: one(schemas.testCheckout), ...errors },
+    }),
+    async (c) => {
+      requireTestProvider();
+      const { id } = c.req.valid('param');
+      await money.completeTestCheckout(db, provider, id, c.req.valid('json').outcome);
+      return c.json({ data: await money.readTestCheckout(db, id) }, 200);
+    },
+  );
+
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/prices',
+      ...signedIn,
+      request: { query: schemas.pricesQuery },
+      responses: { 200: many(schemas.adminPrice), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await admin.listPrices(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/admin/prices',
+      ...signedIn,
+      request: { body: body(schemas.newPrice) },
+      responses: { 201: one(schemas.idOnly), ...errors },
+    }),
+    async (c) => {
+      const { startsAt, ...input } = c.req.valid('json');
+      const values = { ...input, startsAt: startsAt ? new Date(startsAt) : undefined };
+      const data = await admin.proposePrice(db, c.get('actor'), values, requestMeta(c));
+      return c.json({ data }, 201);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/admin/prices/{id}/approve',
+      ...signedIn,
+      request: { params: schemas.idParam },
+      responses: { 200: one(schemas.idOnly), ...errors },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const data = await admin.approvePrice(db, c.get('actor'), id, requestMeta(c));
+      return c.json({ data }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/payments',
+      ...signedIn,
+      request: { query: schemas.pageQuery },
+      responses: { 200: many(schemas.adminPayment), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await admin.listPayments(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/payouts',
+      ...signedIn,
+      request: { query: schemas.pageQuery },
+      responses: { 200: many(schemas.adminPayout), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await admin.listPayouts(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
+  type Change = typeof admin.cancelPrice;
+  const hold =
+    (isHeld: boolean): Change =>
+    (own, actor, input, meta) =>
+      admin.holdPayout(own, actor, { ...input, isHeld }, meta);
+  for (const [path, change] of [
+    ['prices/{id}/cancel', admin.cancelPrice],
+    ['payments/{id}/refund', admin.refundPayment],
+    ['payouts/{id}/hold', hold(true)],
+    ['payouts/{id}/release', hold(false)],
+  ] as [string, Change][]) {
+    app.openapi(
+      createRoute({
+        method: 'post',
+        path: `/api/v1/admin/${path}`,
+        ...signedIn,
+        request: { params: schemas.idParam, body: body(schemas.reasonBody) },
+        responses: { 200: one(schemas.idOnly), ...errors },
+      }),
+      async (c) => {
+        const input = { id: c.req.valid('param').id, ...c.req.valid('json') };
+        return c.json({ data: await change(db, c.get('actor'), input, requestMeta(c)) }, 200);
+      },
+    );
+  }
+}
+
+const toPrice = ({ id: _id, freeAction: _freeAction, ...price }: money.Price) => price;

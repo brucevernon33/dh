@@ -1,4 +1,4 @@
-import { createIdentity } from '@dh/core';
+import { createIdentity, money } from '@dh/core';
 import type { TestDatabase } from '@dh/db/testing';
 import { Browser, ORIGIN, Outbox, PASSWORD } from '../../../packages/core/test/helpers/browser.ts';
 import { totpCode } from '../../../packages/core/test/helpers/totp.ts';
@@ -27,6 +27,7 @@ export function startApi(database: TestDatabase) {
   const app = createApp({
     appName: 'DH',
     mailer: outbox.mailer,
+    provider: money.createTestProvider(ORIGIN),
     db: database.app,
     identity,
     trustedOrigins: [ORIGIN],

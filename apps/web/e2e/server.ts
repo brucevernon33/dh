@@ -51,6 +51,7 @@ const shared = {
   CONTACT_DATA_KEY,
   SMTP_URL: process.env.SMTP_URL ?? 'smtp://localhost:1025',
   MAIL_FROM: 'DH <no-reply@dh.localhost>',
+  PAYMENT_PROVIDER: 'test',
 };
 start(process.execPath, node, path('../../worker'), {
   ...shared,

@@ -4,8 +4,9 @@ import { record } from '../audit/index.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../errors.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
 import { changeRow, lockReferral, readForDecision, saveEvent } from '../referrals/shared.ts';
+import { isUuid } from '../uuid.ts';
 import { addYear, readOwnPrice, readPlan, stopPlan } from './plans.ts';
-import type { PaymentProvider } from './provider.ts';
+import { type PaymentProvider, signTestEvent } from './provider.ts';
 import {
   addRefund,
   becomeSystem,
@@ -380,6 +381,7 @@ export type PaymentView =
 
 /** The data of a checkout of the test provider. The address contains the secret id. */
 export async function readTestCheckout(db: Db, id: string) {
+  if (!isUuid(id)) throw new NotFoundError();
   return withContext(db, 'system', async (tx) => {
     const [payment] = await tx
       .select({
@@ -396,4 +398,16 @@ export async function readTestCheckout(db: Db, id: string) {
     if (!payment) throw new NotFoundError();
     return payment;
   });
+}
+
+/** Pays with the test provider, as its webhook does. */
+export async function completeTestCheckout(
+  db: Db,
+  provider: PaymentProvider,
+  id: string,
+  type: 'paid' | 'failed',
+): Promise<void> {
+  const { amount, currency } = await readTestCheckout(db, id);
+  const signed = signTestEvent({ id: `${id}-${type}`, type, paymentId: id, amount, currency });
+  await receiveEvent(db, provider, signed.body, signed.headers);
 }
