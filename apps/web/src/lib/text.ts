@@ -105,6 +105,16 @@ export const auditNames: Record<AuditAction, string> = {
   'price.approved': 'Approved a price',
   'price.cancelled': 'Cancelled a price',
   'assistant.updated': 'Changed the assistant',
+  'item.hidden': 'Hid an item',
+  'item.deleted': 'Deleted an item',
+  'item.restored': 'Restored an item',
+  'report.dismissed': 'Dismissed a report',
+  'removal.appealed': 'Appealed against a removal',
+  'appeal.resolved': 'Decided an appeal',
+  'review.appeal_resolved': 'Decided an appeal against a review',
+  'erasure.requested': 'Asked for an erasure',
+  'erasure.approved': 'Approved an erasure',
+  'item.erased': 'Erased an item',
 };
 
 export const paymentKindNames: Record<PaymentKind, string> = {

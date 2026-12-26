@@ -5,7 +5,7 @@ Last update: 2026-12-26
 ## Status
 
 Steps 1 (Foundation), 2 (Referral core), 3 (Money) and 4 (Discovery) are complete. Each step has its own branch.
-Step 5 (Admin and safety) is next. Steps 5 to 8 are not started. The branches wait for a merge by the user.
+Step 5 (Admin and safety) is in progress on `step-5-admin-safety`: moderation operates in the core. See task 5 for the parts that remain. Steps 6 to 8 are not started. The branches wait for a merge by the user.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).
@@ -44,7 +44,7 @@ Step 5 (Admin and safety) is next. Steps 5 to 8 are not started. The branches wa
 - If Docker reports `container with given ID already exists`, run `docker compose up -d --wait --force-recreate`. The data stays in its volume.
 - Next.js keeps an `X-Forwarded-For` value from a visitor. The host must replace this header (task 9). Vercel does this.
 - No SMS provider is set. Production refuses the console adapter, so phone checks do not operate there.
-- Integration and browser tests share one PostgreSQL template. Do not run them at the same time.
+- Each package has its own test databases. The suites of different packages can run together, but this computer has only two processors.
 - The MCP servers `task-master-ai` and `code-review-graph` had a connection timeout. Their CLIs operate correctly.
 - `.mcp.json` and the graph hooks contain paths for this computer. On a new computer, run `code-review-graph install --platform claude-code --no-instructions`.
 - Remove protections for a test only in a copy. A stopped run left an open policy in the source on 2026-12-26.

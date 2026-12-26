@@ -220,6 +220,7 @@ export const need = z
     publishedAt: time.nullable(),
     createdAt: time,
     isRequester: z.boolean(),
+    isHidden: z.boolean(),
     permissions: z.object({
       edit: z.boolean(),
       submit: z.boolean(),

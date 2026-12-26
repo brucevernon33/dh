@@ -18,6 +18,10 @@ export const PERMISSIONS = [
   'prices.read',
   'prices.update',
   'assistant.update',
+  'moderation.read',
+  'moderation.hide',
+  'appeals.decide',
+  'content.delete',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -25,7 +29,13 @@ export type Permission = (typeof PERMISSIONS)[number];
 export type Scope = { countryCode: string | null };
 export type PermissionGrant = { permission: Permission; countryCode: string | null };
 
-const MODERATOR: readonly Permission[] = ['admin.panel.view', 'users.read', 'organisations.read'];
+const MODERATOR: readonly Permission[] = [
+  'admin.panel.view',
+  'users.read',
+  'organisations.read',
+  'moderation.read',
+  'moderation.hide',
+];
 
 /** The one table that connects each role to its permissions. All other pairs are denied. */
 const ROLE_PERMISSIONS: ReadonlyMap<PlatformRole, ReadonlySet<Permission>> = new Map([
@@ -40,6 +50,7 @@ const ROLE_PERMISSIONS: ReadonlyMap<PlatformRole, ReadonlySet<Permission>> = new
       'disputes.resolve',
       'payments.read',
       'payments.manage',
+      'appeals.decide',
     ]),
   ],
   ['country_superadmin', new Set(PERMISSIONS)],

@@ -373,10 +373,95 @@
         "description": "Full superadmin panel, moderation, fraud, VPN and IP limits, and privacy requests.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Tables and security for moderation",
+            "description": "Design, reports, removals, appeals, row-level security and trigger",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "updatedAt": "2026-12-26T14:14:05.583Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Moderation in the core",
+            "description": "Report, hide, restore, delete, appeals and review appeal decisions",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:19:36.654Z"
+          },
+          {
+            "id": 3,
+            "title": "Erasure",
+            "description": "30-day restore time, second approval, worker erasure, financial and audit records stay",
+            "details": "",
+            "status": "in-progress",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:19:41.994Z"
+          },
+          {
+            "id": 4,
+            "title": "Privacy requests",
+            "description": "Export, correct and delete personal data",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Sign-up checks",
+            "description": "Five accounts for each IP address, network check interface, manual check and exceptions",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "parentId": "undefined"
+          },
+          {
+            "id": 6,
+            "title": "Release of held rewards",
+            "description": "Admin action for a reward on hold after a payment reversal",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "parentId": "undefined"
+          },
+          {
+            "id": 7,
+            "title": "API, client and web pages",
+            "description": "Report button, appeal page, privacy page and admin pages",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "parentId": "undefined"
+          },
+          {
+            "id": 8,
+            "title": "Final checks and review of step 5",
+            "description": "All checks, documents, push and pull request",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 5,
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-26T14:19:41.994Z"
       },
       {
         "id": "6",
@@ -515,7 +600,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T14:09:09.998Z",
+      "lastModified": "2026-12-26T14:19:41.994Z",
       "taskCount": 13,
       "completedCount": 5,
       "tags": [

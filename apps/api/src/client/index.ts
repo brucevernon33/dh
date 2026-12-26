@@ -31,6 +31,10 @@ export const PERMISSIONS = [
   'prices.read',
   'prices.update',
   'assistant.update',
+  'moderation.read',
+  'moderation.hide',
+  'appeals.decide',
+  'content.delete',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -455,6 +459,16 @@ export const AUDIT_ACTIONS = [
   'price.approved',
   'price.cancelled',
   'assistant.updated',
+  'item.hidden',
+  'item.deleted',
+  'item.restored',
+  'report.dismissed',
+  'removal.appealed',
+  'appeal.resolved',
+  'review.appeal_resolved',
+  'erasure.requested',
+  'erasure.approved',
+  'item.erased',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

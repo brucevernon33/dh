@@ -24,6 +24,8 @@ export type Worker = { health: Hono; stop(): Promise<void> };
 const BATCH = 100;
 const LONGEST_WAIT = 30_000;
 const CHORES_INTERVAL = 60_000;
+/** After these events, the search index gets the need again. */
+const NEED_TOPICS = new Set(['need.published', 'need.closed', 'need.hidden', 'need.restored']);
 
 /**
  * Moves the outbox events to the queue, sends the messages of the events and does the regular
@@ -50,7 +52,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   }
   /** The queue can send an event again. Each step here can occur two times without a problem. */
   async function updateSearch({ topic, payload }: outbox.OutboxEvent): Promise<void> {
-    if (topic !== 'need.published' && topic !== 'need.closed') return;
+    if (!NEED_TOPICS.has(topic)) return;
     const needId = String(payload.needId);
     if (topic === 'need.published') await search.sendAlerts(db, needId);
     if (searchIndex) await search.syncNeed(db, searchIndex, needId);

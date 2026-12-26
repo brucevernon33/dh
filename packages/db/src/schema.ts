@@ -105,6 +105,25 @@ export const referralParty = pgEnum('referral_party', [
 ]);
 export const disputeStatus = pgEnum('dispute_status', ['open', 'resolved']);
 
+export const moderationTarget = pgEnum('moderation_target', [
+  'need',
+  'review',
+  'user',
+  'organisation',
+]);
+export const removalKind = pgEnum('removal_kind', ['hidden', 'deleted']);
+export const reportReason = pgEnum('report_reason', [
+  'spam',
+  'false_information',
+  'illegal',
+  'hateful',
+  'no_consent',
+  'fraud',
+  'other',
+]);
+/** The deletion is 30 days old, or a rule permits an earlier erasure (rule 17.7). */
+export const erasureReason = pgEnum('erasure_reason', ['time', 'privacy', 'illegal']);
+
 export const priceStatus = pgEnum('price_status', ['proposed', 'approved', 'cancelled']);
 export const paymentKind = pgEnum('payment_kind', ['plan', 'reward']);
 export const paymentStatus = pgEnum('payment_status', [
@@ -474,6 +493,8 @@ export const needs = pgTable(
     paymentConfirmedAt: time('payment_confirmed_at'),
     approvedBy: uuid('approved_by').references(() => users.id),
     publishedAt: time('published_at'),
+    /** Only the trigger of `removals` changes this value. */
+    hiddenAt: time('hidden_at'),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -1048,3 +1069,104 @@ export const sessionsRelations = relations(sessions, ({ one }) => ({
 export const accountsRelations = relations(accounts, ({ one }) => ({
   user: one(users, { fields: [accounts.userId], references: [users.id] }),
 }));
+
+// ---------------------------------------------------------------------------
+// Moderation. See docs/architecture/step-5-admin-safety.md.
+// ---------------------------------------------------------------------------
+
+/** The person who decides, and the decision. */
+const decision = () => ({
+  status: disputeStatus('status').notNull().default('open'),
+  isAccepted: boolean('is_accepted'),
+  decision: text('decision'),
+  decidedBy: uuid('decided_by').references(() => users.id),
+  decidedAt: time('decided_at'),
+});
+
+/** A target has no foreign key, because it can be in one of four tables. */
+export const reports = pgTable(
+  'reports',
+  {
+    id: id(),
+    reporterId: uuid('reporter_id')
+      .notNull()
+      .references(() => users.id),
+    targetType: moderationTarget('target_type').notNull(),
+    targetId: uuid('target_id').notNull(),
+    countryCode: countryCode(),
+    reason: reportReason('reason').notNull(),
+    details: text('details'),
+    ...decision(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('reports_open_idx')
+      .on(t.reporterId, t.targetType, t.targetId)
+      .where(sql`${t.status} = 'open'`),
+    index('reports_target_idx').on(t.targetType, t.targetId),
+    index('reports_country_status_idx').on(t.countryCode, t.status, t.id),
+  ],
+);
+
+/** Each hidden or deleted item. A trigger applies the row to the item. */
+export const removals = pgTable(
+  'removals',
+  {
+    id: id(),
+    targetType: moderationTarget('target_type').notNull(),
+    targetId: uuid('target_id').notNull(),
+    countryCode: countryCode(),
+    kind: removalKind('kind').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    /** The state of the user or organisation before the deletion. The trigger writes it. */
+    previousStatus: text('previous_status'),
+    endedAt: time('ended_at'),
+    endedBy: uuid('ended_by').references(() => users.id),
+    erasureReason: erasureReason('erasure_reason'),
+    erasureRequestedBy: uuid('erasure_requested_by').references(() => users.id),
+    erasureApprovedBy: uuid('erasure_approved_by').references(() => users.id),
+    erasedAt: time('erased_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('removals_active_idx')
+      .on(t.targetType, t.targetId)
+      .where(sql`${t.endedAt} is null`),
+    index('removals_country_idx').on(t.countryCode, t.id),
+    index('removals_erasure_idx')
+      .on(t.createdAt)
+      .where(sql`${t.erasureApprovedBy} is not null and ${t.erasedAt} is null`),
+    check('removals_kind', sql`${t.kind} = 'deleted' or ${t.targetType} in ('need', 'review')`),
+    check(
+      'removals_erasure',
+      sql`(${t.erasureReason} is null) = (${t.erasureRequestedBy} is null)
+        and (${t.erasureRequestedBy} is null or ${t.kind} = 'deleted')
+        and (${t.erasureApprovedBy} is null or ${t.erasureRequestedBy} is not null)
+        and (${t.erasedAt} is null or (${t.erasureApprovedBy} is not null and ${t.endedAt} is null))`,
+    ),
+    // Permanent erasure needs a second administrator (rule 17.9).
+    check('removals_second_person', sql`${t.erasureApprovedBy} <> ${t.erasureRequestedBy}`),
+  ],
+);
+
+export const appeals = pgTable(
+  'appeals',
+  {
+    id: id(),
+    removalId: uuid('removal_id')
+      .notNull()
+      .unique()
+      .references(() => removals.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    reason: text('reason').notNull(),
+    ...decision(),
+    createdAt: createdAt(),
+  },
+  (t) => [index('appeals_status_idx').on(t.status, t.id)],
+);

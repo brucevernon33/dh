@@ -76,6 +76,26 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     line: 'A new need agrees with a search that you saved. You can stop these messages on the page of your saved searches.',
     path: '/searches',
   },
+  'item.removed': {
+    subject: 'We removed an item from public view',
+    line: 'An administrator hid or deleted one of your items. The page shows the reason. You can appeal against the decision there.',
+    path: '/moderation',
+  },
+  'item.restored': {
+    subject: 'Your item is public again',
+    line: 'An administrator restored one of your items.',
+    path: '/moderation',
+  },
+  'appeal.resolved': {
+    subject: 'Your appeal has a decision',
+    line: 'An administrator decided your appeal.',
+    path: '/moderation',
+  },
+  'report.resolved': {
+    subject: 'We examined your report',
+    line: 'A moderator examined an item that you reported. Thank you for your help.',
+    path: '/needs',
+  },
   'plan.ending': {
     subject: 'Your plan ends soon',
     line: 'Your yearly plan ends in less than 30 days. It does not renew automatically. Open the page to pay for the next year.',

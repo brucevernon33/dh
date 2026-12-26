@@ -38,6 +38,16 @@ const METADATA_KEYS = {
   'price.approved': ['planPrice'],
   'price.cancelled': ['reason'],
   'assistant.updated': ['provider', 'model'],
+  'item.hidden': ['item', 'reason'],
+  'item.deleted': ['item', 'reason'],
+  'item.restored': ['item', 'reason'],
+  'report.dismissed': ['item', 'reason'],
+  'removal.appealed': [],
+  'appeal.resolved': ['isAccepted', 'reason'],
+  'review.appeal_resolved': ['isAccepted', 'reason'],
+  'erasure.requested': ['item', 'reason'],
+  'erasure.approved': ['item'],
+  'item.erased': ['item'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof METADATA_KEYS;
@@ -64,7 +74,8 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'payment'
     | 'payout'
     | 'price'
-    | 'assistant';
+    | 'assistant'
+    | 'removal';
   targetId: string;
   countryCode: string | null;
   requestId: string | null;

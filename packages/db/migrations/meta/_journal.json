@@ -71,6 +71,20 @@
       "when": 1798269515825,
       "tag": "0009_discovery_security",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798294368925,
+      "tag": "0010_moderation_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798294369922,
+      "tag": "0011_moderation_security",
+      "breakpoints": true
     }
   ]
 }

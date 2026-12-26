@@ -19,6 +19,21 @@ export {
   listDisputes,
   resolveDispute,
 } from './disputes.ts';
+export {
+  type AdminAppeal,
+  type AdminRemoval,
+  type AdminReport,
+  type AdminReviewAppeal,
+  dismissReport,
+  listAppeals,
+  listRemovals,
+  listReports,
+  listReviewAppeals,
+  removeItem,
+  resolveAppeal,
+  resolveReviewAppeal,
+  restoreItem,
+} from './moderation.ts';
 export { type AdminOverview, overview } from './overview.ts';
 export { holdPayout, listPayments, listPayouts, refundPayment } from './payments.ts';
 export {
