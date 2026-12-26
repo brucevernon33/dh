@@ -52,6 +52,23 @@ export const envText = {
     }),
   webOrigin: () =>
     z.url({ protocol: /^https?$/, hostname: /.+/ }).transform((text) => new URL(text).origin),
+  /** The address and the key of Meilisearch. Without an address, the database does the search. */
+  searchIndex: () => ({
+    SEARCH_URL: z.url({ protocol: /^https?$/ }).optional(),
+    SEARCH_KEY: z.string().min(1).optional(),
+  }),
+  /** The keys of the AI providers. A superadmin can select each provider that has a key. */
+  aiKeys: () => {
+    const key = z.string().min(1).optional();
+    return {
+      AI_ANTHROPIC_KEY: key,
+      AI_OPENAI_KEY: key,
+      AI_GROQ_KEY: key,
+      AI_AZURE_KEY: key,
+      AI_BEDROCK_KEY: key,
+      AI_CUSTOM_KEY: key,
+    };
+  },
   nodeEnv: () => z.enum(['development', 'test', 'production']).default('development'),
   logLevel: () =>
     z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -64,3 +81,14 @@ export const envText = {
 export const isPublic = (env: { NODE_ENV: string; APP_URL: string }): boolean =>
   env.NODE_ENV === 'production' ||
   !/^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(env.APP_URL).hostname);
+
+/** A public index without its own key lets each person read and change it. */
+export const isSearchSafe = (env: {
+  NODE_ENV: string;
+  APP_URL: string;
+  SEARCH_URL?: string | undefined;
+  SEARCH_KEY?: string | undefined;
+}): boolean =>
+  !isPublic(env) ||
+  env.SEARCH_URL === undefined ||
+  (env.SEARCH_KEY !== undefined && env.SEARCH_KEY !== 'meili_local_master_key');

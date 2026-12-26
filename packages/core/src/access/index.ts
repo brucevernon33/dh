@@ -17,6 +17,7 @@ export const PERMISSIONS = [
   'payments.manage',
   'prices.read',
   'prices.update',
+  'assistant.update',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

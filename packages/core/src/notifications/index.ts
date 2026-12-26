@@ -54,6 +54,11 @@ const REFERRAL_RULES: Record<string, Rule> = {
     subject: 'A dispute has a decision',
     line: 'An administrator decided the dispute.',
   },
+  'review.created': {
+    to: ['referrer', 'requester'],
+    subject: 'You have a review',
+    line: 'The other party of a referral wrote a review. You can reply to it on the page.',
+  },
 };
 const NEED_RULES: Record<string, Pick<Rule, 'subject' | 'line'>> = {
   'need.returned': {
@@ -65,6 +70,12 @@ const NEED_RULES: Record<string, Pick<Rule, 'subject' | 'line'>> = {
 
 /** Messages to one person. The payload has the `userId`. */
 const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: string }> = {
+  // The event has the need. The link then opens the need, not this path.
+  'search.matched': {
+    subject: 'A new need agrees with your search',
+    line: 'A new need agrees with a search that you saved. You can stop these messages on the page of your saved searches.',
+    path: '/searches',
+  },
   'plan.ending': {
     subject: 'Your plan ends soon',
     line: 'Your yearly plan ends in less than 30 days. It does not renew automatically. Open the page to pay for the next year.',
@@ -92,10 +103,11 @@ async function personEmails(
   topic: string,
   userId: string,
   { appName, baseUrl }: NotificationOptions,
+  path?: string,
 ): Promise<Email[]> {
   const rule = PERSON_RULES[topic];
   const to = rule && (await activeEmail(tx, userId));
-  return to ? [noticeEmail(appName, baseUrl, to, rule)] : [];
+  return to ? [noticeEmail(appName, baseUrl, to, path ? { ...rule, path } : rule)] : [];
 }
 
 async function referralEmails(
@@ -103,6 +115,8 @@ async function referralEmails(
   topic: string,
   id: string,
   { appName, baseUrl }: NotificationOptions,
+  /** The party that caused the event. It gets no message. */
+  except: unknown,
 ): Promise<Email[]> {
   const [row] = await tx
     .select({
@@ -140,6 +154,7 @@ async function referralEmails(
     emails.push(noticeEmail(appName, baseUrl, row.candidateEmail, notice));
   }
   for (const party of rule.to) {
+    if (party === except) continue;
     const to = ids[party] && (await activeEmail(tx, ids[party]));
     const notice = { subject: rule.subject, line: rule.line, path: `/referrals/${id}` };
     if (to) emails.push(noticeEmail(appName, baseUrl, to, notice));
@@ -184,14 +199,21 @@ export function deliver(
   options: NotificationOptions,
 ): Promise<void> {
   const { needId, referralId, userId } = event.payload;
+  const isAlert = event.topic === 'search.matched';
   return withContext(db, 'system', async (tx) => {
     const emails =
       typeof referralId === 'string'
-        ? await referralEmails(tx, event.topic, referralId, options)
-        : typeof needId === 'string'
+        ? await referralEmails(tx, event.topic, referralId, options, event.payload.writtenBy)
+        : typeof needId === 'string' && !isAlert
           ? await needEmails(tx, event.topic, needId, options)
           : typeof userId === 'string'
-            ? await personEmails(tx, event.topic, userId, options)
+            ? await personEmails(
+                tx,
+                event.topic,
+                userId,
+                options,
+                isAlert ? `/needs/${needId}` : undefined,
+              )
             : [];
     if (emails.length === 0) return;
     const isFirst = await tx

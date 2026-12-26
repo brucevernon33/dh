@@ -6,10 +6,11 @@ import type { RequestMeta } from '../meta.ts';
 import { requirePublishRight } from '../money/access.ts';
 import { enqueue, type OutboxTopic } from '../outbox/index.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
+import { scoreColumns, toScore } from '../reviews/score.ts';
 import { optionalPublicText, publicText } from '../text.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 
-const { countries, needs, organisationMembers } = schema;
+const { countries, needs, organisationMembers, places, scores } = schema;
 
 export type NeedType = (typeof schema.needType.enumValues)[number];
 export type RewardType = (typeof schema.rewardType.enumValues)[number];
@@ -23,7 +24,10 @@ export type NeedInput = {
   description: string;
   category: string;
   countryCode: string;
+  /** A place gives the city and the state. Without a place, `city` is free text. */
+  placeId?: string | null | undefined;
   city?: string | null | undefined;
+  locality?: string | null | undefined;
   remote: boolean;
   rewardType: RewardType;
   /** Fees are in the smallest unit of the currency of the country. */
@@ -51,7 +55,10 @@ const columns = {
   description: needs.description,
   category: needs.category,
   countryCode: needs.countryCode,
+  placeId: needs.placeId,
+  state: places.state,
   city: needs.city,
+  locality: needs.locality,
   remote: needs.remote,
   rewardType: needs.rewardType,
   acceptedFee: needs.acceptedFee,
@@ -64,28 +71,39 @@ const columns = {
   returnReason: needs.returnReason,
   publishedAt: needs.publishedAt,
   createdAt: needs.createdAt,
+  authorId: needs.authorId,
+  score: scoreColumns,
 };
 
 /** Reads needs with the role of the actor. The author of an individual need is its `owner`. */
-function selectNeeds(tx: Tx, userId: string) {
-  return tx
-    .select({
-      ...columns,
-      requesterName: sql<string>`app.requester_name(${needs.id})`,
-      role: sql<OrganisationRole | null>`case when ${needs.organisationId} is null
+export function selectNeeds(tx: Tx, userId: string) {
+  return (
+    tx
+      .select({
+        ...columns,
+        requesterName: sql<string>`app.requester_name(${needs.id})`,
+        role: sql<OrganisationRole | null>`case when ${needs.organisationId} is null
         then case when ${needs.authorId} = ${userId} then 'owner' end
         else ${organisationMembers.role}::text end`,
-    })
-    .from(needs)
-    .leftJoin(
-      organisationMembers,
-      and(
-        eq(organisationMembers.organisationId, needs.organisationId),
-        eq(organisationMembers.userId, userId),
-        isNull(organisationMembers.removedAt),
-      ),
-    )
-    .$dynamic();
+      })
+      .from(needs)
+      .leftJoin(places, eq(places.id, needs.placeId))
+      // The score of the requester.
+      .leftJoin(
+        scores,
+        sql`case when ${needs.organisationId} is null then ${scores.userId} = ${needs.authorId}
+        else ${scores.organisationId} = ${needs.organisationId} end`,
+      )
+      .leftJoin(
+        organisationMembers,
+        and(
+          eq(organisationMembers.organisationId, needs.organisationId),
+          eq(organisationMembers.userId, userId),
+          isNull(organisationMembers.removedAt),
+        ),
+      )
+      .$dynamic()
+  );
 }
 export type NeedRow = Awaited<ReturnType<typeof selectNeeds>>[number];
 
@@ -98,12 +116,17 @@ export const isRequester = (need: NeedRow) => has(REQUESTERS, need);
 export const isOpen = (need: NeedRow) =>
   need.status === 'published' && need.endsAt.getTime() > Date.now();
 
-function toNeed({ role, ...need }: NeedRow) {
-  const row = { ...need, role };
+export function toNeed({ role, authorId, score, ...need }: NeedRow) {
+  const row = { ...need, role, authorId, score };
   const isDraft = need.status === 'draft';
   const isWriter = has(WRITERS, row);
   return {
     ...need,
+    requester: {
+      kind: need.organisationId === null ? ('person' as const) : ('organisation' as const),
+      id: need.organisationId ?? authorId,
+      score: toScore(score),
+    },
     // Only the requester sees why an approver returned the need.
     returnReason: isRequester(row) ? need.returnReason : null,
     isRequester: isRequester(row),
@@ -145,28 +168,9 @@ async function readPage(
   return toPage(rows.map(toNeed), limit);
 }
 
-export type ListNeedsInput = PageInput & {
-  type?: NeedType | undefined;
-  country?: string | undefined;
-  remote?: boolean | undefined;
-};
-
-/** The public list: published needs before their end date. */
-export const list = (db: Db, identity: ActorIdentity, input: ListNeedsInput): Promise<Page<Need>> =>
-  withActor(db, identity, (tx) =>
-    readPage(
-      tx,
-      identity.userId,
-      input,
-      and(
-        eq(needs.status, 'published'),
-        gt(needs.endsAt, new Date()),
-        input.type ? eq(needs.type, input.type) : undefined,
-        input.country ? eq(needs.countryCode, input.country) : undefined,
-        input.remote === undefined ? undefined : eq(needs.remote, input.remote),
-      ),
-    ),
-  );
+/** A person can find these needs: published, before their end date. */
+export const isPublicNeed = () =>
+  and(eq(needs.status, 'published'), gt(needs.endsAt, new Date())) as SQL;
 
 /** The needs of the actor and of the organisations where the actor has a function for needs. */
 export const listMine = (db: Db, identity: ActorIdentity, page: PageInput): Promise<Page<Need>> =>
@@ -193,6 +197,18 @@ function checkFee(name: string, value: number | null | undefined, isUsed: boolea
   return value;
 }
 
+/** Reads the city of a place. The place must be in the country of the need. */
+async function readCity(tx: Tx, placeId: string, countryCode: string): Promise<string> {
+  const [place] = isUuid(placeId)
+    ? await tx
+        .select({ city: places.city })
+        .from(places)
+        .where(and(eq(places.id, placeId), eq(places.countryCode, countryCode)))
+    : [];
+  if (!place) throw new ValidationError('This place is not in the country.');
+  return place.city;
+}
+
 /** Examines the input. The country gives the currency. */
 async function checkInput(tx: Tx, input: NeedInput) {
   const [country] = await tx
@@ -213,6 +229,7 @@ async function checkInput(tx: Tx, input: NeedInput) {
   if (!Number.isInteger(protectionDays) || protectionDays < 30 || protectionDays > 730) {
     throw new ValidationError('The protection period must be 30 to 730 days.');
   }
+  const placeId = input.placeId ?? null;
   const { rewardType } = input;
   const acceptedFee = checkFee(
     'fee for an accepted referral',
@@ -230,7 +247,11 @@ async function checkInput(tx: Tx, input: NeedInput) {
     description: publicText('description', input.description, { min: 10, max: 5000 }),
     category: publicText('category', input.category, { min: 2, max: 60 }),
     countryCode: input.countryCode,
-    city: optionalPublicText('city', input.city, 100),
+    placeId,
+    city: placeId
+      ? await readCity(tx, placeId, input.countryCode)
+      : optionalPublicText('city', input.city, 100),
+    locality: optionalPublicText('locality', input.locality, 100),
     remote: input.remote,
     rewardType,
     acceptedFee,
