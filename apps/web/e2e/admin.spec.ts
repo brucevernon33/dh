@@ -13,7 +13,7 @@ import {
   publishNeed,
   setUpAuthenticator,
 } from './helpers';
-import { APP_URL } from './settings';
+import { AI_URL, APP_URL } from './settings';
 
 test('the first superadmin needs a strong sign-in, and can suspend a user', async ({
   browser,
@@ -127,4 +127,20 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
   await open(page, '/admin/payouts');
   await expect(page.getByRole('heading', { name: 'Payouts', exact: true })).toBeVisible();
+
+  // The assistant writes a proposal and changes a question into filters.
+  await page.getByRole('link', { name: 'Assistant' }).click();
+  await page.getByLabel('Model').fill('a-model');
+  await page.getByLabel('Address').fill(AI_URL);
+  await page.getByRole('button', { name: 'Save setting' }).click();
+  await expect(page.getByText('Ada Admin changed the setting.')).toBeVisible();
+  await open(author, '/needs/new');
+  await author.getByLabel('Tell us in your own words').fill('My hotel needs a gardener.');
+  await author.getByRole('button', { name: 'Write a proposal' }).click();
+  await expect(author.getByLabel('Title')).toHaveValue('A gardener for a hotel');
+  await open(author, '/needs');
+  await author.getByLabel('Ask a question').fill('Who needs a gardener near Pune?');
+  await author.getByRole('button', { name: 'Ask', exact: true }).click();
+  await expect(author.getByText('“gardener”, Service, 50 km from Pune, India')).toBeVisible();
+  await expect(author.getByLabel('Distance')).toHaveValue('50');
 });

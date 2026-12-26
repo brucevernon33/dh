@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { PageHead, Panel, Section } from '@/components/page-head';
-import { orNotFound, requireMe, serverApi } from '@/lib/api';
+import { orNotFound, requireMe, searchData, serverApi } from '@/lib/api';
 import { NeedForm } from '../../need-form';
 
 export const metadata: Metadata = { title: 'Edit a need' };
@@ -11,7 +11,7 @@ export default async function EditNeedPage({ params }: PageProps<'/needs/[id]/ed
   const api = await serverApi();
   const need = await orNotFound(api.needs.get((await params).id));
   if (!need.permissions.edit) redirect(`/needs/${need.id}`);
-  const countries = (await api.countries()).data;
+  const data = await searchData();
   return (
     <>
       <PageHead title="Edit a need" />
@@ -21,12 +21,7 @@ export default async function EditNeedPage({ params }: PageProps<'/needs/[id]/ed
           title="What you look for"
           intro="You can change a need only while it is a draft."
         >
-          <NeedForm
-            need={need}
-            countries={countries}
-            countryCode={me.user.countryCode}
-            organisations={[]}
-          />
+          <NeedForm need={need} {...data} countryCode={me.user.countryCode} organisations={[]} />
         </Section>
       </Panel>
     </>

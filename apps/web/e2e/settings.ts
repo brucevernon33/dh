@@ -2,6 +2,9 @@
 export const WEB_PORT = 3100;
 export const API_PORT = 4200;
 export const WORKER_HEALTH_PORT = 4201;
+export const AI_PORT = 4202;
+/** A small local service. It answers in the format of a chat provider. */
+export const AI_URL = `http://localhost:${AI_PORT}/v1`;
 export const APP_URL = `http://localhost:${WEB_PORT}`;
 export const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 export const DATABASE_SUFFIX = 'e2e';

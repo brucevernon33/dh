@@ -1,11 +1,20 @@
 import { Badge, EmptyState, Notice } from '@dh/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { BackLink, Facts, PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
 import { ReferralList } from '@/components/referral-list';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { rewardText } from '@/lib/money';
-import { formatDate, needStatusNames, needTypeNames, placeText, statusTone } from '@/lib/text';
+import {
+  formatDate,
+  needStatusNames,
+  needTypeNames,
+  placeText,
+  scoreText,
+  starsText,
+  statusTone,
+} from '@/lib/text';
 import { NeedActions } from './need-actions';
 
 export const metadata: Metadata = { title: 'Need' };
@@ -16,6 +25,9 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
   const need = await orNotFound(api.needs.get((await params).id));
   const cursor = one((await searchParams).cursor);
   const referrals = need.isRequester ? await api.needs.referrals(need.id, { cursor }) : null;
+
+  // The person can stop before a second post for the same need.
+  const similar = need.permissions.submit ? (await api.needs.similar(need.id)).data : [];
 
   return (
     <>
@@ -34,6 +46,19 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
           {need.returnReason}
         </Notice>
       ) : null}
+      {similar.length > 0 ? (
+        <Notice tone="warn" title="Some public needs are almost the same" className="mb-5">
+          <ul>
+            {similar.map(({ id, title }) => (
+              <li key={id}>
+                <Link href={`/needs/${id}`} className="underline underline-offset-4">
+                  {title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Notice>
+      ) : null}
       <div className="mb-6">
         <NeedActions
           need={{
@@ -48,7 +73,20 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
           items={[
             ['Description', need.description],
             ['Success condition', need.successConditions],
-            ['Requester', need.requesterName],
+            [
+              'Requester',
+              <>
+                <Link
+                  href={`/profiles/${need.requester.kind}/${need.requester.id}`}
+                  className="text-link"
+                >
+                  {need.requesterName}
+                </Link>
+                <span className="block text-base text-muted">
+                  {scoreText(need.requester.score)}, {starsText(need.requester.score)}
+                </span>
+              </>,
+            ],
             ['Type', `${needTypeNames[need.type]}, ${need.category}`],
             ['Place', placeText(need)],
             ['Last day', formatDate(need.endsAt)],

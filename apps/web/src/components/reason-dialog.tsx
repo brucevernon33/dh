@@ -32,12 +32,14 @@ const AUDIT_HINT =
 export function ReasonField({
   error,
   hint = AUDIT_HINT,
+  label = 'Reason',
 }: {
   error?: string | undefined;
   hint?: string | undefined;
+  label?: string | undefined;
 }) {
   return (
-    <Field label="Reason" hint={hint} error={error}>
+    <Field label={label} hint={hint} error={error}>
       <Textarea name="reason" maxLength={500} />
     </Field>
   );
@@ -54,6 +56,8 @@ type ReasonDialogProps = {
   danger?: boolean;
   /** Tells who can read the reason. */
   hint?: string;
+  /** The name of the text field. */
+  label?: string;
   done: string;
   children?: ReactNode;
   action: (reason: string, data: FormData) => Promise<unknown>;
@@ -91,6 +95,7 @@ function ReasonForm({
   danger = false,
   done,
   hint,
+  label,
   children,
   action,
   onDone,
@@ -116,7 +121,7 @@ function ReasonForm({
     <form {...formProps} className="grid gap-5">
       {formError ? <Notice tone="danger">{formError}</Notice> : null}
       {children}
-      <ReasonField error={errors.reason} hint={hint} />
+      <ReasonField error={errors.reason} hint={hint} label={label} />
       <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>
         {pending ? confirmPending : confirm}
       </Button>

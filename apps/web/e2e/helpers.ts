@@ -73,6 +73,10 @@ export async function buyPlan(page: Page): Promise<void> {
  */
 export async function open(page: Page, path: string): Promise<void> {
   await page.goto(path);
+  await settled(page);
+}
+/** Use it after a form or a link that loads a new page. */
+export async function settled(page: Page): Promise<void> {
   await expect(page.locator('body > div[hidden][id^="S:"]')).toHaveCount(0);
 }
 

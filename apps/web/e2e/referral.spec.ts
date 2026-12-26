@@ -75,12 +75,37 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   await author.getByRole('button', { name: 'Confirm success' }).click();
   await author.getByRole('dialog').getByRole('button', { name: 'Confirm success' }).click();
   await expect(author.getByText('Successful', { exact: true })).toBeVisible();
+  const reviewPage = new URL(author.url()).pathname;
   await open(referrer, '/referrals');
   await expect(referrer.getByText('Successful', { exact: true })).toBeVisible();
   await open(referrer, '/earnings');
   await expect(referrer.getByText('less ₹6,000 commission')).toBeVisible();
   await open(author, '/payments');
   await expect(author.getByRole('link', { name: title })).toBeVisible();
+
+  // Each party can write one review, and the subject can reply and appeal.
+  await open(author, reviewPage);
+  await author.getByRole('button', { name: 'Send review' }).click();
+  await expect(author.getByText('Select the stars.')).toBeVisible();
+  await author.getByLabel('Stars').selectOption('4');
+  await author.getByLabel('Your review').fill('The person was a good choice.');
+  await author.getByRole('button', { name: 'Send review' }).click();
+  await expect(author.getByText('4 of 5 stars', { exact: true })).toBeVisible();
+  await expect(author.getByRole('button', { name: 'Send review' })).toHaveCount(0);
+  await open(referrer, reviewPage);
+  await referrer.getByRole('button', { name: 'Reply to this review' }).click();
+  await referrer.getByLabel('Reply', { exact: true }).fill('Thank you for the work.');
+  await referrer.getByRole('button', { name: 'Send reply' }).click();
+  await expect(referrer.getByText('Thank you for the work.')).toBeVisible();
+  await referrer.getByRole('button', { name: 'Appeal against this review' }).click();
+  await referrer.getByLabel('Reason').fill('It is about a different person.');
+  await referrer.getByRole('button', { name: 'Send appeal' }).click();
+  await expect(referrer.getByText('Appeal in examination')).toBeVisible();
+  await open(author, reviewPage);
+  await expect(author.getByText('Appeal in examination')).toHaveCount(0);
+  await author.getByRole('link', { name: 'Marco Bianchi' }).click();
+  await expect(author.getByRole('heading', { name: 'Marco Bianchi' })).toBeVisible();
+  await expect(author.getByText('The person was a good choice.')).toBeVisible();
 });
 
 test('a person answers a shared link after sign-in, and removes consent', async ({

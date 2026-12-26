@@ -1,9 +1,11 @@
 /** Makes an empty database, then starts the real API, the worker and the production build of the web. */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { createTestDatabase, prepareTemplate } from '../../../packages/db/src/testing.ts';
 import {
+  AI_PORT,
   API_PORT,
   APP_URL,
   CONTACT_DATA_KEY,
@@ -42,6 +44,32 @@ async function stop(code: number): Promise<void> {
 process.on('SIGTERM', () => void stop(0));
 process.on('SIGINT', () => void stop(0));
 
+const draft = {
+  type: 'service',
+  title: 'A gardener for a hotel',
+  description: 'The hotel needs a person who can plan a garden.',
+  category: 'Gardens',
+  remote: false,
+  successConditions: 'The hotel signs a contract.',
+};
+const question = {
+  words: 'gardener',
+  type: 'service',
+  countryCode: 'IN',
+  city: 'Pune',
+  distanceKm: 50,
+  remote: null,
+  publishedDays: null,
+};
+/** Takes the place of the AI provider. A test must not call a true one. */
+createServer(async (request, response) => {
+  let body = '';
+  for await (const part of request) body += part;
+  const value = body.includes('successConditions') ? draft : question;
+  const choices = [{ message: { content: JSON.stringify(value) } }];
+  response.setHeader('content-type', 'application/json').end(JSON.stringify({ choices }));
+}).listen(AI_PORT, 'localhost');
+
 const node = ['--import', 'tsx', '--conditions=dh-source', 'src/main.ts'];
 const shared = {
   NODE_ENV: 'development',
@@ -64,6 +92,7 @@ start(process.execPath, node, path('../../api'), {
   AUTH_RATE_LIMIT: 'off',
   TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
   SMS_ADAPTER: 'console',
+  AI_CUSTOM_KEY: 'local-only',
 });
 start(path('../node_modules/.bin/next'), ['start', '--port', String(WEB_PORT)], path('..'), {
   NODE_ENV: 'production',

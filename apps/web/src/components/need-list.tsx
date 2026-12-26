@@ -2,7 +2,14 @@ import type { Need } from '@dh/api/client';
 import { Badge } from '@dh/ui';
 import Link from 'next/link';
 import { rewardText } from '@/lib/money';
-import { formatDate, needStatusNames, needTypeNames, placeText, statusTone } from '@/lib/text';
+import {
+  formatDate,
+  needStatusNames,
+  needTypeNames,
+  placeText,
+  scoreText,
+  statusTone,
+} from '@/lib/text';
 import { NavLink } from './nav-link';
 
 export function NeedTabs() {
@@ -10,6 +17,7 @@ export function NeedTabs() {
     <nav aria-label="Needs" className="-mx-1 mb-4 flex flex-wrap gap-1">
       <NavLink href="/needs" label="Open needs" exact />
       <NavLink href="/needs/mine" label="Your needs" />
+      <NavLink href="/searches" label="Saved searches" />
     </nav>
   );
 }
@@ -28,8 +36,8 @@ export function NeedList({ needs, showStatus = false }: { needs: Need[]; showSta
                 {need.title}
               </span>
               <span className="mt-1 block text-muted [overflow-wrap:anywhere]">
-                {needTypeNames[need.type]}, {placeText(need)}. {need.requesterName}, until{' '}
-                {formatDate(need.endsAt)}
+                {needTypeNames[need.type]}, {placeText(need)}, until {formatDate(need.endsAt)}.{' '}
+                {need.requesterName} ({scoreText(need.requester.score)})
               </span>
             </span>
             <span className="grid justify-items-start gap-1.5 sm:max-w-56 sm:justify-items-end sm:text-right">

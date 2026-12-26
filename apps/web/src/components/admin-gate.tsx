@@ -2,7 +2,7 @@ import type { Me, Permission } from '@dh/api/client';
 import { Button, EmptyState } from '@dh/ui';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { has } from '@/lib/access';
+import { has, hasIn } from '@/lib/access';
 import { hasPasskey, requireMe } from '@/lib/api';
 import { SignInAgainButton } from './sign-in-again-button';
 
@@ -12,6 +12,8 @@ import { SignInAgainButton } from './sign-in-again-button';
  */
 export async function adminGate(
   permission: Permission,
+  /** True: a role for one country is not sufficient. */
+  isGlobal = false,
 ): Promise<{ me: Me; refusal: null } | { me: Me; refusal: ReactNode }> {
   const me = await requireMe();
   if (!has(me, 'admin.panel.view')) {
@@ -28,7 +30,7 @@ export async function adminGate(
     const ready = me.user.twoFactorEnabled || (await hasPasskey()) === true;
     return { me, refusal: <StrongFactor ready={ready} /> };
   }
-  if (!has(me, permission)) {
+  if (isGlobal ? !hasIn(me, permission, null) : !has(me, permission)) {
     return {
       me,
       refusal: (
