@@ -30,7 +30,7 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 ## Next steps
 
 1. Merge the pull requests in sequence, from step 1 to step 5.
-2. Step 6 (Partners): design first, from `mvp.txt` section 10. Read the MCP specification 2026-07-28 before the design. Then steps 7 and 8.
+2. Continue step 6 with task 6.1. The design is in `docs/architecture/step-6-partners.md`. Then steps 7 and 8.
 3. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
 4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
@@ -55,17 +55,11 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-26T14:22Z, event PreCompact (auto)
+- Saved: 2026-12-26T15:34Z, event PreCompact (auto)
 - Continue the session: `claude --resume cc20e99d-d787-4f52-9a19-bc199232fca3`
-- Tasks: 5 of 13 done. In progress:
-  - 5 Step 5: Admin and safety
-  - 5.3 Erasure (in-progress)
-  - 5.4 Privacy requests (pending)
-  - 5.5 Sign-up checks (pending)
-  - 5.6 Release of held rewards (pending)
-  - 5.7 API, client and web pages (pending)
-  - 5.8 Final checks and review of step 5 (pending)
-- Code graph: the update failed. Run `code-review-graph build`
+- Tasks: 6 of 13 done. In progress:
+  - 6 Step 6: Partners
+- Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0
 <!-- auto:end -->
