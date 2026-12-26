@@ -25,7 +25,8 @@ Step 4 (Discovery) is next. Steps 5 to 8 are not started. The branches wait for 
 - The worker settles rewards, sends refunds and payouts, closes old checkouts and sends plan reminders each minute.
 - The web has `/prices`, `/plan`, `/payments`, `/earnings`, `/checkout/test/[id]` and the admin pages for prices, payments and payouts.
 - `PAYMENT_PROVIDER=test` is necessary for local payments. The default is `none`. Production refuses `test`.
-- All unit, integration and browser tests passed. A test failed when each of five money protections was removed.
+- All unit, integration and browser tests passed. I removed seven money protections, one at a time. Tests now catch six.
+- No test catches the seventh, `consentRemovedAt` in `applyRewardPayment`. It is a second barrier: the state check and a database trigger also stop this case.
 
 ## Next steps
 

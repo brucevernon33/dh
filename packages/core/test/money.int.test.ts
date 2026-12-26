@@ -515,6 +515,34 @@ describe('a payout', () => {
     expect(await status()).toBe('sent');
   });
 
+  it('stops if the hold arrives after the worker read its list', async () => {
+    const request = async () => {
+      await earn();
+      const [payout] = await money.requestPayout(database.app, provider, referrer, 'INR', meta);
+      return payout?.id as string;
+    };
+    const first = await request();
+    const second = await request();
+    const sent: string[] = [];
+    // The hold on the second payout comes while the worker sends the first one.
+    const slow: typeof provider = {
+      ...provider,
+      payOut: async (input) => {
+        sent.push(input.id);
+        if (input.id === first) {
+          const hold = { id: second, isHeld: true, reason: 'We examine this case.' };
+          await admin.holdPayout(database.app, boss, hold, meta);
+        }
+        return provider.payOut(input);
+      },
+    };
+    await money.sendTransfers(database.app, slow);
+    expect(sent).toContain(first);
+    expect(sent).not.toContain(second);
+    const [row] = await query('select status, on_hold from payouts where id = $1', [second]);
+    expect(row).toEqual({ status: 'pending', on_hold: true });
+  });
+
   it('tries again if the provider fails', async () => {
     await earn();
     const [payout] = await money.requestPayout(database.app, provider, referrer, 'INR', meta);
