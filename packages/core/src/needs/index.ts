@@ -3,6 +3,7 @@ import { and, desc, eq, gt, inArray, isNull, lt, or, type SQL, sql } from 'drizz
 import { type AuditAction, type AuditMetadata, record } from '../audit/index.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
+import { requirePublishRight } from '../money/access.ts';
 import { enqueue, type OutboxTopic } from '../outbox/index.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
 import { optionalPublicText, publicText } from '../text.ts';
@@ -195,7 +196,11 @@ function checkFee(name: string, value: number | null | undefined, isUsed: boolea
 /** Examines the input. The country gives the currency. */
 async function checkInput(tx: Tx, input: NeedInput) {
   const [country] = await tx
-    .select({ status: countries.status, currency: countries.currency })
+    .select({
+      status: countries.status,
+      currency: countries.currency,
+      providerMinimum: countries.providerMinimum,
+    })
     .from(countries)
     .where(eq(countries.code, input.countryCode));
   if (country?.status !== 'active') throw new ValidationError('This country is not available.');
@@ -209,6 +214,16 @@ async function checkInput(tx: Tx, input: NeedInput) {
     throw new ValidationError('The protection period must be 30 to 730 days.');
   }
   const { rewardType } = input;
+  const acceptedFee = checkFee(
+    'fee for an accepted referral',
+    input.acceptedFee,
+    rewardType !== 'success',
+  );
+  const successFee = checkFee('fee for success', input.successFee, rewardType !== 'accepted');
+  // The requester pays both fees in one payment.
+  if ((acceptedFee ?? 0) + (successFee ?? 0) < country.providerMinimum) {
+    throw new ValidationError('The reward is less than the smallest possible payment.');
+  }
   return {
     type: input.type,
     title: publicText('title', input.title, { min: 5, max: 120 }),
@@ -218,12 +233,8 @@ async function checkInput(tx: Tx, input: NeedInput) {
     city: optionalPublicText('city', input.city, 100),
     remote: input.remote,
     rewardType,
-    acceptedFee: checkFee(
-      'fee for an accepted referral',
-      input.acceptedFee,
-      rewardType !== 'success',
-    ),
-    successFee: checkFee('fee for success', input.successFee, rewardType !== 'accepted'),
+    acceptedFee,
+    successFee,
     currency: country.currency,
     successConditions: publicText('success conditions', input.successConditions, {
       min: 5,
@@ -296,9 +307,10 @@ export function update(
   });
 }
 
+type NeedValues = Partial<typeof needs.$inferInsert>;
 type Change = {
   /** Examines the rights and the state. Returns the new values. */
-  apply: (need: NeedRow) => Partial<typeof needs.$inferInsert>;
+  apply: (need: NeedRow, tx: Tx) => NeedValues | Promise<NeedValues>;
   action: Extract<AuditAction & OutboxTopic, `need.${string}`> | ((need: NeedRow) => NeedAction);
   metadata?: AuditMetadata<'need.returned'>;
 };
@@ -313,7 +325,7 @@ function changeNeed(
 ): Promise<Need> {
   return withActor(db, identity, async (tx) => {
     const need = await lockNeed(tx, identity.userId, id);
-    const values = change.apply(need);
+    const values = await change.apply(need, tx);
     await tx
       .update(needs)
       .set({ ...values, updatedAt: new Date() })
@@ -346,7 +358,7 @@ export function submit(
 ): Promise<Need> {
   return changeNeed(db, identity, input.needId, meta, {
     action: (need) => (need.organisationId === null ? 'need.published' : 'need.submitted'),
-    apply: (need) => {
+    apply: async (need, tx) => {
       if (!has(WRITERS, need)) throw new ForbiddenError('You cannot publish this need.');
       if (need.status !== 'draft') throw new ConflictError('This need is not a draft.');
       if (!input.paymentConfirmed) {
@@ -355,6 +367,7 @@ export function submit(
       if (need.endsAt.getTime() <= Date.now()) {
         throw new ValidationError('The end date must be in the next 12 months.');
       }
+      await requirePublishRight(tx, identity.userId, need);
       const now = new Date();
       return need.organisationId === null
         ? { status: 'published', paymentConfirmedAt: now, publishedAt: now, returnReason: null }

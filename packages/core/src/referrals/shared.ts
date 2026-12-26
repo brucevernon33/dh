@@ -1,7 +1,7 @@
 import { contactData, schema, type Tx } from '@dh/db';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { type AuditAction, type AuditMetadata, record } from '../audit/index.ts';
-import { ConflictError, NotFoundError } from '../errors.ts';
+import { ConflictError, ForbiddenError, NotFoundError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
 import { enqueue } from '../outbox/index.ts';
 import { isUuid } from '../uuid.ts';
@@ -17,6 +17,8 @@ export const CONSENT_DAYS = 14;
 /** The requester must answer in this time after the consent. */
 export const DECISION_DAYS = 30;
 export const DISPUTE_DAYS = 30;
+/** After this time, the referrer gets the reward for success. */
+const SUCCESS_DISPUTE_DAYS = 7;
 export const inDays = (days: number) => new Date(Date.now() + days * DAY);
 
 export const candidateKey = (email: string) =>
@@ -111,7 +113,8 @@ export function canDispute(row: ReferralRow, userId: string): boolean {
     row.status === 'in_progress' ||
     row.status === 'successful' ||
     (row.status === 'rejected' && row.consentedAt !== null);
-  const isInTime = row.statusChangedAt.getTime() > Date.now() - DISPUTE_DAYS * DAY;
+  const days = row.status === 'successful' ? SUCCESS_DISPUTE_DAYS : DISPUTE_DAYS;
+  const isInTime = row.statusChangedAt.getTime() > Date.now() - days * DAY;
   return isParty && isDecided && isInTime && row.dispute === null;
 }
 
@@ -185,6 +188,23 @@ export async function readRow(tx: Tx, userId: string, id: string): Promise<Refer
   if (!isUuid(id)) throw new NotFoundError();
   const [row] = await selectReferrals(tx, userId).where(eq(referrals.id, id));
   if (!row || roleOf(row, userId) === null) throw new NotFoundError();
+  return row;
+}
+
+/** Reads a referral for an action of its requester. The caller holds the lock. */
+export async function readForDecision(
+  tx: Tx,
+  userId: string,
+  id: string,
+  action: RequesterAction,
+): Promise<ReferralRow> {
+  const row = await readRow(tx, userId, id);
+  if (!canDecide(row, userId)) throw new ForbiddenError('Only the requester can do this.');
+  if (row.dispute?.status === 'open') throw new ConflictError('This referral has a dispute.');
+  if (isLate(row)) throw new ConflictError('The time for an answer is over.');
+  if (!(REQUESTER_ACTIONS[action] as readonly string[]).includes(row.status)) {
+    throw new ConflictError(`The state of this referral is ${row.status}.`);
+  }
   return row;
 }
 

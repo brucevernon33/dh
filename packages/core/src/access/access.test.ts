@@ -27,6 +27,8 @@ const ADMIN: Permission[] = [
   'audit.read',
   'disputes.read',
   'disputes.resolve',
+  'payments.read',
+  'payments.manage',
 ];
 const sorted = (list: Permission[]) =>
   PERMISSIONS.filter((permission) => list.includes(permission));

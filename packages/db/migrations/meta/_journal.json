@@ -50,6 +50,13 @@
       "when": 1798263116879,
       "tag": "0006_money_security",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798268059264,
+      "tag": "0007_dispute_system_read",
+      "breakpoints": true
     }
   ]
 }

@@ -27,6 +27,14 @@ const METADATA_KEYS = {
   'referral.expired': [],
   'dispute.opened': ['reason'],
   'dispute.resolved': ['decidedFor', 'reason'],
+  'payment.refunded': ['reason'],
+  'payment.reversed': [],
+  'payout.requested': [],
+  'payout.held': ['reason'],
+  'payout.released': ['reason'],
+  'price.proposed': ['planPrice', 'reason'],
+  'price.approved': ['planPrice'],
+  'price.cancelled': ['reason'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof METADATA_KEYS;
@@ -42,7 +50,16 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
   actorUserId: string | null;
   actorType?: 'candidate';
   action: Action;
-  targetType: 'user' | 'country' | 'organisation' | 'need' | 'referral' | 'dispute';
+  targetType:
+    | 'user'
+    | 'country'
+    | 'organisation'
+    | 'need'
+    | 'referral'
+    | 'dispute'
+    | 'payment'
+    | 'payout'
+    | 'price';
   targetId: string;
   countryCode: string | null;
   requestId: string | null;

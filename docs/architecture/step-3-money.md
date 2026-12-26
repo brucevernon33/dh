@@ -37,12 +37,14 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 
 ## Payment states
 
-`pending` → `paid`, `failed` or `expired`. `paid` → `refunded` or `reversed`.
+`pending` → `paid`, `failed` or `expired`. `paid` → `refunded` or `reversed`. `refunded` → `reversed`.
 
 - A checkout is valid for one hour. A second request for the same subject gives the same checkout.
 - If money arrives after the end of the checkout, the core still uses it if this is possible.
 - If the core cannot use the money, it refunds the full amount. Examples: a duplicate, removed consent, or a referral that expired.
 - An event with a different amount or currency has no effect and causes an error in the log.
+- A reversal before the paid event causes an error, and the provider sends it again.
+- A reversal stops each refund that did not go out, because the person already has the money.
 - A reversal stops the plan, and puts a hold on the rewards and the payouts of the payment.
 
 ## Reward states

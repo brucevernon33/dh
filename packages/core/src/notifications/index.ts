@@ -63,6 +63,41 @@ const NEED_RULES: Record<string, Pick<Rule, 'subject' | 'line'>> = {
   'need.published': { subject: 'A need is public', line: 'The need is public now.' },
 };
 
+/** Messages to one person. The payload has the `userId`. */
+const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: string }> = {
+  'plan.ending': {
+    subject: 'Your plan ends soon',
+    line: 'Your yearly plan ends in less than 30 days. It does not renew automatically. Open the page to pay for the next year.',
+    path: '/plan',
+  },
+  'reward.available': {
+    subject: 'A reward is available',
+    line: 'You earned a reward. You can ask for a payout now.',
+    path: '/earnings',
+  },
+  'refund.sent': {
+    subject: 'A refund is on its way',
+    line: 'We sent a refund to your payment provider.',
+    path: '/payments',
+  },
+  'payout.sent': {
+    subject: 'A payout is on its way',
+    line: 'We sent your payout to the payment provider.',
+    path: '/earnings',
+  },
+};
+
+async function personEmails(
+  tx: Tx,
+  topic: string,
+  userId: string,
+  { appName, baseUrl }: NotificationOptions,
+): Promise<Email[]> {
+  const rule = PERSON_RULES[topic];
+  const to = rule && (await activeEmail(tx, userId));
+  return to ? [noticeEmail(appName, baseUrl, to, rule)] : [];
+}
+
 async function referralEmails(
   tx: Tx,
   topic: string,
@@ -148,14 +183,16 @@ export function deliver(
   event: Pick<OutboxEvent, 'id' | 'topic' | 'payload'>,
   options: NotificationOptions,
 ): Promise<void> {
-  const { needId, referralId } = event.payload;
+  const { needId, referralId, userId } = event.payload;
   return withContext(db, 'system', async (tx) => {
     const emails =
       typeof referralId === 'string'
         ? await referralEmails(tx, event.topic, referralId, options)
         : typeof needId === 'string'
           ? await needEmails(tx, event.topic, needId, options)
-          : [];
+          : typeof userId === 'string'
+            ? await personEmails(tx, event.topic, userId, options)
+            : [];
     if (emails.length === 0) return;
     const isFirst = await tx
       .insert(eventDeliveries)

@@ -1,0 +1,159 @@
+import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
+import { and, asc, desc, eq, lt, ne, type SQL, sql } from 'drizzle-orm';
+import { enqueue } from '../outbox/index.ts';
+import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
+import { lockReferral } from '../referrals/shared.ts';
+import { addRefund, forEachId, type Payment, post, type Reward } from './shared.ts';
+
+const { disputes, needs, payments, referrals, rewards } = schema;
+
+/** A decision of a dispute has effect immediately. An open dispute stops each change. */
+const releaseIsDue = sql`case
+  when ${disputes.status} = 'resolved' then ${disputes.decidedFor} = 'referrer'
+  when ${disputes.status} = 'open' then false
+  when ${rewards.kind} = 'accepted' then ${referrals.acceptedAt} <= now() - interval '7 days'
+  else ${referrals.status} = 'successful'
+    and ${referrals.statusChangedAt} <= now() - interval '7 days' end`;
+const refundIsDue = sql`case
+  when ${disputes.status} = 'resolved' then ${disputes.decidedFor} = 'requester'
+  when ${disputes.status} = 'open' then false
+  else ${rewards.kind} = 'success' and ${referrals.status} = 'rejected'
+    and ${referrals.statusChangedAt} <= now() - interval '30 days' end`;
+
+const selectDue = (tx: Tx, filter?: SQL) =>
+  tx
+    .select({ reward: rewards, payment: payments, isRelease: sql<boolean>`${releaseIsDue}` })
+    .from(rewards)
+    .innerJoin(referrals, eq(referrals.id, rewards.referralId))
+    .innerJoin(payments, eq(payments.id, rewards.paymentId))
+    .leftJoin(disputes, eq(disputes.referralId, rewards.referralId))
+    .where(
+      and(
+        eq(rewards.status, 'held'),
+        eq(rewards.onHold, false),
+        sql`(${releaseIsDue} or ${refundIsDue})`,
+        filter,
+      ),
+    )
+    .orderBy(asc(rewards.id));
+
+async function release(tx: Tx, reward: Reward): Promise<void> {
+  const { id, amount, commission, countryCode, currency, paymentId, userId } = reward;
+  await tx
+    .update(rewards)
+    .set({ status: 'available', availableAt: new Date() })
+    .where(eq(rewards.id, id));
+  await post(tx, { countryCode, currency, paymentId, rewardId: id, userId }, [
+    ['held_rewards', amount],
+    ['referrer_payable', commission - amount],
+    ['commission_income', -commission],
+  ]);
+  await enqueue(tx, {
+    topic: 'reward.available',
+    payload: { userId },
+    idempotencyKey: `reward.available:${id}`,
+  });
+}
+
+/** Gives a held reward back to the requester. The caller holds the lock of the referral. */
+export async function refundReward(
+  tx: Tx,
+  payment: Payment,
+  { id, amount }: Reward,
+  reason: string,
+): Promise<void> {
+  await tx.update(rewards).set({ status: 'refunded' }).where(eq(rewards.id, id));
+  await addRefund(tx, {
+    payment,
+    rewardId: id,
+    amount,
+    reason,
+    from: [['held_rewards', amount]],
+  });
+  const others = await tx.$count(
+    rewards,
+    and(eq(rewards.paymentId, payment.id), ne(rewards.status, 'refunded')),
+  );
+  if (others === 0) {
+    await tx.update(payments).set({ status: 'refunded' }).where(eq(payments.id, payment.id));
+  }
+}
+
+/** Releases or refunds the held rewards whose time came. The worker calls this function. */
+export async function settleRewards(
+  db: Db,
+  onError?: (error: unknown) => void,
+  limit = 200,
+): Promise<number> {
+  const due = await withContext(db, 'system', (tx) => selectDue(tx).limit(limit));
+  const ids = [...new Set(due.map(({ reward }) => reward.referralId))];
+  return forEachId(
+    db,
+    ids,
+    async (tx, referralId) => {
+      await lockReferral(tx, referralId);
+      // The state possibly changed before the lock.
+      for (const { reward, payment, isRelease } of await selectDue(
+        tx,
+        eq(rewards.referralId, referralId),
+      )) {
+        if (isRelease) await release(tx, reward);
+        else await refundReward(tx, payment, reward, 'not_earned');
+      }
+      return true;
+    },
+    onError,
+  );
+}
+
+const net = sql`${rewards.amount} - ${rewards.commission}`;
+const total = (filter: SQL) =>
+  sql<number>`coalesce(sum(${net}) filter (where ${filter}), 0)`.mapWith(Number);
+
+/** The totals of the referrer in each currency, less the commission (rule 2.17). */
+export function getEarnings(db: Db, identity: ActorIdentity) {
+  return withActor(db, identity, (tx) =>
+    tx
+      .select({
+        currency: rewards.currency,
+        pending: total(sql`${rewards.status} = 'held' and not ${rewards.onHold}`),
+        available: total(sql`${rewards.status} = 'available' and not ${rewards.onHold}`),
+        onHold: total(sql`${rewards.status} in ('held', 'available') and ${rewards.onHold}`),
+        paid: total(sql`${rewards.status} = 'paid'`),
+      })
+      .from(rewards)
+      .where(eq(rewards.userId, identity.userId))
+      .groupBy(rewards.currency)
+      .orderBy(asc(rewards.currency)),
+  );
+}
+export type Earnings = Awaited<ReturnType<typeof getEarnings>>[number];
+
+/** The rewards that the actor earned as a referrer. */
+export function listRewards(db: Db, identity: ActorIdentity, page: PageInput) {
+  return withActor(db, identity, async (tx) => {
+    const before = decodeCursor(page.cursor);
+    const limit = pageLimit(page.limit);
+    const rows = await tx
+      .select({
+        id: rewards.id,
+        referralId: rewards.referralId,
+        needTitle: needs.title,
+        kind: rewards.kind,
+        amount: rewards.amount,
+        commission: rewards.commission,
+        currency: rewards.currency,
+        status: rewards.status,
+        onHold: rewards.onHold,
+        availableAt: rewards.availableAt,
+        createdAt: rewards.createdAt,
+      })
+      .from(rewards)
+      .leftJoin(referrals, eq(referrals.id, rewards.referralId))
+      .leftJoin(needs, eq(needs.id, referrals.needId))
+      .where(and(eq(rewards.userId, identity.userId), before ? lt(rewards.id, before) : undefined))
+      .orderBy(desc(rewards.id))
+      .limit(limit + 1);
+    return toPage(rows, limit);
+  });
+}

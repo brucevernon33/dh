@@ -1,5 +1,5 @@
 import { type ActorIdentity, withContext } from '@dh/db';
-import { addRole, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import { addPlan, addRole, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ConflictError,
@@ -11,7 +11,7 @@ import {
 import * as core from '../src/index.ts';
 import { Outbox } from './helpers/browser.ts';
 
-const { needs, notifications, organisations, referrals } = core;
+const { money, needs, notifications, organisations, referrals } = core;
 
 let database: TestDatabase;
 let author: ActorIdentity;
@@ -83,11 +83,30 @@ async function consented(needId?: string) {
   const token = await answer(input.email, 'give');
   return { id: referral.id, email: input.email, token };
 }
+const provider = money.createTestProvider('http://localhost:3000');
+/** Pays the reward. The payment has its own tests. */
+async function accept(referralId: string, by: ActorIdentity = author) {
+  const input = { referralId, termsAccepted: true };
+  const { paymentId } = await money.startAcceptance(database.app, provider, by, input);
+  const [payment] = await query('select amount, currency from payments where id = $1', [paymentId]);
+  const { body, headers } = money.signTestEvent({
+    id: paymentId,
+    type: 'paid',
+    paymentId,
+    amount: Number(payment.amount),
+    currency: payment.currency,
+  });
+  await money.receiveEvent(database.app, provider, body, headers);
+  return referrals.get(database.app, by, referralId);
+}
 const act = (
   action: 'accept' | 'start' | 'succeed',
   referralId: string,
   by: ActorIdentity = author,
-) => referrals[action](database.app, by, { referralId, termsAccepted: true }, meta);
+) =>
+  action === 'accept'
+    ? accept(referralId, by)
+    : referrals[action](database.app, by, { referralId }, meta);
 const reject = (referralId: string, by = author, reason = 'The skills do not agree.') =>
   referrals.reject(database.app, by, { referralId, reason }, meta);
 const get = (id: string, by: ActorIdentity) => referrals.get(database.app, by, id);
@@ -97,7 +116,9 @@ beforeAll(async () => {
   author = weak(await addUser(database, { name: 'Asha Rao', email: 'author@example.com' }));
   referrer = weak(await addUser(database, { name: 'Bela Shah', email: 'referrer@example.com' }));
   second = weak(await addUser(database));
+  for (const { userId } of [author, referrer, second]) await addPlan(database, userId);
   const adminId = await addUser(database);
+  await addPlan(database, adminId);
   await addRole(database, adminId, 'admin', 'IN');
   admin = { userId: adminId, authStrength: 'mfa' };
 });
@@ -149,6 +170,10 @@ describe('a need', () => {
     ['a missing fee', { rewardType: 'both', successFee: null }],
     ['a fee that the reward type does not use', { rewardType: 'success' }],
     ['a fee that is zero', { acceptedFee: 0 }],
+    [
+      'a payment that the provider refuses',
+      { rewardType: 'accepted', acceptedFee: 99, successFee: null },
+    ],
     ['an end date in the past', { endsAt: new Date(Date.now() - DAY) }],
     ['an end date after more than one year', { endsAt: new Date(Date.now() + 400 * DAY) }],
     ['an unknown country', { countryCode: 'ZZ' }],
@@ -263,7 +288,10 @@ describe('a referral', () => {
       actions: ['accept', 'reject'],
     });
     await expect(
-      referrals.accept(database.app, author, { referralId: sent.id, termsAccepted: false }, meta),
+      money.startAcceptance(database.app, provider, author, {
+        referralId: sent.id,
+        termsAccepted: false,
+      }),
     ).rejects.toThrow(ValidationError);
     expect((await act('accept', sent.id)).candidate).toEqual(sent.candidate);
     await expect(act('accept', sent.id)).rejects.toThrow(ConflictError);
@@ -279,7 +307,8 @@ describe('a referral', () => {
     expect(audit).toEqual([
       { action: 'referral.sent', actor_type: 'user' },
       { action: 'referral.consented', actor_type: 'candidate' },
-      { action: 'referral.accepted', actor_type: 'user' },
+      // The payment causes this change. The payment row shows the person.
+      { action: 'referral.accepted', actor_type: 'system' },
       { action: 'referral.started', actor_type: 'user' },
       { action: 'referral.succeeded', actor_type: 'user' },
     ]);
@@ -349,6 +378,7 @@ describe('a referral', () => {
   it('permits 20 sent referrals in 24 hours, because each one sends an email', async () => {
     const need = await publish();
     const sender = weak(await addUser(database));
+    await addPlan(database, sender.userId);
     const results = await Promise.allSettled(
       Array.from({ length: 22 }, () => send(need.id, candidate(), sender)),
     );
