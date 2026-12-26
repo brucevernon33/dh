@@ -226,11 +226,12 @@ describe('the erasure function', () => {
     expect(await titleOf(needId)).toBe('Erased');
   });
 
-  it('is only for the worker', async () => {
+  it('waits for the approval, and is only for the worker', async () => {
     const needId = await addNeed();
     const [removal] = await as(india, remove(india, 'need', needId, 'deleted'));
     const id = removal?.id as string;
     await ask(india, id, 'illegal');
+    expect(await run(id)).toBe(false);
     await approve(second, id);
     expect(await code(as(india, erase(id)))).toBe(DENIED);
     expect(await titleOf(needId)).toBe('A need');

@@ -4,8 +4,8 @@ Last update: 2026-12-26
 
 ## Status
 
-Steps 1 (Foundation), 2 (Referral core), 3 (Money) and 4 (Discovery) are complete. Each step has its own branch.
-Step 5 (Admin and safety) is in progress on `step-5-admin-safety`: moderation, erasure and the release of held rewards operate in the core. Privacy requests and sign-up checks operate too. The API and web (5.7) and the final checks (5.8) remain. Steps 6 to 8 are not started. The branches wait for a merge by the user.
+Steps 1 (Foundation), 2 (Referral core), 3 (Money) and 4 (Discovery) are complete. Each step has its own branch and pull request.
+Step 5 (Admin and safety) is complete in the code on `step-5-admin-safety`. Its pull request waits for the CI result. Steps 6 to 8 are not started. The branches wait for a merge by the user.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).
@@ -20,20 +20,17 @@ Step 5 (Admin and safety) is in progress on `step-5-admin-safety`: moderation, e
 
 ## Last run
 
-- `packages/core/src/search` has filters, places, saved searches, alerts and the optional Meilisearch index.
-- `packages/core/src/reviews` has reviews, replies, appeals, profiles and scores. `packages/core/src/assistant` has the AI connector.
-- The web has filters on `/needs`, `/searches`, `/profiles/[kind]/[id]`, reviews on a referral and `/admin/assistant`.
-- Search uses the database if `SEARCH_URL` is empty. For the index, run `docker compose --profile search up -d --wait`.
+- `packages/core/src/moderation`, `privacy`, `identity/network.ts`, `admin/moderation.ts` and `admin/safety.ts` contain the rules of step 5.
+- `apps/api/src/safety-routes.ts` has the routes. The web has `/moderation`, `/my-data` and six new admin pages.
+- Integration tests: core 279, database 148, API 69, worker 9. All pass.
+- I removed nine protections, one at a time, in a copy. Tests catch all nine. Two needed a new test: the lock of the sign-ups and the approval of an erasure.
+- Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
-- The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`. Without it, they do not run.
-- I removed nine protections, one at a time, in a copy of the project. Tests catch all nine.
-- This work found a defect: the worker could not read organisation members, so members got alerts for their own needs. It is corrected.
-- No test called a true AI provider, because no key is available.
 
 ## Next steps
 
-1. Merge the pull requests in sequence, from step 1 to step 4.
-2. Continue step 5 with task 5.7. The design is in `docs/architecture/step-5-admin-safety.md`. Then steps 6 to 8.
+1. Merge the pull requests in sequence, from step 1 to step 5.
+2. Step 6 (Partners): design first, from `mvp.txt` section 10. Read the MCP specification 2026-07-28 before the design. Then steps 7 and 8.
 3. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
 4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
@@ -47,6 +44,9 @@ Step 5 (Admin and safety) is in progress on `step-5-admin-safety`: moderation, e
 - Each package has its own test databases. The suites of different packages can run together, but this computer has only two processors.
 - The MCP servers `task-master-ai` and `code-review-graph` had a connection timeout. Their CLIs operate correctly.
 - `.mcp.json` and the graph hooks contain paths for this computer. On a new computer, run `code-review-graph install --platform claude-code --no-instructions`.
+- `NETWORK_CHECK` has only `none` and `test`. A true VPN service needs an account and a key from the user.
+- A memory guard outside the container stops browser tabs (SIGTERM) below about 850 MB. Run `playwright test --workers=1` here, and do no other work at the same time. CI runs all browser tests.
+- In a copy, do not link `node_modules` to the project. `pnpm exec` installs packages and changes the project through the link. Run `node_modules/.bin/vitest` directly.
 - Remove protections for a test only in a copy. A stopped run left an open policy in the source on 2026-12-26.
 - `a.sh` deletes parts of the installed tools.
 

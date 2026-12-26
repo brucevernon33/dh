@@ -93,6 +93,24 @@ describe('a sign-up', () => {
     expect(await code(as(india, reserve))).toBe(DENIED);
   });
 
+  it('waits for an open sign-up of the same address before it counts', async () => {
+    const reserve = (email: string, open?: () => Promise<unknown>) =>
+      database.identity.transaction(async (tx) => {
+        const { rows } = await tx.execute<{ done: boolean }>(
+          sql`select app.reserve_sign_up(${email}, 'race', 'clear', false, 1) as done`,
+        );
+        await open?.();
+        return rows[0]?.done;
+      });
+    let second: Promise<boolean | undefined> | undefined;
+    const first = await reserve('first', async () => {
+      second = reserve('second');
+      // Without the lock, the second one counts now and does not see the first one.
+      await Promise.race([second, new Promise((resolve) => setTimeout(resolve, 500))]);
+    });
+    expect([first, await second]).toEqual([true, false]);
+  });
+
   it('gives the number of accounts only to an administrator of the country', async () => {
     const count = async (by: string) =>
       (await as(by, sql`select app.accounts_of_network(${person}) as count`))[0]?.count;
