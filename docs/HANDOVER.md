@@ -6,7 +6,7 @@ Last update: 2026-12-26
 
 Step 1 (Foundation) and task 10 (encryption of contact data) are complete and in pull request 1.
 Step 2 (Referral core) is in progress on the branch `step-2-referral-core`. Its design is `docs/architecture/step-2-referral-core.md`.
-The database, core, worker and API parts are complete and committed. The web pages (2.7) and the final checks (2.8) remain.
+The database, core, worker, API and web parts are complete and committed. The final checks (2.8) remain.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).
@@ -23,14 +23,15 @@ The database, core, worker and API parts are complete and committed. The web pag
 - The core has the modules `needs`, `referrals`, `notifications` and `admin/disputes`.
 - The API has the endpoints of step 2 in `apps/api/src/referral-routes.ts`, and the typed client has their functions.
 - The worker sends the emails of the outbox events and closes old referrals. It now needs `CONTACT_DATA_KEY`, `SMTP_URL`, `MAIL_FROM` and `APP_URL`.
-- All unit and integration tests passed.
+- The web has the pages `/needs`, `/referrals`, `/r/[code]`, `/consent/[token]` and `/admin/disputes`. The home page shows real data.
+- The browser test server also starts the worker. The old `e2e/stub-api.ts` is removed, because the real API replaces it.
+- All unit, integration and browser tests passed.
 
 ## Next steps
 
-1. Subtask 2.7: the web pages for needs, referrals, links, consent and disputes, with browser tests. The browser test server must also start the worker.
-2. Subtask 2.8: removal checks of the protections, review, `pnpm db:migrate`, push and CI.
-3. Task 3: money. Write its design in `docs/architecture/` first.
-4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
+1. Subtask 2.8: removal checks of the protections, review, `pnpm db:migrate`, push and CI.
+2. Task 3: money. Write its design in `docs/architecture/` first.
+3. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
 ## Known problems
 

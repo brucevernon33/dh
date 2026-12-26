@@ -1,31 +1,44 @@
+import { createApiClient } from '@dh/api/client';
 import { expect, test } from '@playwright/test';
-import { bootstrapAdmin, fillSignIn, join, newPerson, setUpAuthenticator } from './helpers';
+import {
+  apiOf,
+  bootstrapAdmin,
+  emailCode,
+  emailLink,
+  fillSignIn,
+  join,
+  newPerson,
+  open,
+  publishNeed,
+  setUpAuthenticator,
+} from './helpers';
+import { APP_URL } from './settings';
 
 test('the first superadmin needs a strong sign-in, and can suspend a user', async ({
   browser,
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   const admin = newPerson('Ada Admin');
   const target = newPerson('Oscar Target');
   const other = await (await browser.newContext()).newPage();
   await join(other, target);
 
   await join(page, admin);
-  await page.goto('/admin');
+  await open(page, '/admin');
   await expect(
     page.getByRole('heading', { name: 'This area is for administrators' }),
   ).toBeVisible();
 
   expect(bootstrapAdmin(admin.email)).toContain('is now the global superadmin');
   expect(() => bootstrapAdmin(target.email)).toThrow(/already exists/);
-  await page.goto('/admin');
+  await open(page, '/admin');
   await expect(
     page.getByRole('heading', { name: 'Admin pages need a stronger sign-in' }),
   ).toBeVisible();
 
   await setUpAuthenticator(page, admin);
-  await page.goto(`/admin/users?query=${encodeURIComponent(target.email)}`);
+  await open(page, `/admin/users?query=${encodeURIComponent(target.email)}`);
   await page.getByRole('button', { name: `Suspend ${target.name}` }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Suspend user' }).click();
@@ -35,17 +48,59 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await expect(page.getByRole('button', { name: `Restore ${target.name}` })).toBeVisible();
 
   // The session of the user ends immediately, and a new sign-in is not possible.
-  await other.goto('/home');
+  await open(other, '/home');
   await expect(other).toHaveURL(/sign-in/);
   await fillSignIn(other, target.email);
   await expect(other.getByText('This account is suspended.')).toBeVisible();
 
-  await page.goto('/admin/audit');
+  await open(page, '/admin/audit');
   await expect(page.getByText('Repeated spam')).toBeVisible();
   for (const path of ['/admin', '/admin/roles', '/admin/countries']) {
-    await page.goto(path);
+    await open(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
   }
   await expect(page.getByText('India')).toBeVisible();
+
+  // A referrer opens a dispute, and the administrator decides it.
+  const [author, referrer] = [
+    await (await browser.newContext()).newPage(),
+    await (await browser.newContext()).newPage(),
+  ];
+  await Promise.all([
+    join(author, newPerson('Bela Buyer')),
+    join(referrer, newPerson('Remy Referrer')),
+  ]);
+  const needId = await publishNeed(author, 'A disputed need');
+  const candidate = newPerson('Cara Candidate');
+  const sent = await (await apiOf(referrer)).needs.refer(needId, {
+    ...candidate,
+    permissionConfirmed: true,
+  });
+  const token = (await emailLink(candidate.email)).split('/').at(-1) as string;
+  const visitor = createApiClient({ baseUrl: APP_URL, headers: { origin: APP_URL } });
+  await visitor.consent.requestCode(token);
+  const code = await emailCode(candidate.email);
+  await visitor.consent.decide(token, { code, decision: 'give' });
+  await (await apiOf(author)).referrals.reject(sent.data.id, 'It does not fit.');
+  await open(referrer, `/referrals/${sent.data.id}`);
+  await expect(referrer.getByText('It does not fit.')).toBeVisible();
+  await referrer.getByRole('button', { name: 'Open a dispute' }).click();
+  await referrer.getByLabel('Reason').fill('They signed the contract.');
+  await referrer.getByRole('button', { name: 'Open dispute' }).click();
+  await expect(referrer.getByText('The referrer opened a dispute')).toBeVisible();
+
+  await open(page, '/admin/disputes');
+  await expect(page.getByText('They signed the contract.')).toBeVisible();
+  await page.getByRole('button', { name: 'Decide the dispute about A disputed need' }).click();
+  await page.getByLabel('Decision').selectOption('referrer');
+  await page.getByLabel('Reason').fill('The contract shows it.');
+  await page.getByRole('button', { name: 'Save decision' }).click();
+  await expect(page.getByText('No open disputes')).toBeVisible();
+  await open(page, '/admin/disputes?status=resolved');
+  await expect(page.getByText('For the referrer')).toBeVisible();
+  await open(referrer, referrer.url());
+  await expect(referrer.getByText('Successful', { exact: true })).toBeVisible();
+  await open(page, '/admin/audit');
+  await expect(page.getByText('A referred person').first()).toBeVisible();
 });

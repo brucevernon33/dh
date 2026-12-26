@@ -5,7 +5,18 @@ export default function robots(): MetadataRoute.Robots {
     rules: {
       userAgent: '*',
       allow: '/',
-      disallow: ['/api/', '/admin', '/home', '/profile', '/security', '/organisations'],
+      disallow: [
+        '/api/',
+        '/admin',
+        '/home',
+        '/profile',
+        '/security',
+        '/organisations',
+        '/needs',
+        '/referrals',
+        '/r/',
+        '/consent/',
+      ],
     },
   };
 }

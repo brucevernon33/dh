@@ -16,10 +16,11 @@ export default async function AccountLayout({ children }: { children: ReactNode 
         </div>
         <nav
           aria-label="Main"
-          className="order-last -mx-1 flex w-full gap-1 sm:order-none sm:mx-0 sm:w-auto"
+          className="order-last -mx-3 flex w-full flex-wrap max-sm:[&>a]:px-3 sm:order-none sm:mx-0 sm:w-auto sm:gap-1"
         >
           <NavLink href="/home" label="Home" />
-          <NavLink href="/organisations" label="Organisations" />
+          <NavLink href="/needs" label="Needs" />
+          <NavLink href="/referrals" label="Referrals" />
           {has(me, 'admin.panel.view') ? <NavLink href="/admin" label="Admin" /> : null}
         </nav>
         <ThemeControl />

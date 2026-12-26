@@ -118,7 +118,9 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/audi
                       <time dateTime={event.occurredAt}>{formatTime(event.occurredAt)}</time>
                     </TableCell>
                     <TableCell label="Person" className="align-top min-[900px]:py-3">
-                      {event.actorType === 'system' || !event.actorUserId ? (
+                      {event.actorType === 'candidate' ? (
+                        'A referred person'
+                      ) : event.actorType === 'system' || !event.actorUserId ? (
                         'System'
                       ) : (
                         <Link

@@ -1,6 +1,7 @@
 /** These ports are different from the development ports, so both can operate together. */
 export const WEB_PORT = 3100;
 export const API_PORT = 4200;
+export const WORKER_HEALTH_PORT = 4201;
 export const APP_URL = `http://localhost:${WEB_PORT}`;
 export const MAILPIT_URL = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 export const DATABASE_SUFFIX = 'e2e';

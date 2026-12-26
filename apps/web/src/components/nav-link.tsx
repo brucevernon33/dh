@@ -4,11 +4,18 @@ import { cn } from '@dh/ui';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
-type NavLinkProps = { href: string; label: string; exact?: boolean; className?: string };
+type NavLinkProps = {
+  href: string;
+  label: string;
+  exact?: boolean;
+  /** Replaces the check of the path, for links that differ only in the query. */
+  current?: boolean;
+  className?: string;
+};
 
-export function NavLink({ href, label, exact = false, className }: NavLinkProps) {
+export function NavLink({ href, label, exact = false, current: given, className }: NavLinkProps) {
   const path = usePathname();
-  const current = path === href || (!exact && path.startsWith(`${href}/`));
+  const current = given ?? (path === href || (!exact && path.startsWith(`${href}/`)));
   return (
     <Link
       href={href}

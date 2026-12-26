@@ -1,0 +1,78 @@
+import { Badge, EmptyState, Notice } from '@dh/ui';
+import type { Metadata } from 'next';
+import { BackLink, Facts, PageHead, Panel } from '@/components/page-head';
+import { one, Pager } from '@/components/pager';
+import { ReferralList } from '@/components/referral-list';
+import { orNotFound, requireMe, serverApi } from '@/lib/api';
+import { rewardText } from '@/lib/money';
+import { formatDate, needStatusNames, needTypeNames, placeText, statusTone } from '@/lib/text';
+import { NeedActions } from './need-actions';
+
+export const metadata: Metadata = { title: 'Need' };
+
+export default async function NeedPage({ params, searchParams }: PageProps<'/needs/[id]'>) {
+  await requireMe();
+  const api = await serverApi();
+  const need = await orNotFound(api.needs.get((await params).id));
+  const cursor = one((await searchParams).cursor);
+  const referrals = need.isRequester ? await api.needs.referrals(need.id, { cursor }) : null;
+
+  return (
+    <>
+      <BackLink href={need.isRequester ? '/needs/mine' : '/needs'}>
+        {need.isRequester ? 'Your needs' : 'Open needs'}
+      </BackLink>
+      <div className="-mt-6">
+        <PageHead
+          title={need.title}
+          intro={rewardText(need)}
+          action={<Badge tone={statusTone[need.status]}>{needStatusNames[need.status]}</Badge>}
+        />
+      </div>
+      {need.returnReason && need.status === 'draft' ? (
+        <Notice tone="warn" title="An approver returned this need" className="mb-5">
+          {need.returnReason}
+        </Notice>
+      ) : null}
+      <div className="mb-6">
+        <NeedActions
+          need={{
+            id: need.id,
+            organisationId: need.organisationId,
+            permissions: need.permissions,
+          }}
+        />
+      </div>
+      <Panel>
+        <Facts
+          items={[
+            ['Description', need.description],
+            ['Success condition', need.successConditions],
+            ['Requester', need.requesterName],
+            ['Type', `${needTypeNames[need.type]}, ${need.category}`],
+            ['Place', placeText(need)],
+            ['Last day', formatDate(need.endsAt)],
+            ['Protection period', `${need.protectionDays} days for the first referrer`],
+          ]}
+        />
+      </Panel>
+      {referrals && need.status !== 'draft' ? (
+        <section aria-labelledby="referrals" className="mt-14">
+          <h2 id="referrals" className="mb-5 text-[clamp(1.75rem,3.2vw,2.5rem)] leading-tight">
+            Referrals
+          </h2>
+          <Panel>
+            {referrals.data.length === 0 ? (
+              <EmptyState as="h3" title="No referrals yet">
+                <p>A referral shows here after the referred person gives consent.</p>
+              </EmptyState>
+            ) : (
+              <ReferralList referrals={referrals.data} />
+            )}
+          </Panel>
+          <Pager path={`/needs/${need.id}`} query={{ cursor }} nextCursor={referrals.nextCursor} />
+        </section>
+      ) : null}
+    </>
+  );
+}

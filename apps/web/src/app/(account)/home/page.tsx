@@ -1,16 +1,60 @@
+import type { Need, Referral } from '@dh/api/client';
 import { Button } from '@dh/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { candidateName } from '@/components/referral-list';
 import { hasPasskey, requireMe, serverApi } from '@/lib/api';
+import { formatMoney } from '@/lib/money';
+import { needTypeNames, placeText } from '@/lib/text';
 import { HomePrism } from './home-prism';
 
 export const metadata: Metadata = { title: 'Home' };
 
+const OPEN: Referral['status'][] = ['sent', 'consented', 'accepted', 'in_progress'];
+
+/** The needs of the open referrals, each with its person. Without referrals: the newest needs. */
+async function prismData() {
+  const api = await serverApi();
+  const { data, nextCursor } = await api.referrals.list({ limit: 100 });
+  const open = data.filter(({ role, status }) => role === 'referrer' && OPEN.includes(status));
+  const byNeed = [...new Map(open.map((item) => [item.need.id, item])).values()].slice(0, 3);
+  const found = await Promise.all(
+    // The requester can close a need. Then the referrer possibly cannot read it.
+    byNeed.map(async (referral) => ({
+      referral,
+      need: await api.needs.get(referral.need.id).then(
+        (result) => result.data,
+        () => null,
+      ),
+    })),
+  );
+  const pairs = found.filter((pair): pair is { referral: Referral; need: Need } =>
+    Boolean(pair.need),
+  );
+  const needs =
+    pairs.length > 0 ? pairs.map(({ need }) => need) : (await api.needs.list({ limit: 3 })).data;
+  return {
+    contacts: pairs.map(({ referral }) => ({ id: referral.id, name: candidateName(referral) })),
+    needs: needs.map((need, index) => {
+      const contactId = pairs[index]?.referral.id;
+      return {
+        id: need.id,
+        reward: formatMoney(need.successFee ?? need.acceptedFee ?? 0, need.currency),
+        title: need.title,
+        detail: `${needTypeNames[need.type]}, ${placeText(need)}, ${need.successFee === null ? 'each accepted referral' : 'after success'}`,
+        ...(contactId ? { contactId } : {}),
+      };
+    }),
+    openReferrals: `${open.length}${nextCursor ? '+' : ''}`,
+  };
+}
+
 export default async function SignedInHome() {
   const me = await requireMe();
-  const [{ data: organisations }, passkey] = await Promise.all([
+  const [{ data: organisations }, passkey, prism] = await Promise.all([
     serverApi().then((api) => api.organisations.list({ limit: 1 })),
     hasPasskey(),
+    prismData(),
   ]);
   const strong = me.user.twoFactorEnabled || passkey === true;
 
@@ -46,7 +90,7 @@ export default async function SignedInHome() {
         Hello, {firstName}
       </h1>
       <div className="mt-8">
-        <HomePrism />
+        <HomePrism {...prism} />
       </div>
       <section aria-labelledby="prepare" className="mt-20">
         <h2 id="prepare" className="text-[clamp(1.75rem,3.2vw,2.5rem)] leading-tight">
