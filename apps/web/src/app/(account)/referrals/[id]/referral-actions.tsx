@@ -8,7 +8,14 @@ import { api } from '@/lib/browser-api';
 const NO_CONTACT = 'All sides of the referral can read this text. Do not write contact data.';
 
 /** Shows only the actions that the API permits now. */
-export function ReferralActions({ id, actions }: Pick<Referral, 'id' | 'actions'>) {
+export function ReferralActions({
+  id,
+  actions,
+  cost,
+}: Pick<Referral, 'id' | 'actions'> & {
+  /** The amount that the requester pays for the acceptance. */
+  cost: string | null;
+}) {
   const can = (action: Referral['actions'][number]) => actions.includes(action);
   if (actions.length === 0) return null;
   return (
@@ -17,12 +24,15 @@ export function ReferralActions({ id, actions }: Pick<Referral, 'id' | 'actions'
         <ConfirmDialog
           trigger="Accept"
           title="Accept this referral"
-          description="You see the name and the contact data of the person. Use them only for this need."
+          description={`You pay ${cost ?? 'the reward'} now, and the platform holds it. A fee for success comes back to you if there is no success. After the payment, you see the name and the contact data of the person. Use them only for this need.`}
           statement="I accept the reward terms and the protection period of this need."
-          confirm="Accept referral"
-          confirmPending="Accepting…"
-          done="Referral accepted"
-          action={() => api.referrals.accept(id)}
+          confirm="Accept and pay"
+          confirmPending="Opening the payment…"
+          done="The payment page opens"
+          action={async () => {
+            const { data } = await api.referrals.accept(id);
+            window.location.assign(data.url);
+          }}
         />
       ) : null}
       {can('succeed') ? (

@@ -1,0 +1,122 @@
+import type { Reward } from '@dh/api/client';
+import { Badge, Button, EmptyState } from '@dh/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { MoneyList } from '@/components/money-list';
+import { PageHead, Panel } from '@/components/page-head';
+import { one, Pager } from '@/components/pager';
+import { requireMe, serverApi } from '@/lib/api';
+import { formatMoney } from '@/lib/money';
+import { formatDate, payoutState, rewardStatusNames, statusTone } from '@/lib/text';
+import { PayoutButton } from './payout-button';
+
+export const metadata: Metadata = { title: 'Earnings' };
+
+const kindNames: Record<Reward['kind'], string> = {
+  accepted: 'for the accepted referral',
+  success: 'for the success',
+};
+
+export default async function EarningsPage({ searchParams }: PageProps<'/earnings'>) {
+  await requireMe();
+  const cursor = one((await searchParams).cursor);
+  const api = await serverApi();
+  const [{ data: totals }, { data: rewards, nextCursor }, { data: payouts }] = await Promise.all([
+    api.earnings.get(),
+    api.earnings.rewards({ cursor }),
+    api.earnings.payouts({ limit: 10 }),
+  ]);
+  return (
+    <>
+      <PageHead
+        title="Earnings"
+        intro="The platform holds each reward for 7 days after its condition is true. Then you can ask for a payout."
+      />
+      {totals.map((total) => (
+        <section
+          key={total.currency}
+          aria-label={`Totals in ${total.currency}`}
+          className="mb-5 flex flex-wrap items-end justify-between gap-x-10 gap-y-5 rounded-card border border-edge bg-surface p-5 shadow-lift sm:p-8"
+        >
+          <dl className="flex flex-wrap gap-x-10 gap-y-4">
+            {(
+              [
+                ['Available', total.available],
+                ['Pending', total.pending],
+                ['In examination', total.onHold],
+                ['Payouts', total.paid],
+              ] as const
+            )
+              .filter(([label, amount]) => amount > 0 || label !== 'In examination')
+              .map(([label, amount]) => (
+                <div key={label}>
+                  <dt className="text-muted">{label}</dt>
+                  <dd className="text-2xl leading-tight tabular-nums">
+                    {formatMoney(amount, total.currency)}
+                  </dd>
+                </div>
+              ))}
+          </dl>
+          {total.available > 0 ? (
+            <PayoutButton
+              currency={total.currency}
+              amount={formatMoney(total.available, total.currency)}
+            />
+          ) : null}
+        </section>
+      ))}
+      <h2 className="mt-10 mb-4 text-2xl leading-tight">Rewards</h2>
+      <Panel>
+        {rewards.length === 0 ? (
+          <EmptyState
+            title="You have no rewards"
+            action={
+              <Button asChild>
+                <Link href="/needs">See open needs</Link>
+              </Button>
+            }
+          >
+            <p>You earn a reward when a requester accepts your referral or confirms its success.</p>
+          </EmptyState>
+        ) : (
+          <MoneyList
+            items={rewards.map((reward) => ({
+              id: reward.id,
+              title: reward.needTitle ?? 'A referral',
+              href: `/referrals/${reward.referralId}`,
+              detail: `${formatMoney(reward.amount, reward.currency)} ${kindNames[reward.kind]}, less ${formatMoney(reward.commission, reward.currency)} commission`,
+              amount: formatMoney(reward.amount - reward.commission, reward.currency),
+              badge: reward.onHold ? (
+                <Badge tone="warn">In examination</Badge>
+              ) : (
+                <Badge tone={statusTone[reward.status]}>{rewardStatusNames[reward.status]}</Badge>
+              ),
+            }))}
+          />
+        )}
+      </Panel>
+      <Pager path="/earnings" query={{ cursor }} nextCursor={nextCursor} />
+      {payouts.length > 0 ? (
+        <>
+          <h2 className="mt-10 mb-4 text-2xl leading-tight">Newest payouts</h2>
+          <Panel>
+            <MoneyList
+              items={payouts.map((payout) => {
+                const { name, tone } = payoutState(payout);
+                return {
+                  id: payout.id,
+                  title: `Payout of ${formatDate(payout.createdAt)}`,
+                  detail: payout.sentAt
+                    ? `Sent on ${formatDate(payout.sentAt)}`
+                    : 'We send it to the payment provider soon.',
+                  amount: formatMoney(payout.amount, payout.currency),
+                  badge: <Badge tone={tone}>{name}</Badge>,
+                };
+              })}
+            />
+          </Panel>
+        </>
+      ) : null}
+    </>
+  );
+}

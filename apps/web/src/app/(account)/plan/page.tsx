@@ -1,0 +1,92 @@
+import type { Plan } from '@dh/api/client';
+import { Badge, Button, Notice } from '@dh/ui';
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { PageHead, Panel, Section } from '@/components/page-head';
+import { requireMe, serverApi } from '@/lib/api';
+import { formatMoney, formatPercent } from '@/lib/money';
+import { formatDate } from '@/lib/text';
+import { CheckoutButton } from './checkout-button';
+
+export const metadata: Metadata = { title: 'Plan' };
+
+const freeActionText: Record<Plan['freeAction'], string> = {
+  available: 'You can publish one need without a plan.',
+  used: 'You used your free need. A plan is necessary for the next one.',
+  off: 'Your country does not offer a free need now.',
+};
+
+export default async function PlanPage() {
+  await requireMe();
+  const { data: plan } = await (await serverApi()).plan.get();
+  const { price, endsAt } = plan;
+  const hasPlan = plan.status !== 'none';
+  return (
+    <>
+      <PageHead
+        title="Your plan"
+        intro="With a yearly plan, you can publish needs, send referrals and share links."
+        action={
+          <Badge tone={plan.status === 'active' ? 'ok' : 'warn'}>
+            {plan.status === 'active' ? 'Active' : plan.status === 'grace' ? 'Ended' : 'No plan'}
+          </Badge>
+        }
+      />
+      {plan.status === 'grace' ? (
+        <Notice tone="warn" title="Your plan ended" className="mb-5">
+          You can use it for 3 more days after the end. Renew it now to continue.
+        </Notice>
+      ) : null}
+      <Panel>
+        <Section
+          id="year"
+          title={hasPlan ? 'Current year' : 'One year'}
+          intro="The plan does not renew automatically. We send you an email 30 days before the end."
+        >
+          {endsAt ? (
+            <p className="mb-4 text-lg">
+              {plan.status === 'grace' ? 'Ended' : 'Ends'} on {formatDate(endsAt)}
+            </p>
+          ) : null}
+          {price ? (
+            <>
+              <p className="text-2xl leading-tight">
+                {formatMoney(price.total, price.currency)} for one year
+              </p>
+              <p className="mt-1 text-muted">
+                {formatMoney(price.planPrice, price.currency)} and{' '}
+                {formatMoney(price.tax, price.currency)} tax. The country of your account is{' '}
+                {price.countryName}.
+              </p>
+              {plan.canPay ? (
+                <CheckoutButton>{hasPlan ? 'Renew plan' : 'Buy plan'}</CheckoutButton>
+              ) : (
+                <p className="mt-3 text-muted">You can renew in the last 30 days.</p>
+              )}
+            </>
+          ) : (
+            <p>There is no plan for your country now.</p>
+          )}
+        </Section>
+        {hasPlan ? null : (
+          <Section id="free" title="Free need">
+            <p className="text-lg">{freeActionText[plan.freeAction]}</p>
+            {plan.freeAction === 'available' ? (
+              <Button asChild variant="outline" className="mt-3">
+                <Link href="/needs/new">Write a need</Link>
+              </Button>
+            ) : null}
+          </Section>
+        )}
+        <Section id="rewards" title="Rewards">
+          <p className="text-lg">
+            {price
+              ? `We keep ${formatPercent(price.commissionBps)} of each reward that you earn. `
+              : ''}
+            Rewards that you earned stay yours when the plan ends.
+          </p>
+        </Section>
+      </Panel>
+    </>
+  );
+}

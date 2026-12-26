@@ -15,6 +15,9 @@ import { type ReactNode, useState } from 'react';
 import { apiMessage } from '@/lib/browser-api';
 import { text, useForm } from '@/lib/use-form';
 
+/** An action throws it to show its message in the form. */
+export class FormProblem extends Error {}
+
 /** The API has the same limits. This check only gives a faster message. */
 export const reasonError = (reason: string) =>
   reason.length < 5
@@ -102,7 +105,7 @@ function ReasonForm({
       try {
         await action(text(data, 'reason'), data);
       } catch (error) {
-        return apiMessage(error);
+        return error instanceof FormProblem ? error.message : apiMessage(error);
       }
       toast({ title: done });
       onDone();

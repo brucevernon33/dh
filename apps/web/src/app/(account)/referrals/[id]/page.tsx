@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { BackLink, Facts, PageHead, Panel } from '@/components/page-head';
 import { candidateName } from '@/components/referral-list';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
+import { formatMoney } from '@/lib/money';
 import { formatDate, partyNames, referralStatusNames, statusTone } from '@/lib/text';
 import { ReferralActions } from './referral-actions';
 
@@ -18,7 +19,7 @@ function nextStep({ role, status, expiresAt }: Referral): string | null {
   }
   if (status === 'consented') {
     return role === 'requester'
-      ? `Accept or reject this referral before ${formatDate(expiresAt)}. You see the contact data after you accept.`
+      ? `Accept or reject this referral before ${formatDate(expiresAt)}. You see the contact data after you accept and pay.`
       : `The requester must answer before ${formatDate(expiresAt)}.`;
   }
   if (status === 'accepted' || status === 'in_progress') {
@@ -31,7 +32,12 @@ function nextStep({ role, status, expiresAt }: Referral): string | null {
 
 export default async function ReferralPage({ params }: PageProps<'/referrals/[id]'>) {
   await requireMe();
-  const referral = await orNotFound((await serverApi()).referrals.get((await params).id));
+  const api = await serverApi();
+  const referral = await orNotFound(api.referrals.get((await params).id));
+  const need = referral.actions.includes('accept')
+    ? await orNotFound(api.needs.get(referral.need.id))
+    : null;
+  const cost = need && formatMoney((need.acceptedFee ?? 0) + (need.successFee ?? 0), need.currency);
   const { candidate, dispute } = referral;
   const isRequester = referral.role === 'requester';
   const next = dispute?.status === 'open' ? null : nextStep(referral);
@@ -101,7 +107,7 @@ export default async function ReferralPage({ params }: PageProps<'/referrals/[id
           ) : null}
         </Notice>
       ) : null}
-      <ReferralActions id={referral.id} actions={referral.actions} />
+      <ReferralActions id={referral.id} actions={referral.actions} cost={cost} />
       <Panel>
         <Facts items={facts} />
       </Panel>

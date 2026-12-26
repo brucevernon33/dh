@@ -30,6 +30,15 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
           <p className="truncate text-[0.9375rem] text-muted">{email}</p>
         </div>
         <MenuItem asChild>
+          <Link href="/plan">Plan</Link>
+        </MenuItem>
+        <MenuItem asChild>
+          <Link href="/earnings">Earnings</Link>
+        </MenuItem>
+        <MenuItem asChild>
+          <Link href="/payments">Payments</Link>
+        </MenuItem>
+        <MenuItem asChild>
           <Link href="/profile">Profile</Link>
         </MenuItem>
         <MenuItem asChild>

@@ -60,6 +60,13 @@ export async function publishNeed(page: Page, title: string): Promise<string> {
   return data.id;
 }
 
+/** Buys a plan with the test provider. Without it, a person cannot refer. */
+export async function buyPlan(page: Page): Promise<void> {
+  const api = await apiOf(page);
+  const { data } = await api.plan.checkout();
+  await api.testCheckout.complete(data.paymentId, 'paid');
+}
+
 /**
  * Opens a page and waits for all its parts. Next.js first sends a part in a hidden element, then
  * moves it. During that time, a test can find the same text two times.

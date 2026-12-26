@@ -1,6 +1,13 @@
 import type { Need } from '@dh/api/client';
 import { describe, expect, test } from 'vitest';
-import { feeInput, formatMoney, parseMoney, rewardText } from '@/lib/money';
+import {
+  feeInput,
+  formatMoney,
+  formatPercent,
+  parseMoney,
+  parsePercent,
+  rewardText,
+} from '@/lib/money';
 
 describe('parseMoney', () => {
   test.each([
@@ -43,4 +50,13 @@ test('tells when the reward is due', () => {
   expect(rewardText({ ...need, acceptedFee: 10_000, successFee: 500_000 })).toBe(
     '₹100 for each accepted referral and ₹5,000 after success',
   );
+});
+
+test('changes a percent value into basis points and back', () => {
+  expect(parsePercent('10')).toBe(1000);
+  expect(parsePercent(' 10.5 ')).toBe(1050);
+  expect(parsePercent('0.07')).toBe(7);
+  for (const value of ['', '-1', '10.555', '10%', '1e2']) expect(parsePercent(value)).toBeNull();
+  expect(formatPercent(1050)).toBe('10.5%');
+  expect(formatPercent(0)).toBe('0%');
 });

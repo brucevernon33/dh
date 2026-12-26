@@ -6,9 +6,13 @@ import type {
   NeedStatus,
   NeedType,
   OrganisationRole,
+  PaymentKind,
+  PaymentStatus,
+  Payout,
   PlatformRole,
   ReferralParty,
   ReferralStatus,
+  Reward,
   RewardType,
   UserStatus,
   VerificationStatus,
@@ -89,7 +93,51 @@ export const auditNames: Record<AuditAction, string> = {
   'referral.expired': 'Closed an old referral',
   'dispute.opened': 'Opened a dispute',
   'dispute.resolved': 'Decided a dispute',
+  'payment.refunded': 'Refunded a payment',
+  'payment.reversed': 'Recorded a payment reversal',
+  'payout.requested': 'Asked for a payout',
+  'payout.held': 'Put a payout on hold',
+  'payout.released': 'Released a payout',
+  'price.proposed': 'Proposed a price',
+  'price.approved': 'Approved a price',
+  'price.cancelled': 'Cancelled a price',
 };
+
+export const paymentKindNames: Record<PaymentKind, string> = {
+  plan: 'Yearly plan',
+  reward: 'Reward',
+};
+
+export const paymentStatusNames: Record<PaymentStatus, string> = {
+  pending: 'Open',
+  paid: 'Paid',
+  failed: 'Failed',
+  expired: 'Expired',
+  refunded: 'Refunded',
+  reversed: 'Reversed',
+};
+
+export const rewardStatusNames: Record<Reward['status'], string> = {
+  held: 'Pending',
+  available: 'Available',
+  paid: 'In a payout',
+  refunded: 'Not earned',
+};
+
+export const priceStatusNames = {
+  proposed: 'Waits for approval',
+  approved: 'Approved',
+  cancelled: 'Cancelled',
+} as const;
+
+export const payoutState = ({ status, onHold }: Pick<Payout, 'status' | 'onHold'>) =>
+  status === 'sent'
+    ? ({ name: 'Sent', tone: 'ok' } as const)
+    : status === 'failed'
+      ? ({ name: 'Failed', tone: 'danger' } as const)
+      : onHold
+        ? ({ name: 'In examination', tone: 'warn' } as const)
+        : ({ name: 'On its way', tone: 'neutral' } as const);
 
 export const needTypeNames: Record<NeedType, string> = {
   service: 'Service',
@@ -159,6 +207,15 @@ export const statusTone = {
   expired: 'neutral',
   open: 'warn',
   resolved: 'neutral',
+  paid: 'ok',
+  failed: 'danger',
+  refunded: 'neutral',
+  reversed: 'danger',
+  held: 'warn',
+  available: 'ok',
+  proposed: 'warn',
+  approved: 'ok',
+  cancelled: 'neutral',
 } as const;
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });

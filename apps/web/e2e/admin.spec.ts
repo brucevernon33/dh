@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import {
   apiOf,
   bootstrapAdmin,
+  buyPlan,
   emailCode,
   emailLink,
   fillSignIn,
@@ -71,6 +72,7 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
     join(author, newPerson('Bela Buyer')),
     join(referrer, newPerson('Remy Referrer')),
   ]);
+  await buyPlan(referrer);
   const needId = await publishNeed(author, 'A disputed need');
   const candidate = newPerson('Cara Candidate');
   const sent = await (await apiOf(referrer)).needs.refer(needId, {
@@ -103,4 +105,26 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await expect(referrer.getByText('Successful', { exact: true })).toBeVisible();
   await open(page, '/admin/audit');
   await expect(page.getByText('A referred person').first()).toBeVisible();
+
+  await open(page, '/admin/payments');
+  await page.getByRole('button', { name: 'Refund the payment of Remy Referrer' }).click();
+  await page.getByLabel('Reason').fill('The person paid by mistake.');
+  await page.getByRole('button', { name: 'Refund payment' }).click();
+  await expect(page.getByText('Refunded', { exact: true }).first()).toBeVisible();
+  await open(referrer, '/plan');
+  await expect(referrer.getByText('No plan', { exact: true })).toBeVisible();
+
+  await open(page, '/admin/prices');
+  await page.getByRole('button', { name: 'Propose a price' }).click();
+  await page.getByLabel('Price for one year, without tax').fill('12');
+  await page.getByLabel('Reason').fill('A higher price');
+  await page.getByRole('button', { name: 'Save proposal' }).click();
+  await expect(page.getByText('Write the tax and the commission as numbers')).toBeVisible();
+  await page.getByLabel('Tax in %').fill('18');
+  await page.getByLabel('Commission in %').fill('7.5');
+  await page.getByRole('button', { name: 'Save proposal' }).click();
+  await expect(page.getByText('Waits for approval')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await open(page, '/admin/payouts');
+  await expect(page.getByRole('heading', { name: 'Payouts', exact: true })).toBeVisible();
 });

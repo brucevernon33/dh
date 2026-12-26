@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { emailCode, emailLink, join, newPerson, open, publishNeed } from './helpers';
+import { buyPlan, emailCode, emailLink, join, newPerson, open, publishNeed } from './helpers';
 
 test('a referral goes from the need to a confirmed success', async ({ browser, page: author }) => {
   test.setTimeout(120_000);
@@ -34,6 +34,17 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   await open(referrer, '/needs?type=service&country=IN');
   await referrer.getByRole('link', { name: title }).click();
   await referrer.getByRole('link', { name: 'Refer a person' }).click();
+  await referrer.getByRole('link', { name: 'See the plan' }).click();
+  await referrer.getByRole('button', { name: 'Buy plan' }).click();
+  await referrer.getByRole('button', { name: 'Make the payment fail' }).click();
+  await expect(referrer.getByText('The payment failed. You can try again.')).toBeVisible();
+  await referrer.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(referrer.getByText('The payment is complete')).toBeVisible();
+  await referrer.getByRole('link', { name: 'Continue' }).click();
+  await expect(referrer.getByText('Active', { exact: true })).toBeVisible();
+  await open(referrer, '/needs?type=service&country=IN');
+  await referrer.getByRole('link', { name: title }).click();
+  await referrer.getByRole('link', { name: 'Refer a person' }).click();
   await referrer.getByLabel('Name of the person').fill(candidate.name);
   await referrer.getByLabel('Email of the person').fill(candidate.email);
   await referrer.getByLabel('The person permits me').check();
@@ -55,13 +66,21 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   await expect(author.getByText('Hidden').first()).toBeVisible();
   await author.getByRole('button', { name: 'Accept' }).click();
   await author.getByLabel('I accept the reward terms').check();
-  await author.getByRole('button', { name: 'Accept referral' }).click();
+  await author.getByRole('button', { name: 'Accept and pay' }).click();
+  await expect(author.getByText('₹60,000')).toBeVisible();
+  await author.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(author.getByText('The payment is complete')).toBeVisible();
+  await author.getByRole('link', { name: 'Continue' }).click();
   await expect(author.getByText(candidate.email)).toBeVisible();
   await author.getByRole('button', { name: 'Confirm success' }).click();
   await author.getByRole('dialog').getByRole('button', { name: 'Confirm success' }).click();
   await expect(author.getByText('Successful', { exact: true })).toBeVisible();
   await open(referrer, '/referrals');
   await expect(referrer.getByText('Successful', { exact: true })).toBeVisible();
+  await open(referrer, '/earnings');
+  await expect(referrer.getByText('less ₹6,000 commission')).toBeVisible();
+  await open(author, '/payments');
+  await expect(author.getByRole('link', { name: title })).toBeVisible();
 });
 
 test('a person answers a shared link after sign-in, and removes consent', async ({
@@ -76,6 +95,7 @@ test('a person answers a shared link after sign-in, and removes consent', async 
     join(referrer, newPerson('Mei Tan')),
     join(candidate, newPerson('Jon Reyes')),
   ]);
+  await buyPlan(referrer);
   const needId = await publishNeed(author, 'A need with a link');
   await open(referrer, `/needs/${needId}/refer`);
   await referrer.getByRole('button', { name: 'Show my link' }).click();
