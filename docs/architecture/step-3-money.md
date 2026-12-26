@@ -95,6 +95,11 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 - `GET /api/v1/admin/payments`, `POST /api/v1/admin/payments/:id/refund`.
 - `GET /api/v1/admin/payouts`, `POST /api/v1/admin/payouts/:id/hold`, `/release`.
 
+## Known limit
+
+A requester can reject a referral before the payment. Then the platform holds no money.
+If a dispute supports the referrer, the state changes to `successful`, but there is no reward.
+
 ## Not in this step
 
 - Stripe and Razorpay adapters, automatic renewal, saved payment methods and payout accounts: task 13.

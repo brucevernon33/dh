@@ -197,6 +197,20 @@ describe('a plan', () => {
     expect((await plan(user)).status).toBe('active');
   });
 
+  it('starts one year if two payments of one person arrive together', async () => {
+    const people = await Promise.all(Array.from({ length: 6 }, buyer));
+    for (const user of people) {
+      const first = await checkout(user);
+      await query(`update payments set status = 'expired' where id = $1`, [first.paymentId]);
+      const second = await checkout(user);
+      await Promise.all([event(first.paymentId), event(second.paymentId)]);
+      const states = await query('select status from payments where user_id = $1 order by status', [
+        user.userId,
+      ]);
+      expect(states.map((row) => row.status)).toEqual(['paid', 'refunded']);
+    }
+  });
+
   it('renews from the end of the current year', async () => {
     const user = await buyer();
     const endsAt = new Date(Date.now() + 20 * DAY);

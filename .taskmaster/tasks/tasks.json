@@ -204,7 +204,7 @@
         "description": "Yearly plans, country prices, free action, ledger, rewards, refunds and payouts in provider test mode.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [
@@ -235,44 +235,47 @@
             "title": "Worker: settlement, refunds, payouts and reminders",
             "description": "See docs/architecture/step-3-money.md",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 3,
             "parentId": "undefined",
-            "updatedAt": "2026-12-26T06:57:45.254Z"
+            "updatedAt": "2026-12-26T07:00:50.020Z"
           },
           {
             "id": 4,
             "title": "HTTP API and typed client for money",
             "description": "See docs/architecture/step-3-money.md",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 3,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:00:55.215Z"
           },
           {
             "id": 5,
             "title": "Web pages for money",
             "description": "See docs/architecture/step-3-money.md",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 3,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:10:12.207Z"
           },
           {
             "id": 6,
             "title": "Final checks and review of step 3",
             "description": "See docs/architecture/step-3-money.md",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 3,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:14:01.722Z"
           }
         ],
-        "updatedAt": "2026-12-26T06:57:45.254Z"
+        "updatedAt": "2026-12-26T07:14:01.722Z"
       },
       {
         "id": "4",
@@ -433,9 +436,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T06:57:45.256Z",
+      "lastModified": "2026-12-26T07:14:01.723Z",
       "taskCount": 13,
-      "completedCount": 3,
+      "completedCount": 4,
       "tags": [
         "master"
       ]
