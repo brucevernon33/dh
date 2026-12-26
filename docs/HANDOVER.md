@@ -5,7 +5,7 @@ Last update: 2026-12-26
 ## Status
 
 Steps 1 (Foundation), 2 (Referral core), 3 (Money) and 4 (Discovery) are complete. Each step has its own branch.
-Step 5 (Admin and safety) is in progress on `step-5-admin-safety`: moderation, erasure and the release of held rewards operate in the core. Privacy requests (5.4), sign-up checks (5.5), API and web (5.7) and the final checks (5.8) remain. Steps 6 to 8 are not started. The branches wait for a merge by the user.
+Step 5 (Admin and safety) is in progress on `step-5-admin-safety`: moderation, erasure and the release of held rewards operate in the core. Privacy requests and sign-up checks operate too. The API and web (5.7) and the final checks (5.8) remain. Steps 6 to 8 are not started. The branches wait for a merge by the user.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).
@@ -33,14 +33,14 @@ Step 5 (Admin and safety) is in progress on `step-5-admin-safety`: moderation, e
 ## Next steps
 
 1. Merge the pull requests in sequence, from step 1 to step 4.
-2. Continue step 5 with task 5.4. The design is in `docs/architecture/step-5-admin-safety.md`. Then steps 6 to 8.
+2. Continue step 5 with task 5.7. The design is in `docs/architecture/step-5-admin-safety.md`. Then steps 6 to 8.
 3. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
 4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
 ## Known problems
 
 - A requester can reject a referral before the payment. If a dispute then supports the referrer, there is no money to pay the reward.
-- The erasure of a user waits for open rewards, payouts and referrals. A deleted person cannot ask for a payout. Thus, task 5.4 must tell the person to do that first.
+- The erasure of a user waits for open rewards, payouts and referrals. A deleted person cannot ask for a payout. Thus, a deletion request is not possible before that.
 - If Docker reports `container with given ID already exists`, run `docker compose up -d --wait --force-recreate`. The data stays in its volume.
 - Next.js keeps an `X-Forwarded-For` value from a visitor. The host must replace this header (task 9). Vercel does this.
 - No SMS provider is set. Production refuses the console adapter, so phone checks do not operate there.

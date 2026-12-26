@@ -196,6 +196,51 @@ export const dismissReport = (
     return { id: found.id };
   });
 
+/** The caller gives a reason that `checkReason` examined. */
+export async function applyRemoval(
+  tx: Tx,
+  actor: Actor,
+  { item, kind, reason }: { item: Item; kind: 'hidden' | 'deleted'; reason: string },
+  meta: RequestMeta,
+): Promise<{ id: string }> {
+  const permission = kind === 'deleted' ? 'content.delete' : 'moderation.hide';
+  const { country, owns } = await findItem(tx, item);
+  requireScope(actor, permission, 'moderation.read', country);
+  if (owns) throw new ForbiddenError('You cannot remove your own item.');
+  if (item.type === 'user') {
+    // The lock comes first. Thus, the next statement sees a role that is new.
+    await tx.select({ id: users.id }).from(users).where(eq(users.id, item.id)).for('update');
+    const { rows } = await tx.execute<{ rank: number }>(
+      sql`select app.user_rank(${item.id}) as rank`,
+    );
+    if ((rows[0]?.rank ?? 0) >= rankIn(actor, country)) {
+      throw new ForbiddenError('This person has an equal or higher rank.');
+    }
+  }
+  if (kind === 'deleted') {
+    // The deletion replaces the hidden state.
+    await tx
+      .update(removals)
+      .set({ endedAt: new Date(), endedBy: actor.userId })
+      .where(and(activeRemoval(item), eq(removals.kind, 'hidden')));
+  }
+  const id = uuidv7();
+  await tx.insert(removals).values({
+    id,
+    targetType: item.type,
+    targetId: item.id,
+    countryCode: country,
+    kind,
+    reason,
+    createdBy: actor.userId,
+  });
+  await closeReports(tx, actor, item, { isAccepted: true, decision: reason });
+  await audit(tx, actor, { action: `item.${kind}`, item, country, reason, meta });
+  await tell(tx, 'item.removed', id, await ownersOf(tx, item));
+  await tellSystem(tx, item, id, true);
+  return { id };
+}
+
 /** Hides an item, or deletes it for 30 days before its erasure (rules 17.2 to 17.5). */
 export async function removeItem(
   db: Db,
@@ -209,44 +254,9 @@ export async function removeItem(
   if (kind === 'hidden' && item.type !== 'need' && item.type !== 'review') {
     throw new ValidationError('You can suspend or delete an account, but you cannot hide it.');
   }
-  return asAdmin(db, identity, permission, async (tx, actor) => {
-    const reason = checkReason(input.reason);
-    const { country, owns } = await findItem(tx, item);
-    requireScope(actor, permission, 'moderation.read', country);
-    if (owns) throw new ForbiddenError('You cannot remove your own item.');
-    if (item.type === 'user') {
-      // The lock comes first. Thus, the next statement sees a role that is new.
-      await tx.select({ id: users.id }).from(users).where(eq(users.id, item.id)).for('update');
-      const { rows } = await tx.execute<{ rank: number }>(
-        sql`select app.user_rank(${item.id}) as rank`,
-      );
-      if ((rows[0]?.rank ?? 0) >= rankIn(actor, country)) {
-        throw new ForbiddenError('This person has an equal or higher rank.');
-      }
-    }
-    if (kind === 'deleted') {
-      // The deletion replaces the hidden state.
-      await tx
-        .update(removals)
-        .set({ endedAt: new Date(), endedBy: actor.userId })
-        .where(and(activeRemoval(item), eq(removals.kind, 'hidden')));
-    }
-    const id = uuidv7();
-    await tx.insert(removals).values({
-      id,
-      targetType: item.type,
-      targetId: item.id,
-      countryCode: country,
-      kind,
-      reason,
-      createdBy: actor.userId,
-    });
-    await closeReports(tx, actor, item, { isAccepted: true, decision: reason });
-    await audit(tx, actor, { action: `item.${kind}`, item, country, reason, meta });
-    await tell(tx, 'item.removed', id, await ownersOf(tx, item));
-    await tellSystem(tx, item, id, true);
-    return { id };
-  }).catch((error) => {
+  return asAdmin(db, identity, permission, (tx, actor) =>
+    applyRemoval(tx, actor, { item, kind, reason: checkReason(input.reason) }, meta),
+  ).catch((error) => {
     if (isUniqueViolation(error, 'removals_active_idx')) {
       throw new ConflictError('This item is hidden or deleted.');
     }

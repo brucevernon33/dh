@@ -35,6 +35,8 @@ export const PERMISSIONS = [
   'moderation.hide',
   'appeals.decide',
   'content.delete',
+  'privacy.manage',
+  'sign_ups.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -471,6 +473,13 @@ export const AUDIT_ACTIONS = [
   'erasure.requested',
   'erasure.approved',
   'item.erased',
+  'privacy.exported',
+  'privacy.requested',
+  'privacy.resolved',
+  'sign_up.approved',
+  'sign_up.refused',
+  'network.exception_added',
+  'network.exception_removed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 

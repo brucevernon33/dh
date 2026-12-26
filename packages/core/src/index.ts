@@ -8,10 +8,13 @@ export {
   type AuthenticatedSession,
   CLIENT_IP_HEADER,
   createIdentity,
+  createNoNetworkCheck,
+  createTestNetworkCheck,
   type Email,
   FRESH_SECONDS,
   type Identity,
   type Mailer,
+  type NetworkCheck,
   type SmsSender,
   type TextMessage,
 } from './identity/index.ts';
@@ -23,6 +26,7 @@ export * as notifications from './notifications/index.ts';
 export * as organisations from './organisations/index.ts';
 export * as outbox from './outbox/index.ts';
 export { MAX_LIMIT, type Page } from './page.ts';
+export * as privacy from './privacy/index.ts';
 export * as referrals from './referrals/index.ts';
 export * as reviews from './reviews/index.ts';
 export { type SafeError, safeError } from './safe-error.ts';

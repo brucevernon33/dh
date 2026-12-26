@@ -1,4 +1,4 @@
-import { assistant, createIdentity, money } from '@dh/core';
+import { assistant, createIdentity, createTestNetworkCheck, money } from '@dh/core';
 import type { TestDatabase } from '@dh/db/testing';
 import { Browser, ORIGIN, Outbox, PASSWORD } from '../../../packages/core/test/helpers/browser.ts';
 import { totpCode } from '../../../packages/core/test/helpers/totp.ts';
@@ -20,6 +20,7 @@ export function startApi(database: TestDatabase, { rateLimit = false } = {}) {
     secret: 'test-secret-that-is-sufficiently-long-0123456789',
     trustedOrigins: [ORIGIN],
     rateLimit,
+    network: createTestNetworkCheck(),
     mailer: outbox.mailer,
     sms: outbox.sms,
     log: (level, message, error) => write(level)({ error }, message),

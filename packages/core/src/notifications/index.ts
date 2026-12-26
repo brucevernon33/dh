@@ -96,6 +96,16 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     line: 'A moderator examined an item that you reported. Thank you for your help.',
     path: '/needs',
   },
+  'privacy.resolved': {
+    subject: 'Your privacy request has a decision',
+    line: 'An administrator decided your privacy request.',
+    path: '/account/privacy',
+  },
+  'sign_up.approved': {
+    subject: 'Your account is ready',
+    line: 'An administrator examined your account. You can sign in now.',
+    path: '/sign-in',
+  },
   'plan.ending': {
     subject: 'Your plan ends soon',
     line: 'Your yearly plan ends in less than 30 days. It does not renew automatically. Open the page to pay for the next year.',

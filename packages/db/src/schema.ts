@@ -124,6 +124,12 @@ export const reportReason = pgEnum('report_reason', [
 /** The deletion is 30 days old, or a rule permits an earlier erasure (rule 17.7). */
 export const erasureReason = pgEnum('erasure_reason', ['time', 'privacy', 'illegal']);
 
+export const privacyKind = pgEnum('privacy_kind', ['correct', 'delete']);
+/** `unknown`: the check did not answer. */
+export const networkResult = pgEnum('network_result', ['clear', 'blocked', 'unknown']);
+/** `waiting`: a person must examine the sign-up first (rules 21.4.3 and 21.5.12). */
+export const signUpStatus = pgEnum('sign_up_status', ['approved', 'waiting', 'refused']);
+
 export const priceStatus = pgEnum('price_status', ['proposed', 'approved', 'cancelled']);
 export const paymentKind = pgEnum('payment_kind', ['plan', 'reward']);
 export const paymentStatus = pgEnum('payment_status', [
@@ -1169,4 +1175,66 @@ export const appeals = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('appeals_status_idx').on(t.status, t.id)],
+);
+
+/** A person asks for a correction or a deletion of their data (rule 15.10). */
+export const privacyRequests = pgTable(
+  'privacy_requests',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    kind: privacyKind('kind').notNull(),
+    details: text('details'),
+    ...decision(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('privacy_requests_open_idx').on(t.userId, t.kind).where(sql`${t.status} = 'open'`),
+    index('privacy_requests_country_status_idx').on(t.countryCode, t.status, t.id),
+  ],
+);
+
+/** One row for each sign-up. A row without a person is a reservation for some minutes. */
+export const signUps = pgTable(
+  'sign_ups',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .unique()
+      .references(() => users.id),
+    /** The encrypted address. The trigger of `users` finds the reservation with it. */
+    email: text('email'),
+    /** A keyed hash of the IP address. The table does not show the address. */
+    ipKey: text('ip_key'),
+    network: networkResult('network').notNull(),
+    status: signUpStatus('status').notNull(),
+    decision: text('decision'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('sign_ups_ip_idx').on(t.ipKey),
+    index('sign_ups_email_idx').on(t.email).where(sql`${t.userId} is null`),
+    index('sign_ups_waiting_idx').on(t.id).where(sql`${t.status} = 'waiting'`),
+  ],
+);
+
+/** An address with many true users, for example an office or a school (rule 21.4.4). */
+export const networkExceptions = pgTable(
+  'network_exceptions',
+  {
+    ipKey: text('ip_key').primaryKey(),
+    countryCode: countryCode(),
+    maxAccounts: integer('max_accounts').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [check('network_exceptions_max', sql`${t.maxAccounts} between 6 and 10000`)],
 );

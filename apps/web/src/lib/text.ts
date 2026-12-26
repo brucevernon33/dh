@@ -117,6 +117,13 @@ export const auditNames: Record<AuditAction, string> = {
   'erasure.requested': 'Asked for an erasure',
   'erasure.approved': 'Approved an erasure',
   'item.erased': 'Erased an item',
+  'privacy.exported': 'Downloaded their data',
+  'privacy.requested': 'Made a privacy request',
+  'privacy.resolved': 'Decided a privacy request',
+  'sign_up.approved': 'Approved a sign-up',
+  'sign_up.refused': 'Refused a sign-up',
+  'network.exception_added': 'Added a network exception',
+  'network.exception_removed': 'Removed a network exception',
 };
 
 export const paymentKindNames: Record<PaymentKind, string> = {

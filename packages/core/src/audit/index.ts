@@ -50,6 +50,13 @@ const METADATA_KEYS = {
   'erasure.requested': ['item', 'reason'],
   'erasure.approved': ['item'],
   'item.erased': ['item'],
+  'privacy.exported': [],
+  'privacy.requested': ['kind'],
+  'privacy.resolved': ['kind', 'isAccepted', 'reason'],
+  'sign_up.approved': ['reason'],
+  'sign_up.refused': ['reason'],
+  'network.exception_added': ['maxAccounts', 'reason'],
+  'network.exception_removed': [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof METADATA_KEYS;
@@ -78,7 +85,9 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'reward'
     | 'price'
     | 'assistant'
-    | 'removal';
+    | 'removal'
+    | 'privacy_request'
+    | 'network';
   targetId: string;
   countryCode: string | null;
   requestId: string | null;

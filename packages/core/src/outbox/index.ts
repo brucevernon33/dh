@@ -35,6 +35,8 @@ export type OutboxTopic =
   | 'item.restored'
   | 'appeal.resolved'
   | 'report.resolved'
+  | 'privacy.resolved'
+  | 'sign_up.approved'
   | 'plan.ending'
   | 'reward.available'
   | 'refund.sent'

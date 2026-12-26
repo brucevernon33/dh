@@ -415,20 +415,22 @@
             "title": "Privacy requests",
             "description": "Export, correct and delete personal data",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 5,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:29:32.054Z"
           },
           {
             "id": 5,
             "title": "Sign-up checks",
             "description": "Five accounts for each IP address, network check interface, manual check and exceptions",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 5,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:29:37.979Z"
           },
           {
             "id": 6,
@@ -446,10 +448,11 @@
             "title": "API, client and web pages",
             "description": "Report button, appeal page, privacy page and admin pages",
             "details": "",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [],
             "parentTaskId": 5,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:29:43.591Z"
           },
           {
             "id": 8,
@@ -462,7 +465,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-12-26T14:24:45.734Z"
+        "updatedAt": "2026-12-26T14:29:43.591Z"
       },
       {
         "id": "6",
@@ -601,7 +604,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T14:24:45.734Z",
+      "lastModified": "2026-12-26T14:29:43.593Z",
       "taskCount": 13,
       "completedCount": 5,
       "tags": [

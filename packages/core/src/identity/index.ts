@@ -18,8 +18,10 @@ import {
   type SmsSender,
   verificationEmail,
 } from './messages.ts';
+import { type NetworkCheck, reserveSignUp } from './network.ts';
 
 export type { Email, Mailer, SmsSender, TextMessage } from './messages.ts';
+export { createNoNetworkCheck, createTestNetworkCheck, type NetworkCheck } from './network.ts';
 
 /**
  * The header with the address of the client. The API sets it after it examines the proxies.
@@ -41,6 +43,8 @@ export type IdentityOptions = {
   secret: string;
   trustedOrigins: string[];
   rateLimit: boolean;
+  /** Finds a VPN, a proxy or the Tor network at the sign-up (rule 21.4.1). */
+  network: NetworkCheck;
   mailer: Mailer;
   sms: SmsSender;
   log: (level: LogLevel, message: string, error?: SafeError) => void;
@@ -137,6 +141,8 @@ const signUpBody = z.strictObject({
   ageConfirmed: z.literal(true),
   callbackURL: z.string().max(2000).optional(),
   rememberMe: z.boolean().optional(),
+  /** The person asks for a manual check after a refusal of the network (rule 21.4.3). */
+  manualCheck: z.boolean().optional(),
 });
 const updateUserBody = z.strictObject({ name: z.string().trim().min(1).max(100) });
 const emailBody = z.object({ email });
@@ -172,7 +178,7 @@ type HookContext = {
 
 export function createIdentity(options: IdentityOptions): Identity {
   const { db, appName, log } = options;
-  const { countries, passkeys, sessions, twoFactors, users } = schema;
+  const { countries, passkeys, sessions, signUps, twoFactors, users } = schema;
   const pending = new Set<Promise<unknown>>();
 
   /** Sends a message in the background. Thus, the time of a response does not show an account. */
@@ -237,6 +243,25 @@ export function createIdentity(options: IdentityOptions): Identity {
         .where(eq(countries.code, countryCode));
       if (country?.status !== 'active') {
         throw refuse('BAD_REQUEST', 'COUNTRY_NOT_AVAILABLE', 'This country is not available.');
+      }
+      const result = await reserveSignUp(options, {
+        email: input.email,
+        ip: ctx.headers?.get(CLIENT_IP_HEADER) ?? null,
+        manualCheck: input.manualCheck ?? false,
+      });
+      if (result === 'blocked') {
+        throw refuse(
+          'FORBIDDEN',
+          'NETWORK_NOT_PERMITTED',
+          'You cannot sign up through a VPN, a proxy or the Tor network. Stop it and try again, or ask for a manual check.',
+        );
+      }
+      if (result === 'full') {
+        throw refuse(
+          'FORBIDDEN',
+          'TOO_MANY_ACCOUNTS',
+          'This network has the maximum number of new accounts. Use a different network, or contact us.',
+        );
       }
       // Better Auth merges this value into the request. Thus, it saves the trimmed name.
       return { context: { body: { name: input.name } } };
@@ -473,6 +498,17 @@ export function createIdentity(options: IdentityOptions): Identity {
             // A database trigger has the same rule for a simultaneous suspension.
             if (user?.status !== 'active') {
               throw refuse('FORBIDDEN', 'ACCOUNT_UNAVAILABLE', 'This account is not available.');
+            }
+            const [signUp] = await db
+              .select({ status: signUps.status })
+              .from(signUps)
+              .where(eq(signUps.userId, session.userId));
+            if (signUp && signUp.status !== 'approved') {
+              throw refuse(
+                'FORBIDDEN',
+                'ACCOUNT_WAITS',
+                'An administrator must examine this account first. You get an email after that.',
+              );
             }
             const strength = await strengthOfNewSession(session.userId, ctx as HookContext);
             return { data: { ...session, ...strength } };

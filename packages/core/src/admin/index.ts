@@ -55,6 +55,18 @@ export {
 } from './prices.ts';
 export { type AdminRole, type GrantRoleInput, grantRole, listRoles, revokeRole } from './roles.ts';
 export {
+  type AdminPrivacyRequest,
+  type AdminSignUp,
+  addNetworkException,
+  listNetworkExceptions,
+  listPrivacyRequests,
+  listSignUps,
+  type NetworkException,
+  removeNetworkException,
+  resolvePrivacyRequest,
+  resolveSignUp,
+} from './safety.ts';
+export {
   type AdminUser,
   type ListUsersInput,
   listUsers,

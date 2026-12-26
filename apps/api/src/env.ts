@@ -19,6 +19,8 @@ const apiEnv = z
     SMTP_URL: z.url({ protocol: /^smtps?$/ }),
     MAIL_FROM: z.string().min(3),
     SMS_ADAPTER: z.enum(['none', 'console']).default('none'),
+    /** `test` blocks two groups of test addresses. A true service comes later. */
+    NETWORK_CHECK: z.enum(['none', 'test']).default('none'),
     ...envText.searchIndex(),
     ...envText.aiKeys(),
     /** `test` moves no money. Stripe and Razorpay come later (task 13). */
@@ -39,6 +41,9 @@ const apiEnv = z
       refuse('SMS_ADAPTER', 'production must not write codes to the log');
     }
     if (!isSearchSafe(env)) refuse('SEARCH_KEY', 'production needs its own key');
+    if (env.NETWORK_CHECK === 'test') {
+      refuse('NETWORK_CHECK', 'production must not use the test check');
+    }
     if (env.PAYMENT_PROVIDER === 'test') {
       refuse('PAYMENT_PROVIDER', 'production must not use the test provider');
     }
