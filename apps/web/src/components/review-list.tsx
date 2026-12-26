@@ -1,6 +1,7 @@
 import type { Review } from '@dh/api/client';
 import { Badge } from '@dh/ui';
 import { formatDate, partyNames } from '@/lib/text';
+import { ReportButton } from './report-button';
 import { ReviewActions } from './review-actions';
 
 export function ReviewList({ reviews }: { reviews: Review[] }) {
@@ -27,6 +28,9 @@ export function ReviewList({ reviews }: { reviews: Review[] }) {
             </div>
           ) : null}
           <ReviewActions id={review.id} permissions={review.permissions} />
+          <div className="mt-2">
+            <ReportButton type="review" id={review.id} name="this review" />
+          </div>
         </li>
       ))}
     </ul>

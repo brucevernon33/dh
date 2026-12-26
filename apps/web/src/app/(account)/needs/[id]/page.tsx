@@ -1,9 +1,12 @@
 import { Badge, EmptyState, Notice } from '@dh/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
+import { RemoveActions } from '@/components/moderation-actions';
 import { BackLink, Facts, PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
 import { ReferralList } from '@/components/referral-list';
+import { ReportButton } from '@/components/report-button';
+import { hasIn } from '@/lib/access';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { rewardText } from '@/lib/money';
 import {
@@ -20,7 +23,7 @@ import { NeedActions } from './need-actions';
 export const metadata: Metadata = { title: 'Need' };
 
 export default async function NeedPage({ params, searchParams }: PageProps<'/needs/[id]'>) {
-  await requireMe();
+  const me = await requireMe();
   const api = await serverApi();
   const need = await orNotFound(api.needs.get((await params).id));
   const cursor = one((await searchParams).cursor);
@@ -41,6 +44,16 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
           action={<Badge tone={statusTone[need.status]}>{needStatusNames[need.status]}</Badge>}
         />
       </div>
+      {need.isHidden ? (
+        <Notice tone="warn" title="A moderator hid this need" className="mb-5">
+          Other members do not see it.{' '}
+          {need.isRequester ? (
+            <Link href="/moderation" className="underline underline-offset-4">
+              Read the reason or appeal
+            </Link>
+          ) : null}
+        </Notice>
+      ) : null}
       {need.returnReason && need.status === 'draft' ? (
         <Notice tone="warn" title="An approver returned this need" className="mb-5">
           {need.returnReason}
@@ -59,7 +72,7 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
           </ul>
         </Notice>
       ) : null}
-      <div className="mb-6">
+      <div className="mb-6 flex flex-wrap items-center gap-2">
         <NeedActions
           need={{
             id: need.id,
@@ -67,6 +80,18 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
             permissions: need.permissions,
           }}
         />
+        {need.isRequester || need.isHidden ? null : (
+          <>
+            <ReportButton type="need" id={need.id} name="this need" />
+            <RemoveActions
+              type="need"
+              id={need.id}
+              name="this need"
+              canHide={hasIn(me, 'moderation.hide', need.countryCode)}
+              canDelete={hasIn(me, 'content.delete', need.countryCode)}
+            />
+          </>
+        )}
       </div>
       <Panel>
         <Facts

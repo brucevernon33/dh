@@ -99,7 +99,7 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
   'privacy.resolved': {
     subject: 'Your privacy request has a decision',
     line: 'An administrator decided your privacy request.',
-    path: '/account/privacy',
+    path: '/my-data',
   },
   'sign_up.approved': {
     subject: 'Your account is ready',

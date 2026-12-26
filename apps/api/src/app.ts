@@ -22,6 +22,7 @@ import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
 import { addMoneyRoutes } from './money-routes.ts';
 import { addReferralRoutes } from './referral-routes.ts';
 import { addRoutes } from './routes.ts';
+import { addSafetyRoutes } from './safety-routes.ts';
 
 export type { Log } from './http.ts';
 
@@ -129,7 +130,7 @@ export function createApp(options: AppOptions) {
   });
   // Hono also uses `/path/*` for `/path`.
   const closed = ['me', 'organisations', 'needs', 'referrals', 'links', 'reviews', 'profiles'];
-  for (const path of [...closed, 'assistant', 'admin']) {
+  for (const path of [...closed, 'assistant', 'reports', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);
   }
 
@@ -137,6 +138,7 @@ export function createApp(options: AppOptions) {
   addReferralRoutes(app, db, options);
   addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);
+  addSafetyRoutes(app, db, identity);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
     type: 'apiKey',

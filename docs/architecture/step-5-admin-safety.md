@@ -21,8 +21,8 @@ It covers `mvp.txt` sections 3.4 to 3.7, 15.10, 16, 17, 21.4 and rules 12.6, 21.
 - `reports`: reporter, item, reason, text, state, decision and administrator. One open report for each person and item.
 - `removals`: item, type (`hidden` or `deleted`), reason, person, time of erasure, end, request for erasure and approval.
 - `appeals`: removal, person, reason, decision and administrator. Step 4 has `review_appeals` for reviews.
-- `privacy_requests`: person, type (`export`, `correct` or `delete`), text, state and result.
-- `sign_ups`: person, keyed hash of the IP address, result of the network check and state of the manual check.
+- `privacy_requests`: person, type (`correct` or `delete`), text, state and result. An export needs no request: the person downloads the data immediately.
+- `sign_ups`: person, keyed hash of the IP address, result of the network check and state of the manual check. A row without a person is a reservation. It ends after 10 minutes.
 - `network_exceptions`: keyed hash of the IP address, highest number of accounts, reason and administrator.
 
 ## Permissions
@@ -41,6 +41,22 @@ It covers `mvp.txt` sections 3.4 to 3.7, 15.10, 16, 17, 21.4 and rules 12.6, 21.
 - An exception changes the maximum for one address (rule 21.4.4).
 - A detected VPN, proxy or Tor network stops the sign-up. The person can ask for a manual check (rules 21.4.1 and 21.4.3).
 - If the check fails, the account waits for a later check (rule 21.5.12).
+
+- Before the account exists, `app.reserve_sign_up` counts and reserves in one lock. A trigger on `users` connects the reservation.
+- A trigger on `sessions` refuses a session for an account that waits or that is refused.
+- An IPv6 address counts with its network of 64 bits.
+- `AUTH_RATE_LIMIT=off` also stops the count. Production refuses that value.
+- `NETWORK_CHECK=test` blocks `203.0.113.0/24` and does not answer for `198.51.100.0/24`. Production refuses it.
+
+## Rewards on hold
+
+- A reward goes on hold after a payment reversal, or if the payer and the referrer signed up from one address (rules 16.2 and 16.4). An address with an exception does not cause this.
+- An administrator with `payments.manage` releases it on `/admin/rewards`. Nobody releases their own reward.
+
+## Pages
+
+- Members: a report button on needs, reviews and profiles, `/moderation` (removed items and appeals) and `/my-data`.
+- Administrators: `/admin/reports`, `/admin/removals`, `/admin/appeals`, `/admin/sign-ups`, `/admin/privacy` and `/admin/rewards`.
 
 ## Tests that must exist
 

@@ -190,3 +190,64 @@ describe('reports and appeals', () => {
     expect(rows.every((count) => count > 0)).toBe(true);
   });
 });
+
+describe('the erasure function', () => {
+  const erase = (removalId: string) =>
+    sql`select app.erase_item(${removalId}, 'e', 'n', 'c') as done`;
+  const run = async (removalId: string) =>
+    withContext(
+      database.app,
+      'system',
+      async (tx) => (await tx.execute<{ done: boolean }>(erase(removalId))).rows[0]?.done,
+    );
+  const ask = (by: string, id: string, reason: string) =>
+    as(
+      by,
+      sql`update removals set erasure_reason = ${reason}, erasure_requested_by = ${by} where id = ${id}`,
+    );
+  const approve = (by: string, id: string) =>
+    as(by, sql`update removals set erasure_approved_by = ${by} where id = ${id}`);
+  const titleOf = async (id: string) =>
+    (await query('select title from needs where id = $1', [id]))[0].title;
+
+  it('needs the approval of a second person, and 30 days without a special reason', async () => {
+    const needId = await addNeed();
+    const [removal] = await as(india, remove(india, 'need', needId, 'deleted'));
+    const id = removal?.id as string;
+    expect(await run(id)).toBe(false);
+    await ask(india, id, 'time');
+    expect(await run(id)).toBe(false);
+    expect(await code(approve(india, id))).not.toBe('no error');
+    await approve(second, id);
+    expect(await run(id)).toBe(false);
+    expect(await titleOf(needId)).toBe('A need');
+    await query(`update removals set created_at = now() - interval '31 days' where id = $1`, [id]);
+    expect(await run(id)).toBe(true);
+    expect(await titleOf(needId)).toBe('Erased');
+  });
+
+  it('is only for the worker', async () => {
+    const needId = await addNeed();
+    const [removal] = await as(india, remove(india, 'need', needId, 'deleted'));
+    const id = removal?.id as string;
+    await ask(india, id, 'illegal');
+    await approve(second, id);
+    expect(await code(as(india, erase(id)))).toBe(DENIED);
+    expect(await titleOf(needId)).toBe('A need');
+  });
+
+  it('waits for open work', async () => {
+    const needId = await addNeed();
+    await query(
+      `insert into referrals (need_id, referrer_id, country_code, status, source, candidate_key,
+         expires_at, protected_until, consented_at, accepted_at)
+       values ($1, $2, 'IN', 'in_progress', 'direct', 'open-work', now(), now(), now(), now())`,
+      [needId, stranger],
+    );
+    const [removal] = await as(india, remove(india, 'need', needId, 'deleted'));
+    const id = removal?.id as string;
+    await ask(india, id, 'illegal');
+    await approve(second, id);
+    expect(await run(id)).toBe(false);
+  });
+});

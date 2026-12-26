@@ -157,6 +157,20 @@ export async function addRole(
   return (result.rows[0] as { id: string }).id;
 }
 
+/** Adds a role in a test database that a different process made. */
+export async function addRoleIn(
+  suffix: string,
+  ...[userId, role, countryCode = null]: [userId: string, role: string, countryCode?: string | null]
+): Promise<void> {
+  await asAdmin(urls(`${PREFIX}${suffix}`).admin, (client) =>
+    client.query('insert into role_assignments (user_id, role, country_code) values ($1, $2, $3)', [
+      userId,
+      role,
+      countryCode,
+    ]),
+  );
+}
+
 /** Adds a paid plan directly, without a payment provider. */
 export async function addPlan(
   database: TestDatabase,

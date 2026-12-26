@@ -223,7 +223,22 @@ export function addMoneyRoutes(
     async (c) =>
       c.json(wirePage(await admin.listPayouts(db, c.get('actor'), c.req.valid('query'))), 200),
   );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/rewards/held',
+      ...signedIn,
+      request: { query: schemas.pageQuery },
+      responses: { 200: many(schemas.heldReward), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await admin.listHeldRewards(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
   type Change = typeof admin.cancelPrice;
+  const holdReward =
+    (isHeld: boolean): Change =>
+    (own, actor, input, meta) =>
+      admin.holdReward(own, actor, { ...input, isHeld }, meta);
   const hold =
     (isHeld: boolean): Change =>
     (own, actor, input, meta) =>
@@ -233,6 +248,8 @@ export function addMoneyRoutes(
     ['payments/{id}/refund', admin.refundPayment],
     ['payouts/{id}/hold', hold(true)],
     ['payouts/{id}/release', hold(false)],
+    ['rewards/{id}/hold', holdReward(true)],
+    ['rewards/{id}/release', holdReward(false)],
   ] as [string, Change][]) {
     app.openapi(
       createRoute({

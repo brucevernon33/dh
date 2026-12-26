@@ -1,12 +1,18 @@
 import { z } from '@hono/zod-openapi';
 import {
+  type AdminAppeal,
   type AdminCountry,
   type AdminDispute,
   type AdminOverview,
   type AdminPayment,
   type AdminPayout,
   type AdminPrice,
+  type AdminPrivacyRequest,
+  type AdminRemoval,
+  type AdminReport,
+  type AdminReviewAppeal,
   type AdminRole,
+  type AdminSignUp,
   type AdminUser,
   AI_PROVIDERS,
   type AssistantSettings,
@@ -18,11 +24,16 @@ import {
   type Dispute,
   type DraftProposal,
   type Earnings,
+  ERASURE_REASONS,
+  type HeldReward,
+  ITEM_TYPES,
   type Me,
   NEED_TYPES,
   type Need,
+  type NetworkException,
   type OpenedLink,
   type Organisation,
+  type OwnRemoval,
   PAYMENT_STATUSES,
   type Payment,
   type Payout,
@@ -31,9 +42,11 @@ import {
   type Place,
   type Plan,
   type Price,
+  type PrivacyRequest,
   type Profile,
   REFERRAL_ACTIONS,
   REFERRAL_STATUSES,
+  REPORT_REASONS,
   REWARD_TYPES,
   type Referral,
   type ReferralLink,
@@ -492,6 +505,121 @@ export const adminPrice = z
   })
   .openapi('AdminPrice') satisfies z.ZodType<AdminPrice>;
 
+const itemType = z.enum(ITEM_TYPES);
+const removalKind = z.enum(['hidden', 'deleted']);
+const openStatus = z.enum(['open', 'resolved']);
+const signUpStatus = z.enum(['approved', 'waiting', 'refused']);
+const item = { type: itemType, itemId: id, label: z.string().nullable() };
+const decided = {
+  status: openStatus,
+  isAccepted: z.boolean().nullable(),
+  decision: z.string().nullable(),
+};
+export const ownRemoval = z
+  .object({
+    id,
+    ...item,
+    kind: removalKind,
+    reason: z.string(),
+    appealStatus: openStatus.nullable(),
+    appealDecision: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('OwnRemoval') satisfies z.ZodType<OwnRemoval>;
+export const adminReport = z
+  .object({
+    id,
+    ...item,
+    ...decided,
+    countryCode,
+    reason: z.enum(REPORT_REASONS),
+    details: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('AdminReport') satisfies z.ZodType<AdminReport>;
+export const adminRemoval = z
+  .object({
+    id,
+    ...item,
+    countryCode,
+    kind: removalKind,
+    reason: z.string(),
+    erasureReason: z.enum(ERASURE_REASONS).nullable(),
+    isErasureApproved: z.boolean(),
+    requestedByMe: z.boolean(),
+    erasedAt: time.nullable(),
+    createdAt: time,
+  })
+  .openapi('AdminRemoval') satisfies z.ZodType<AdminRemoval>;
+export const adminAppeal = z
+  .object({
+    id,
+    ...item,
+    ...decided,
+    countryCode,
+    kind: removalKind,
+    removalReason: z.string(),
+    reason: z.string(),
+    canDecide: z.boolean(),
+    createdAt: time,
+  })
+  .openapi('AdminAppeal') satisfies z.ZodType<AdminAppeal>;
+export const adminReviewAppeal = z
+  .object({
+    id,
+    ...decided,
+    reviewId: id,
+    stars: z.int(),
+    body: z.string(),
+    reply: z.string().nullable(),
+    countryCode,
+    reason: z.string(),
+    createdAt: time,
+  })
+  .openapi('AdminReviewAppeal') satisfies z.ZodType<AdminReviewAppeal>;
+export const privacyRequest = z
+  .object({
+    id,
+    ...decided,
+    kind: z.enum(['correct', 'delete']),
+    details: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('PrivacyRequest') satisfies z.ZodType<PrivacyRequest>;
+export const adminPrivacyRequest = privacyRequest
+  .extend({ userId: id, userName: z.string().nullable(), countryCode })
+  .openapi('AdminPrivacyRequest') satisfies z.ZodType<AdminPrivacyRequest>;
+export const adminSignUp = z
+  .object({
+    id,
+    userId: id,
+    userName: z.string(),
+    countryCode,
+    network: z.enum(['clear', 'blocked', 'unknown']),
+    status: signUpStatus,
+    sameNetwork: z.int(),
+    createdAt: time,
+  })
+  .openapi('AdminSignUp') satisfies z.ZodType<AdminSignUp>;
+/** The id is a keyed hash of the address, not a UUID. */
+export const networkId = z.object({ id: z.string() });
+export const networkException = networkId
+  .extend({ countryCode, maxAccounts: z.int(), reason: z.string(), createdAt: time })
+  .openapi('NetworkException') satisfies z.ZodType<NetworkException>;
+export const heldReward = z
+  .object({
+    id,
+    userName: z.string().nullable(),
+    needTitle: z.string(),
+    kind: z.enum(['accepted', 'success']),
+    countryCode,
+    amount: money,
+    currency: z.string(),
+    status: z.enum(['held', 'available', 'paid', 'refunded']),
+    paymentStatus: z.enum(PAYMENT_STATUSES),
+    createdAt: time,
+  })
+  .openapi('HeldReward') satisfies z.ZodType<HeldReward>;
 export const idOnly = z.object({ id });
 export const health = z.object({ status: z.enum(['ok', 'unavailable']) });
 export const failure = z
@@ -563,6 +691,33 @@ export const newReview = z.strictObject({ stars: z.number(), body: z.string().ma
 export const replyBody = z.strictObject({ reply: z.string().max(10_000) });
 export const assistantText = z.strictObject({ text: z.string().max(10_000) });
 export const disputesQuery = z.strictObject({ ...page, status: disputeStatus.optional() });
+export const openQuery = z.strictObject({ ...page, status: openStatus.optional() });
+export const removalsQuery = z.strictObject({ ...page, kind: removalKind.optional() });
+export const signUpsQuery = z.strictObject({ ...page, status: signUpStatus.optional() });
+export const decisionBody = z.strictObject({ isAccepted: z.boolean(), reason });
+export const newReport = z.strictObject({
+  type: itemType,
+  id: z.string(),
+  reason: z.enum(REPORT_REASONS),
+  details: z.string().max(10_000).nullable().optional(),
+});
+export const newRemoval = z.strictObject({
+  type: itemType,
+  id: z.string(),
+  kind: removalKind,
+  reason,
+});
+export const erasureBody = z.strictObject({ erasureReason: z.enum(ERASURE_REASONS), reason });
+export const newPrivacyRequest = z.strictObject({
+  kind: z.enum(['correct', 'delete']),
+  details: z.string().max(10_000).nullable().optional(),
+});
+export const newNetworkException = z.strictObject({
+  ip: z.string().max(100),
+  countryCode,
+  maxAccounts: z.number(),
+  reason,
+});
 export const tokenParam = z.object({ token: z.string().max(100) });
 export const linkParam = z.object({ code: z.string().max(100) });
 

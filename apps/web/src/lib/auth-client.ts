@@ -20,6 +20,7 @@ export const authClient = createAuthClient({
       user: {
         countryCode: { type: 'string', required: true },
         ageConfirmed: { type: 'boolean', required: true },
+        manualCheck: { type: 'boolean', required: false },
       },
     }),
   ],
@@ -55,6 +56,11 @@ const messages: Record<string, string> = {
   PASSWORD_TOO_SHORT: 'Use 12 characters or more.',
   PASSWORD_TOO_LONG: 'Use 128 characters or fewer.',
   COUNTRY_NOT_AVAILABLE: 'This country is not open now. Select a different country.',
+  NETWORK_NOT_PERMITTED:
+    'You cannot sign up through a VPN, a proxy or the Tor network. Stop it and try again, or ask for a manual check.',
+  TOO_MANY_ACCOUNTS:
+    'This network has the maximum number of new accounts. Use a different network, or contact us.',
+  ACCOUNT_WAITS: 'An administrator must examine this account first. You get an email after that.',
   AGE_CONFIRMATION_REQUIRED: 'Confirm that you are 18 years old or more.',
   PHONE_NUMBER_EXIST: 'You cannot use this number. Enter a different number.',
   INVALID_PHONE_NUMBER: 'Enter the number with the country code, for example +91.',

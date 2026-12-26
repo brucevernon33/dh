@@ -399,9 +399,9 @@ describe('revokeRole', () => {
         revoke(second.userId, first.roleId),
       ]);
       expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
-      expect(results.find((result) => result.status === 'rejected')).toMatchObject({
-        reason: expect.any(LastSuperadminError),
-      });
+      // If one removal is complete before the other starts, the second person has no role then.
+      const refused = results.find((result) => result.status === 'rejected');
+      expect([LastSuperadminError.name, ForbiddenError.name]).toContain(refused?.reason.name);
       global = results[0]?.status === 'fulfilled' ? first.userId : second.userId;
     }
   });
