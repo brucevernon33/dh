@@ -9,7 +9,7 @@ export { sendAlerts } from './alerts.ts';
 export type { SearchFilters } from './filters.ts';
 export { createMeilisearch } from './meilisearch.ts';
 export * as saved from './saved.ts';
-export { rebuild, syncNeed } from './sync.ts';
+export { rebuild, syncNeed, syncOwner } from './sync.ts';
 
 const { needs: needsTable, places: placesTable } = schema;
 

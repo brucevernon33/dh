@@ -9,6 +9,7 @@ import { optionalPublicText, publicText } from '../text.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 import { type Item, itemLabel } from './shared.ts';
 
+export { eraseDue } from './erase.ts';
 export type { Item, ItemType } from './shared.ts';
 
 const { appeals, removals, reports } = schema;

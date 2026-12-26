@@ -29,6 +29,7 @@ export type OutboxTopic =
   | 'review.created'
   | 'review.changed'
   | 'need.hidden'
+  | 'owner.changed'
   | 'need.restored'
   | 'item.removed'
   | 'item.restored'

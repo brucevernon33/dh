@@ -404,11 +404,11 @@
             "title": "Erasure",
             "description": "30-day restore time, second approval, worker erasure, financial and audit records stay",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 5,
             "parentId": "undefined",
-            "updatedAt": "2026-12-26T14:19:41.994Z"
+            "updatedAt": "2026-12-26T14:24:39.694Z"
           },
           {
             "id": 4,
@@ -435,10 +435,11 @@
             "title": "Release of held rewards",
             "description": "Admin action for a reward on hold after a payment reversal",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 5,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:24:45.734Z"
           },
           {
             "id": 7,
@@ -461,7 +462,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-12-26T14:19:41.994Z"
+        "updatedAt": "2026-12-26T14:24:45.734Z"
       },
       {
         "id": "6",
@@ -600,7 +601,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T14:19:41.994Z",
+      "lastModified": "2026-12-26T14:24:45.734Z",
       "taskCount": 13,
       "completedCount": 5,
       "tags": [

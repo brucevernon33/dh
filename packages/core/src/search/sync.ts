@@ -1,5 +1,5 @@
 import { type Db, schema, type Tx, withContext } from '@dh/db';
-import { and, asc, eq, gt, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, type SQL, sql } from 'drizzle-orm';
 import { isPublicNeed } from '../needs/index.ts';
 import { isUuid } from '../uuid.ts';
 import type { NeedDocument, SearchIndex } from './index.ts';
@@ -46,6 +46,29 @@ export async function syncNeed(db: Db, index: SearchIndex, needId: string): Prom
   );
   if (documents.length > 0) await index.put(documents);
   else await index.remove([needId]);
+}
+
+/** Copies all needs of a person or an organisation again, after a deletion or a restoration. */
+export async function syncOwner(
+  db: Db,
+  index: SearchIndex,
+  { type, id }: { type: string; id: string },
+): Promise<void> {
+  if (!isUuid(id)) return;
+  const rows = await withContext(db, 'system', (tx) =>
+    tx
+      .select({ id: needs.id })
+      .from(needs)
+      .where(
+        and(
+          eq(needs.status, 'published'),
+          type === 'user'
+            ? and(eq(needs.authorId, id), isNull(needs.organisationId))
+            : eq(needs.organisationId, id),
+        ),
+      ),
+  );
+  for (const row of rows) await syncNeed(db, index, row.id);
 }
 
 /** Copies all public needs to the index. The worker does this when it starts. */

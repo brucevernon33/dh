@@ -459,6 +459,8 @@ export const AUDIT_ACTIONS = [
   'price.approved',
   'price.cancelled',
   'assistant.updated',
+  'reward.held',
+  'reward.released',
   'item.hidden',
   'item.deleted',
   'item.restored',

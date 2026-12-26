@@ -1,4 +1,13 @@
-import { money, notifications, outbox, referrals, reviews, safeError, search } from '@dh/core';
+import {
+  moderation,
+  money,
+  notifications,
+  outbox,
+  referrals,
+  reviews,
+  safeError,
+  search,
+} from '@dh/core';
 import { closeDb, createDb } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
 import { sql } from 'drizzle-orm';
@@ -52,6 +61,10 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   }
   /** The queue can send an event again. Each step here can occur two times without a problem. */
   async function updateSearch({ topic, payload }: outbox.OutboxEvent): Promise<void> {
+    if (topic === 'owner.changed' && searchIndex) {
+      const owner = { type: String(payload.ownerType), id: String(payload.ownerId) };
+      return search.syncOwner(db, searchIndex, owner);
+    }
     if (!NEED_TOPICS.has(topic)) return;
     const needId = String(payload.needId);
     if (topic === 'need.published') await search.sendAlerts(db, needId);
@@ -129,6 +142,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     ['settle rewards', () => money.settleRewards(db, onMoneyError)],
     ['send refunds and payouts', () => money.sendTransfers(db, options.provider, onMoneyError)],
     ['send plan reminders', () => money.remindPlans(db)],
+    ['erase deleted items', () => moderation.eraseDue(db)],
   ];
   let nextChores = 0;
   async function doChores(): Promise<void> {

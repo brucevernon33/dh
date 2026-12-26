@@ -85,6 +85,13 @@
       "when": 1798294369922,
       "tag": "0011_moderation_security",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798294820638,
+      "tag": "0012_erasure",
+      "breakpoints": true
     }
   ]
 }

@@ -34,6 +34,8 @@ const METADATA_KEYS = {
   'payout.requested': [],
   'payout.held': ['reason'],
   'payout.released': ['reason'],
+  'reward.held': ['reason'],
+  'reward.released': ['reason'],
   'price.proposed': ['planPrice', 'reason'],
   'price.approved': ['planPrice'],
   'price.cancelled': ['reason'],
@@ -73,6 +75,7 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'review'
     | 'payment'
     | 'payout'
+    | 'reward'
     | 'price'
     | 'assistant'
     | 'removal';

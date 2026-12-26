@@ -101,6 +101,8 @@ export const auditNames: Record<AuditAction, string> = {
   'payout.requested': 'Asked for a payout',
   'payout.held': 'Put a payout on hold',
   'payout.released': 'Released a payout',
+  'reward.held': 'Put a reward on hold',
+  'reward.released': 'Released a reward',
   'price.proposed': 'Proposed a price',
   'price.approved': 'Approved a price',
   'price.cancelled': 'Cancelled a price',

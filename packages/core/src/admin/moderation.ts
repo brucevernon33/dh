@@ -77,6 +77,14 @@ async function tellSystem(tx: Tx, { type, id }: Item, removalId: string, isRemov
       idempotencyKey: `need.${step}:${removalId}`,
     });
   }
+  if (type === 'user' || type === 'organisation') {
+    // The needs of the owner can be in countries that the administrator cannot see.
+    await enqueue(tx, {
+      topic: 'owner.changed',
+      payload: { ownerType: type, ownerId: id },
+      idempotencyKey: `owner.changed:${step}:${removalId}`,
+    });
+  }
   if (type === 'review') {
     const [review] = await tx
       .select({ referralId: reviews.referralId })
@@ -507,3 +515,69 @@ export const resolveReviewAppeal = (
     await tell(tx, 'appeal.resolved', found.id, [found.userId]);
     return { id: found.id };
   });
+
+export type ErasureReason = (typeof schema.erasureReason.enumValues)[number];
+
+/**
+ * Asks for the permanent erasure of a deleted item. `time` waits for 30 days after the deletion.
+ * A privacy request or illegal content permits an earlier erasure (rule 17.7).
+ */
+export const requestErasure = (
+  db: Db,
+  identity: ActorIdentity,
+  input: Change & { erasureReason: ErasureReason },
+  meta: RequestMeta,
+): Promise<{ id: string }> =>
+  asAdmin(db, identity, 'content.delete', async (tx, actor) => {
+    const reason = checkReason(input.reason);
+    const { removal, item, country } = await findDeleted(tx, actor, input.id);
+    if (removal.erasureRequestedBy) throw new ConflictError('This erasure has a request.');
+    await tx
+      .update(removals)
+      .set({ erasureReason: input.erasureReason, erasureRequestedBy: actor.userId })
+      .where(eq(removals.id, removal.id));
+    await audit(tx, actor, { action: 'erasure.requested', item, country, reason, meta });
+    return { id: removal.id };
+  });
+
+/** A second superadmin approves the erasure (rule 17.9). The worker then erases the item. */
+export const approveErasure = (
+  db: Db,
+  identity: ActorIdentity,
+  id: string,
+  meta: RequestMeta,
+): Promise<{ id: string }> =>
+  asAdmin(db, identity, 'content.delete', async (tx, actor) => {
+    const { removal, item, country } = await findDeleted(tx, actor, id);
+    if (!removal.erasureRequestedBy) throw new ConflictError('Nobody asked for this erasure.');
+    if (removal.erasureApprovedBy) throw new ConflictError('This erasure has an approval.');
+    if (removal.erasureRequestedBy === actor.userId) {
+      throw new ForbiddenError('A second administrator must approve this erasure.');
+    }
+    await tx
+      .update(removals)
+      .set({ erasureApprovedBy: actor.userId })
+      .where(eq(removals.id, removal.id));
+    await record(tx, {
+      actorUserId: actor.userId,
+      action: 'erasure.approved',
+      targetType: item.type,
+      targetId: item.id,
+      countryCode: country,
+      requestId: meta.requestId,
+      metadata: { item: item.type },
+    });
+    return { id: removal.id };
+  });
+
+async function findDeleted(tx: Tx, actor: Actor, id: string) {
+  const removal = await lockRemoval(tx, id);
+  const country = removal.countryCode;
+  requireScope(actor, 'content.delete', 'moderation.read', country);
+  if (removal.kind !== 'deleted' || removal.endedAt || removal.erasedAt) {
+    throw new ConflictError('Only a deleted item can have an erasure.');
+  }
+  const item = itemOf(removal);
+  if ((await findItem(tx, item)).owns) throw new ForbiddenError('This is your own item.');
+  return { removal, item, country };
+}
