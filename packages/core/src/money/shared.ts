@@ -34,6 +34,8 @@ type Subject = {
   payoutId?: string;
   /** The person of `referrer_payable` and `payout_payable`. */
   userId?: string;
+  /** The partner of `partner_payable`. */
+  partnerId?: string | null;
 };
 
 /** Writes one balanced transaction. A positive amount is a debit. */
@@ -42,7 +44,7 @@ export async function post(
   subject: Subject,
   lines: readonly (readonly [Account, number])[],
 ): Promise<void> {
-  const { userId, ...common } = subject;
+  const { userId, partnerId, ...common } = subject;
   const transactionId = uuidv7();
   await tx.insert(ledgerEntries).values(
     lines
@@ -54,6 +56,7 @@ export async function post(
         account,
         amount,
         userId: account === 'referrer_payable' || account === 'payout_payable' ? userId : null,
+        partnerId: account === 'partner_payable' ? partnerId : null,
       })),
   );
 }

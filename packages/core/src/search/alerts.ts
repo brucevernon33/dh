@@ -68,7 +68,7 @@ export function sendAlerts(db: Db, needId: string): Promise<number> {
     const [need] = await tx
       .select()
       .from(needs)
-      .where(and(eq(needs.id, needId), isPublicNeed()));
+      .where(and(eq(needs.id, needId), isPublicNeed(), isNull(needs.testPartnerId)));
     if (!need) return 0;
     const members = tx
       .select({ id: organisationMembers.userId })

@@ -4,6 +4,7 @@ import {
   type AdminCountry,
   type AdminDispute,
   type AdminOverview,
+  type AdminPartner,
   type AdminPayment,
   type AdminPayout,
   type AdminPrice,
@@ -19,6 +20,7 @@ import {
   AUDIT_ACTIONS,
   type AuditEvent,
   type Checkout,
+  type Connection,
   type ConsentView,
   type Country,
   type Dispute,
@@ -31,10 +33,17 @@ import {
   NEED_TYPES,
   type Need,
   type NetworkException,
+  type OAuthClient,
   type OpenedLink,
   type Organisation,
   type OwnRemoval,
+  PARTNER_SCOPES,
+  PARTNER_STATUSES,
   PAYMENT_STATUSES,
+  type Partner,
+  type PartnerCall,
+  type PartnerCredentials,
+  type PartnerDetails,
   type Payment,
   type Payout,
   PERMISSIONS,
@@ -58,6 +67,8 @@ import {
   type SearchFilters,
   type SessionSummary,
   type TestCheckout,
+  type TestUser,
+  type WebhookDelivery,
 } from './client/index.ts';
 
 /*
@@ -342,6 +353,7 @@ export const referral = z
   .object({
     id,
     role: z.enum(['candidate', 'referrer', 'requester']),
+    isTest: z.boolean(),
     need: z.object({ id, title: z.string(), requesterName: z.string() }),
     referrerName: z.string(),
     status: referralStatus,
@@ -622,6 +634,112 @@ export const heldReward = z
   .openapi('HeldReward') satisfies z.ZodType<HeldReward>;
 export const idOnly = z.object({ id });
 export const health = z.object({ status: z.enum(['ok', 'unavailable']) });
+const partnerStatus = z.enum(PARTNER_STATUSES);
+const partnerMode = z.enum(['live', 'test']);
+export const partner = z
+  .object({
+    id,
+    name: z.string(),
+    website: z.string(),
+    countryCode,
+    mode: partnerMode,
+    status: partnerStatus,
+    decision: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('Partner') satisfies z.ZodType<Partner>;
+const partnerApplication = z.object({
+  id,
+  name: z.string(),
+  redirectUris: z.array(z.string()),
+  scopes: z.array(z.string()),
+  hasSecret: z.boolean(),
+  status: partnerStatus,
+  createdAt: time,
+});
+export const partnerDetails = partner
+  .extend({
+    clients: z.array(partnerApplication.extend({ clientId: z.string() })),
+    webhooks: z.array(
+      z.object({ id, url: z.string(), status: z.enum(['active', 'stopped']), createdAt: time }),
+    ),
+    shareBps: count,
+    earnings: z.array(z.object({ currency: z.string(), pending: money, earned: money })),
+  })
+  .openapi('PartnerDetails') satisfies z.ZodType<PartnerDetails>;
+export const partnerCredentials = z.object({
+  id,
+  clientId: z.string(),
+  clientSecret: z.string().nullable(),
+}) satisfies z.ZodType<PartnerCredentials>;
+export const webhookSecret = z.object({ id, secret: z.string() });
+export const webhookDelivery = z
+  .object({
+    id,
+    eventId: id,
+    url: z.string(),
+    referralId: id,
+    referralStatus,
+    status: z.enum(['pending', 'sent', 'failed']),
+    attempts: count,
+    nextAttemptAt: time,
+    result: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('WebhookDelivery') satisfies z.ZodType<WebhookDelivery>;
+export const partnerCall = z
+  .object({
+    id,
+    clientId: z.string(),
+    channel: z.enum(['api', 'mcp']),
+    operation: z.string(),
+    result: z.string(),
+    milliseconds: count,
+    createdAt: time,
+  })
+  .openapi('PartnerCall') satisfies z.ZodType<PartnerCall>;
+export const testUser = z.object({
+  id,
+  name: z.string(),
+  email: z.string(),
+  password: z.string(),
+}) satisfies z.ZodType<TestUser>;
+export const connection = z
+  .object({
+    clientId: z.string(),
+    clientName: z.string(),
+    partnerName: z.string(),
+    scopes: z.array(z.string()),
+    createdAt: time,
+  })
+  .openapi('Connection') satisfies z.ZodType<Connection>;
+export const oauthClient = z
+  .object({
+    clientName: z.string(),
+    partnerName: z.string(),
+    website: z.string(),
+    mode: partnerMode,
+    canConnect: z.boolean(),
+  })
+  .openapi('OAuthClient') satisfies z.ZodType<OAuthClient>;
+export const adminPartner = partner
+  .extend({
+    ownerName: z.string().nullable(),
+    canDecide: z.boolean(),
+    clients: z.array(partnerApplication),
+    shareBps: count,
+    proposals: z.array(
+      z.object({
+        id,
+        shareBps: count,
+        reason: z.string(),
+        createdAt: time,
+        canApprove: z.boolean(),
+      }),
+    ),
+  })
+  .openapi('AdminPartner') satisfies z.ZodType<AdminPartner>;
+
 export const failure = z
   .object({ error: z.object({ code: z.string(), message: z.string(), requestId: z.string() }) })
   .openapi('Error');
@@ -777,3 +895,22 @@ export const newPrice = z.strictObject({
   startsAt: time.optional(),
   reason,
 });
+
+export const newPartner = z.strictObject({ name: text, website: text, mode: partnerMode });
+export const newPartnerApplication = z.strictObject({
+  name: text,
+  redirectUris: z.array(z.string().max(500)).max(20),
+  scopes: z.array(z.enum(PARTNER_SCOPES)),
+  hasSecret: z.boolean(),
+});
+export const newWebhook = z.strictObject({ url: text });
+export const partnersQuery = z.strictObject({ ...page, status: partnerStatus.optional() });
+const partnerDecision = z.enum(['approve', 'stop']);
+export const decidePartner = z.strictObject({ decision: partnerDecision, reason });
+export const decideApplication = z.strictObject({ decision: partnerDecision });
+export const newShare = z.strictObject({ shareBps: z.number(), reason });
+export const applicationParam = z.object({ id, clientId: id });
+export const webhookParam = z.object({ id, webhookId: id });
+/** The name of the application in OAuth. It is not a UUID. */
+export const oauthClientParam = z.object({ clientId: z.string().max(100) });
+export const removedConnection = z.object({ clientId: z.string() });

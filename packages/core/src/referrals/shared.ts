@@ -38,6 +38,7 @@ export function selectReferrals(tx: Tx, userId: string) {
       id: referrals.id,
       needId: referrals.needId,
       needTitle: needs.title,
+      isTest: sql<boolean>`${needs.testPartnerId} is not null`,
       requesterName: sql<string>`app.requester_name(${referrals.needId})`,
       referrerId: referrals.referrerId,
       referrerName: sql<string>`app.referrer_name(${referrals.id})`,
@@ -155,6 +156,7 @@ export function toReferral(row: ReferralRow, userId: string) {
   return {
     id: row.id,
     role,
+    isTest: row.isTest,
     need: { id: row.needId, title: row.needTitle, requesterName: row.requesterName },
     referrerName: row.referrerName,
     status: row.status,

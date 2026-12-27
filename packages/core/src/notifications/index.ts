@@ -106,6 +106,11 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     line: 'An administrator examined your account. You can sign in now.',
     path: '/sign-in',
   },
+  'partner.resolved': {
+    subject: 'Your partner request has a decision',
+    line: 'An administrator examined your partner or one of its applications. The page shows the state.',
+    path: '/partner',
+  },
   'plan.ending': {
     subject: 'Your plan ends soon',
     line: 'Your yearly plan ends in less than 30 days. It does not renew automatically. Open the page to pay for the next year.',
@@ -154,13 +159,15 @@ async function referralEmails(
       referrerId: referrals.referrerId,
       candidateUserId: referrals.candidateUserId,
       authorId: needs.authorId,
+      testPartnerId: needs.testPartnerId,
       candidateEmail: referralCandidates.email,
     })
     .from(referrals)
     .innerJoin(needs, eq(needs.id, referrals.needId))
     .innerJoin(referralCandidates, eq(referralCandidates.referralId, referrals.id))
     .where(eq(referrals.id, id));
-  if (!row) return [];
+  // Test data sends no email (rule 10.17).
+  if (!row || row.testPartnerId !== null) return [];
   if (topic === 'referral.sent') {
     // The event can come late. Do not ask a person who already answered.
     if (row.status !== 'sent') return [];
@@ -194,10 +201,10 @@ async function referralEmails(
 
 async function activeEmail(tx: Tx, userId: string): Promise<string | null> {
   const [user] = await tx
-    .select({ email: users.email, status: users.status })
+    .select({ email: users.email, status: users.status, testPartnerId: users.testPartnerId })
     .from(users)
     .where(eq(users.id, userId));
-  return user?.status === 'active' ? user.email : null;
+  return user?.status === 'active' && user.testPartnerId === null ? user.email : null;
 }
 
 async function needEmails(

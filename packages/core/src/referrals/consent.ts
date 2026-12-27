@@ -27,6 +27,8 @@ const { consentCodes, needs, referralCandidates, referrals } = schema;
 export type ConsentDecision = 'give' | 'refuse' | 'remove';
 
 const CODE_MINUTES = 10;
+/** Test data sends no email. Thus, the code is always the same (rule 10.17). */
+const TEST_CODE = '000000';
 const MAX_ATTEMPTS = 5;
 const MAX_CODES = 5;
 
@@ -42,6 +44,7 @@ async function readConsent(tx: Tx, token: string) {
       phoneNumber: referralCandidates.phoneNumber,
       referrerName: sql<string>`app.referrer_name(${referrals.id})`,
       title: needs.title,
+      isTest: sql<boolean>`${needs.testPartnerId} is not null`,
       description: needs.description,
       requesterName: sql<string>`app.requester_name(${referrals.needId})`,
     })
@@ -85,9 +88,9 @@ export async function requestConsentCode(
   token: string,
   { mailer, appName }: { mailer: Mailer; appName: string },
 ): Promise<{ maskedEmail: string }> {
-  const code = String(randomInt(1_000_000)).padStart(6, '0');
-  const row = await withConsent(db, consentKey(token), async (tx) => {
+  const { row, code } = await withConsent(db, consentKey(token), async (tx) => {
     const found = await readConsent(tx, token);
+    const code = found.isTest ? TEST_CODE : String(randomInt(1_000_000)).padStart(6, '0');
     if (decisionsOf(found).length === 0) throw new ConflictError('No decision is possible now.');
     const values = {
       codeHash: codeHash(found.id, code),
@@ -113,9 +116,9 @@ export async function requestConsentCode(
     if (!saved || saved.sentCount > MAX_CODES) {
       throw new ConflictError('You asked for too many codes. Try again tomorrow.');
     }
-    return found;
+    return { row: found, code };
   });
-  await mailer.send(consentCodeEmail(appName, row.email, code));
+  if (!row.isTest) await mailer.send(consentCodeEmail(appName, row.email, code));
   return { maskedEmail: toView(row).maskedEmail };
 }
 

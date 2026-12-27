@@ -505,51 +505,55 @@
             "title": "OAuth server and tokens",
             "description": "Better Auth mcp and jwt plugins, scopes, one resource for each token, consent page, refusal for a stopped partner",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
             "parentId": "undefined",
-            "updatedAt": "2026-12-27T01:04:07.220Z"
+            "updatedAt": "2026-12-27T01:08:14.380Z"
           },
           {
             "id": 4,
             "title": "REST API with tokens",
             "description": "Scopes for routes, limits, records of calls, idempotency keys",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:19:18.057Z"
           },
           {
             "id": 5,
             "title": "MCP server",
             "description": "Ten tools with the core functions, protocol 2026-07-28, no sessions",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:19:23.249Z"
           },
           {
             "id": 6,
             "title": "Webhooks",
             "description": "Signature, repeated attempts, protection against private addresses",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:19:28.441Z"
           },
           {
             "id": 7,
             "title": "Commission share and test access",
             "description": "Ledger entry for the partner, approval by a second administrator, test mode without money and email",
             "details": "",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:08:30.091Z"
           },
           {
             "id": 8,
@@ -572,7 +576,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-12-27T01:04:07.220Z"
+        "updatedAt": "2026-12-27T01:19:28.441Z"
       },
       {
         "id": "7",
@@ -700,7 +704,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-27T01:04:07.226Z",
+      "lastModified": "2026-12-27T01:19:28.445Z",
       "taskCount": 13,
       "completedCount": 6,
       "tags": [

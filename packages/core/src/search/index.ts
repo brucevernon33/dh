@@ -102,6 +102,15 @@ async function readPoint(db: Db, placeId: string): Promise<Point> {
   return point;
 }
 
+/** The index does not have the test needs. */
+const isTestUser = (db: Db, identity: ActorIdentity) =>
+  withActor(db, identity, async (tx) => {
+    const { rows } = await tx.execute<{ test: boolean }>(
+      sql`select app.test_partner_id() is not null as test`,
+    );
+    return rows[0]?.test === true;
+  });
+
 /**
  * Finds public needs. The index gives only ids. The database then examines each need again, thus
  * a closed or hidden need cannot show from an old index (rules 20.7 and 20.10).
@@ -118,7 +127,7 @@ export async function needs(
   const query = { filters, offset, limit: limit + 1 };
   let found: string[] | undefined;
   // The scores change frequently. Only the database has them.
-  if (index && filters.minScore === undefined) {
+  if (index && filters.minScore === undefined && !(await isTestUser(db, identity))) {
     try {
       const center = filters.placeId ? await readPoint(db, filters.placeId) : undefined;
       found = await index.search({ ...query, center });

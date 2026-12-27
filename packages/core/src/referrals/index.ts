@@ -58,6 +58,8 @@ const CANNOT_REFER = 'This person cannot be referred for this need.';
 /** Each sent referral sends an email to a person who did not ask for it. */
 const MAX_SENT_EACH_DAY = 20;
 const email = z.email().max(254);
+/** Nobody can own an address in these domains (RFC 2606). Thus, test data shows no person. */
+const TEST_EMAIL = /[.@](test|invalid|example)$|@example\.(com|net|org)$/;
 const E164 = /^\+[1-9]\d{7,14}$/;
 
 export type SendInput = {
@@ -79,7 +81,14 @@ async function readOpenNeed(tx: Tx, userId: string, needId: string): Promise<Nee
 
 type NewReferral = Pick<
   typeof referrals.$inferInsert,
-  'referrerId' | 'status' | 'source' | 'note' | 'linkId' | 'candidateUserId' | 'consentedAt'
+  | 'referrerId'
+  | 'status'
+  | 'source'
+  | 'note'
+  | 'linkId'
+  | 'candidateUserId'
+  | 'consentedAt'
+  | 'partnerId'
 > & { expiresAt: Date };
 type Candidate = { name: string; email: string; phoneNumber: string | null };
 
@@ -179,6 +188,9 @@ export async function send(
   }
   return withActor(db, identity, async (tx) => {
     const need = await readOpenNeed(tx, userId, needId);
+    if (need.testPartnerId !== null && !TEST_EMAIL.test(candidate.email)) {
+      throw new ValidationError('Test access permits only addresses such as name@example.com.');
+    }
     await requirePlan(tx, userId);
     const own = await readOwnUser(tx, userId);
     if (own.email === candidate.email || (phoneNumber && own.phoneNumber === phoneNumber)) {
@@ -192,6 +204,7 @@ export async function send(
         referrerId: userId,
         status: 'sent',
         source: 'direct',
+        partnerId: identity.partnerId ?? null,
         note,
         expiresAt: inDays(CONSENT_DAYS),
       },

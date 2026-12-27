@@ -1,5 +1,5 @@
-import { isIP } from 'node:net';
 import { z } from 'zod';
+import { isPrivateHost } from '../addresses.ts';
 import { ValidationError } from '../errors.ts';
 
 export const AI_PROVIDERS = ['anthropic', 'openai', 'groq', 'azure', 'bedrock', 'custom'] as const;
@@ -35,7 +35,6 @@ const HOSTS: Partial<Record<AiProvider, RegExp>> = {
   azure: /^[a-z0-9-]+\.(openai|services\.ai)\.azure\.com$/,
   bedrock: /^bedrock-mantle\.[a-z0-9-]+\.api\.aws$/,
 };
-const PRIVATE_NAME = /(^|\.)(localhost|local|internal)$/;
 
 const chatAnswer = z.object({
   choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1),
@@ -63,12 +62,7 @@ function checkAddress({ provider, endpoint }: AiSetting, allowLocal: boolean): v
   }
   if (allowLocal && (protocol === 'http:' || protocol === 'https:')) return;
   // A private address could give access to the internal servers.
-  const isPrivate =
-    hostname.startsWith('[') ||
-    isIP(hostname) !== 0 ||
-    PRIVATE_NAME.test(hostname) ||
-    !hostname.includes('.');
-  if (protocol !== 'https:' || isPrivate) refuse();
+  if (protocol !== 'https:' || isPrivateHost(hostname)) refuse();
 }
 
 /** Some models put the JSON in a block of Markdown. */

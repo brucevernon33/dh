@@ -114,6 +114,25 @@ describe('public endpoints', () => {
         'get /api/v1/admin/rewards/held',
         'post /api/v1/admin/rewards/{id}/hold',
         'post /api/v1/admin/rewards/{id}/release',
+        'get /api/v1/me/connections',
+        'delete /api/v1/me/connections/{clientId}',
+        'get /api/v1/me/oauth-clients/{clientId}',
+        'get /api/v1/partners',
+        'post /api/v1/partners',
+        'get /api/v1/partners/{id}',
+        'post /api/v1/partners/{id}/clients',
+        'post /api/v1/partners/{id}/clients/{clientId}/stop',
+        'post /api/v1/partners/{id}/webhooks',
+        'post /api/v1/partners/{id}/webhooks/{webhookId}/stop',
+        'get /api/v1/partners/{id}/deliveries',
+        'get /api/v1/partners/{id}/calls',
+        'post /api/v1/partners/{id}/test-users',
+        'get /api/v1/admin/partners',
+        'post /api/v1/admin/partners/{id}/decide',
+        'post /api/v1/admin/partners/{id}/shares',
+        'post /api/v1/admin/partner-clients/{id}/decide',
+        'post /api/v1/admin/partner-shares/{id}/approve',
+        'post /api/v1/admin/partner-shares/{id}/cancel',
         'get /api/v1/needs/{id}/similar',
         'get /api/v1/me/searches',
         'post /api/v1/me/searches',
@@ -291,8 +310,8 @@ describe('general rules', () => {
       message: 'An unexpected error occurred.',
       requestId: response.headers.get('x-request-id'),
     });
-    const line = other.lines.find((item) => item.level === 'error');
-    expect(line?.data).toMatchObject({ requestId: body.error.requestId });
+    const line = other.lines.find((item) => item.message === 'The request failed.');
+    expect(line).toMatchObject({ level: 'error', data: { requestId: body.error.requestId } });
   });
 
   it('does not write tokens or contact data to the log', async () => {

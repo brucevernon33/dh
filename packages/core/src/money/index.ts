@@ -1,4 +1,5 @@
 export {
+  acceptTest,
   type Checkout,
   completeTestCheckout,
   expirePayments,

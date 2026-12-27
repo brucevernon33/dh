@@ -2,12 +2,8 @@ import { createHash, randomBytes } from 'node:crypto';
 import { contactData } from '@dh/db';
 import { addPartner, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import {
-  createIdentity,
-  createNoNetworkCheck,
-  hashClientSecret,
-  type Identity,
-} from '../src/identity/index.ts';
+import { createIdentity, createNoNetworkCheck, type Identity } from '../src/identity/index.ts';
+import { hashClientSecret } from '../src/partners/secrets.ts';
 import { Browser, ORIGIN, Outbox } from './helpers/browser.ts';
 
 let database: TestDatabase;

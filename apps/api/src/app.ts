@@ -5,6 +5,7 @@ import {
   type Identity,
   type Mailer,
   type money,
+  partners,
   safeError,
   type search,
   UnauthenticatedError,
@@ -20,6 +21,8 @@ import { createClientIp } from './client-ip.ts';
 import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
 import { addMoneyRoutes } from './money-routes.ts';
+import { addPartnerAccess, isPartnerPath, missingScopeHeader } from './partner-access.ts';
+import { addPartnerRoutes } from './partner-routes.ts';
 import { addReferralRoutes } from './referral-routes.ts';
 import { addRoutes } from './routes.ts';
 import { addSafetyRoutes } from './safety-routes.ts';
@@ -38,6 +41,10 @@ export type AppOptions = {
   /** Connects to the AI providers that have a key. */
   connector: assistant.Connector;
   appName: string;
+  /** The address of the web application. */
+  baseUrl: string;
+  /** Permits a webhook on this computer. Production must not use it. */
+  allowLocal: boolean;
   trustedOrigins: string[];
   /** IP ranges of the proxies that can send `X-Forwarded-For`. */
   trustedProxies: string[];
@@ -96,8 +103,13 @@ export function createApp(options: AppOptions) {
     }),
   );
   app.use(async (c, next) => {
-    const isTrusted = trustedOrigins.has(c.req.header('origin') ?? '');
-    const needsOrigin = !SAFE_METHODS.has(c.req.method) && !c.req.path.startsWith(WEBHOOKS);
+    const { method, path } = c.req;
+    const origin = c.req.header('origin');
+    const isTrusted = trustedOrigins.has(origin ?? '');
+    const needsOrigin = isPartnerPath(path)
+      ? // The server of a partner sends no origin. A browser on a different page sends one.
+        origin !== undefined
+      : !SAFE_METHODS.has(method) && !path.startsWith(WEBHOOKS);
     if (needsOrigin && !isTrusted) {
       return fail(c, 'UNTRUSTED_ORIGIN', 'The origin of this request is not trusted.');
     }
@@ -129,7 +141,16 @@ export function createApp(options: AppOptions) {
     await next();
   });
   // Hono also uses `/path/*` for `/path`.
-  const closed = ['me', 'organisations', 'needs', 'referrals', 'links', 'reviews', 'profiles'];
+  const closed = [
+    'me',
+    'organisations',
+    'needs',
+    'referrals',
+    'links',
+    'reviews',
+    'profiles',
+    'partners',
+  ];
   for (const path of [...closed, 'assistant', 'reports', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);
   }
@@ -139,6 +160,8 @@ export function createApp(options: AppOptions) {
   addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);
   addSafetyRoutes(app, db, identity);
+  addPartnerRoutes(app, db, options);
+  addPartnerAccess(app, options);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {
     type: 'apiKey',
@@ -152,6 +175,9 @@ export function createApp(options: AppOptions) {
 
   app.notFound((c) => fail(c, 'NOT_FOUND', 'This endpoint does not exist.'));
   app.onError((error, c) => {
+    if (error instanceof partners.MissingScopeError) {
+      c.header('www-authenticate', missingScopeHeader(error, c.req.path, options.baseUrl));
+    }
     if (error instanceof DomainError) return fail(c, error.code, error.message);
     if (error instanceof ActorNotActiveError) {
       return fail(c, 'UNAUTHENTICATED', 'Sign in to continue.');

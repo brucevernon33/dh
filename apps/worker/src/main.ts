@@ -41,6 +41,7 @@ const worker = await startWorker({
   searchIndex: env.SEARCH_URL
     ? search.createMeilisearch({ url: env.SEARCH_URL, key: env.SEARCH_KEY ?? '' })
     : null,
+  webhooks: { allowLocal: !isPublic(env) },
   notifications: { appName: env.APP_NAME, baseUrl: env.APP_URL, mailer },
 });
 const server = serve({ fetch: worker.health.fetch, port: env.WORKER_HEALTH_PORT }, ({ port }) =>

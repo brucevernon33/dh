@@ -17,7 +17,8 @@ import {
   share,
 } from './shared.ts';
 
-const { needs, payments, payouts, providerEvents, referrals, refunds, rewards } = schema;
+const { needs, partnerShares, payments, payouts, providerEvents, referrals, refunds, rewards } =
+  schema;
 
 const CHECKOUT_MINUTES = 60;
 
@@ -83,6 +84,10 @@ export async function startPlan(
     await lockPerson(tx, userId);
     const price = await readOwnPrice(tx, userId);
     if (!price) throw new ConflictError('There is no plan for your country.');
+    const { rows } = await tx.execute<{ test: boolean }>(
+      sql`select app.test_partner_id() is not null as test`,
+    );
+    if (rows[0]?.test) throw new ConflictError('A test user needs no plan.');
     if (!(await readPlan(tx, userId)).canPay) {
       throw new ConflictError('Your plan is active. You can renew it in its last 30 days.');
     }
@@ -98,6 +103,19 @@ export async function startPlan(
     });
   });
   return openCheckout(db, provider, payment);
+}
+
+/** Accepts a referral of a test need. No money moves (rule 10.17). */
+export function acceptTest(db: Db, identity: ActorIdentity, referralId: string): Promise<void> {
+  return withActor(db, identity, async (tx) => {
+    await lockReferral(tx, referralId);
+    const row = await readForDecision(tx, identity.userId, referralId, 'accept');
+    if (!row.isTest) throw new ConflictError('A payment is necessary to accept this referral.');
+    // The database permits this change only for a test need.
+    await becomeSystem(tx);
+    await changeRow(tx, row, { status: 'accepted', acceptedAt: new Date() });
+    await saveEvent(tx, 'referral.accepted', row, 'system', null);
+  });
 }
 
 /** The requester accepts the preview and the terms, and pays. The payment releases the data. */
@@ -122,6 +140,7 @@ export async function startAcceptance(
       .from(needs)
       .where(eq(needs.id, row.needId));
     if (!need) throw new NotFoundError();
+    if (row.isTest) throw new ConflictError('Test data has no payment. Use the partner API.');
     const [price] = await readPrices(tx, need.countryCode);
     if (!price) throw new ConflictError('Payments are not possible in this country.');
     await becomeSystem(tx);
@@ -173,6 +192,11 @@ async function applyRewardPayment(tx: Tx, payment: Payment, referralId: string):
       status: referrals.status,
       countryCode: referrals.countryCode,
       referrerId: referrals.referrerId,
+      partnerId: referrals.partnerId,
+      // The newest approved share at the time of the payment.
+      partnerBps: sql<number>`coalesce((select s.share_bps from ${partnerShares} s
+        where s.partner_id = ${referrals.partnerId} and s.status = 'approved'
+        order by s.approved_at desc, s.id desc limit 1), 0)`,
       consentRemovedAt: referrals.consentRemovedAt,
       acceptedFee: needs.acceptedFee,
       successFee: needs.successFee,
@@ -205,6 +229,8 @@ async function applyRewardPayment(tx: Tx, payment: Payment, referralId: string):
             countryCode: payment.countryCode,
             amount,
             commission: share(amount, row.commissionBps),
+            partnerId: row.partnerId,
+            partnerShare: share(share(amount, row.commissionBps), row.partnerBps),
             currency: payment.currency,
           },
     ),
@@ -240,6 +266,23 @@ async function reverse(tx: Tx, payment: Payment): Promise<void> {
     ]);
   }
   await stopPlan(tx, payment.id);
+  // The partner loses its share of the rewards that the platform released.
+  const shared = await tx
+    .select()
+    .from(rewards)
+    .where(
+      and(
+        eq(rewards.paymentId, payment.id),
+        inArray(rewards.status, ['available', 'paid']),
+        gt(rewards.partnerShare, 0),
+      ),
+    );
+  for (const { id, partnerId, partnerShare } of shared) {
+    await post(tx, { ...subjectOf(payment), rewardId: id, partnerId }, [
+      ['partner_payable', partnerShare],
+      ['commission_income', -partnerShare],
+    ]);
+  }
   await tx
     .update(rewards)
     .set({ onHold: true })

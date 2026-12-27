@@ -3,6 +3,7 @@ import {
   money,
   notifications,
   outbox,
+  partners,
   referrals,
   reviews,
   safeError,
@@ -24,6 +25,8 @@ export type WorkerOptions = {
   notifications: notifications.NotificationOptions;
   /** Sends the refunds and the payouts. */
   provider: money.PaymentProvider;
+  /** Limits for the webhooks of partners. */
+  webhooks?: partners.SendOptions;
   /** `null`: the database does the search. */
   searchIndex: search.SearchIndex | null;
   pollMilliseconds?: number;
@@ -31,6 +34,7 @@ export type WorkerOptions = {
 export type Worker = { health: Hono; stop(): Promise<void> };
 
 const BATCH = 100;
+const WEBHOOK_BATCH = 10;
 const LONGEST_WAIT = 30_000;
 const CHORES_INTERVAL = 60_000;
 /** After these events, the search index gets the need again. */
@@ -43,7 +47,7 @@ const NEED_TOPICS = new Set(['need.published', 'need.closed', 'need.hidden', 'ne
 export async function startWorker(options: WorkerOptions): Promise<Worker> {
   const { databaseUrl, log, searchIndex, pollMilliseconds = 1000 } = options;
   const onError = (error: Error) => log.error({ error: safeError(error) }, 'A connection failed.');
-  const db = createDb(databaseUrl, { max: 2, applicationName: 'dh-worker', onError });
+  const db = createDb(databaseUrl, { max: 3, applicationName: 'dh-worker', onError });
   // The migration makes the tables. The application role has no permission to change them.
   const boss = new PgBoss({
     connectionString: databaseUrl,
@@ -74,13 +78,15 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   await boss.work<outbox.OutboxEvent>(DOMAIN_EVENTS_QUEUE, async (jobs) => {
     for (const { data: event } of jobs) {
       try {
+        // First, because a mail server that is down must not stop the webhooks.
+        await partners.addDeliveries(db, event);
         await notifications.deliver(db, event, options.notifications);
         await updateScores(event);
         await updateSearch(event);
       } catch (error) {
         log.error(
           { eventId: event.id, topic: event.topic, error: safeError(error) },
-          'A message did not go out, or a score or the search did not change. The queue tries again.',
+          'A message did not go out, or a score, the search or a webhook did not change. The queue tries again.',
         );
         throw error;
       }
@@ -143,6 +149,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     ['send refunds and payouts', () => money.sendTransfers(db, options.provider, onMoneyError)],
     ['send plan reminders', () => money.remindPlans(db)],
     ['erase deleted items', () => moderation.eraseDue(db)],
+    ['remove old partner records', () => partners.removeOld(db)],
   ];
   let nextChores = 0;
   async function doChores(): Promise<void> {
@@ -165,7 +172,19 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
       await wait(await publishBatch());
     }
   }
-  const running = run();
+  /** A partner with a slow server must not stop the other tasks. Thus, this loop is separate. */
+  async function sendWebhooks(): Promise<void> {
+    while (!stopping.signal.aborted) {
+      let sent = 0;
+      try {
+        sent = await partners.sendDue(db, options.webhooks, WEBHOOK_BATCH);
+      } catch (error) {
+        log.error({ error: safeError(error) }, 'The worker cannot send the webhooks.');
+      }
+      if (sent < WEBHOOK_BATCH) await wait(pollMilliseconds);
+    }
+  }
+  const running = Promise.all([run(), sendWebhooks()]);
   // An index that was away for some time gets the needs that it does not have.
   const filling = searchIndex
     ? search.rebuild(db, searchIndex).then(

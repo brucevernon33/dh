@@ -1,7 +1,7 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { mcp } from '@better-auth/mcp';
 import { passkey } from '@better-auth/passkey';
-import { type AuthStrength, contactData, type Db, schema } from '@dh/db';
+import { type AuthStrength, type Db, schema } from '@dh/db';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { jwt, phoneNumber, twoFactor } from 'better-auth/plugins';
@@ -9,6 +9,7 @@ import { and, desc, eq, gt } from 'drizzle-orm';
 import { z } from 'zod';
 import { NotFoundError, TooManyRequestsError } from '../errors.ts';
 import { PARTNER_SCOPES } from '../partners/scopes.ts';
+import { hashClientSecret } from '../partners/secrets.ts';
 import { redactText, type SafeError, safeError } from '../safe-error.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 import { consumeLimit, limitKey } from './limits.ts';
@@ -35,7 +36,12 @@ import {
 
 export type { Email, Mailer, SmsSender, TextMessage } from './messages.ts';
 export { createNoNetworkCheck, createTestNetworkCheck, type NetworkCheck } from './network.ts';
-export { type PartnerCaller, type PartnerChannel, RESOURCE_PATHS } from './oauth.ts';
+export {
+  type PartnerAccess,
+  type PartnerCaller,
+  type PartnerChannel,
+  RESOURCE_PATHS,
+} from './oauth.ts';
 
 /**
  * The header with the address of the client. The API sets it after it examines the proxies.
@@ -47,8 +53,6 @@ export const CLIENT_IP_HEADER = 'x-dh-client-ip';
 export const FRESH_SECONDS = 15 * 60;
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
 const ACCESS_TOKEN_SECONDS = 10 * 60;
-/** The database has only this hash. */
-export const hashClientSecret = (secret: string) => contactData.hash(`oauth-client:${secret}`);
 
 export type LogLevel = 'error' | 'warn';
 export type IdentityOptions = {
