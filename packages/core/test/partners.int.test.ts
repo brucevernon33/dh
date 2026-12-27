@@ -327,6 +327,29 @@ describe('the management of a partner', () => {
     await expect(partners.listForAdmin(database.app, weak(boss.userId), {})).rejects.toThrow();
   });
 
+  it('keeps the current share after a proposal is cancelled', async () => {
+    const person = weak(await addUser(database));
+    const { id: partnerId } = await ask(person);
+    await partners.decidePartner(
+      database.app,
+      boss,
+      { id: partnerId, decision: 'approve', reason },
+      meta,
+    );
+    const { id } = await partners.proposeShare(
+      database.app,
+      boss,
+      { partnerId, shareBps: 5000, reason: 'An incorrect proposal.' },
+      meta,
+    );
+    await expect(partners.cancelShare(database.app, person, id, meta)).rejects.toThrow();
+    await partners.cancelShare(database.app, boss, id, meta);
+    await expect(partners.approveShare(database.app, secondBoss, id, meta)).rejects.toThrow(
+      ConflictError,
+    );
+    expect(await partners.get(database.app, person, partnerId)).toMatchObject({ shareBps: 0 });
+  });
+
   it('gives the partner a share of the commission, after a second approval', async () => {
     const input = { partnerId: live, shareBps: 2500, reason: 'The agreement of this year.' };
     const { id } = await partners.proposeShare(database.app, boss, input, meta);

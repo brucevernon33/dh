@@ -20,7 +20,7 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 ## Last run
 
 - Step 6 gives OAuth, a REST API, an MCP server, webhooks, a commission share and test access. `docs/PARTNERS.md` is the guide for a partner.
-- Integration tests: core 310, database 180, API 83, worker 10. Browser tests: 18. All pass.
+- Integration tests: core 311, database 180, API 83, worker 10. Browser tests: 18. All pass.
 - I removed twelve protections of step 6, one at a time, in copies. Tests catch all twelve.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
