@@ -474,7 +474,7 @@
         "description": "REST API, webhooks, MCP server, OAuth and test access.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [
@@ -549,34 +549,36 @@
             "title": "Commission share and test access",
             "description": "Ledger entry for the partner, approval by a second administrator, test mode without money and email",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
             "parentId": "undefined",
-            "updatedAt": "2026-12-27T01:08:30.091Z"
+            "updatedAt": "2026-12-27T03:16:21.926Z"
           },
           {
             "id": 8,
             "title": "Admin and partner pages",
             "description": "Partners, clients, webhooks, calls and connected applications of a user, with browser tests",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T03:16:27.744Z"
           },
           {
             "id": 9,
             "title": "Final checks of step 6",
             "description": "All suites, protection removal in a copy, documents, secret scan, pull request",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T03:16:33.429Z"
           }
         ],
-        "updatedAt": "2026-12-27T01:19:28.441Z"
+        "updatedAt": "2026-12-27T03:16:33.429Z"
       },
       {
         "id": "7",
@@ -704,9 +706,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-27T01:19:28.445Z",
+      "lastModified": "2026-12-27T03:16:33.430Z",
       "taskCount": 13,
-      "completedCount": 6,
+      "completedCount": 7,
       "tags": [
         "master"
       ]

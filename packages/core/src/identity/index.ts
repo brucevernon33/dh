@@ -404,6 +404,8 @@ export function createIdentity(options: IdentityOptions): Identity {
   }
 
   const auth = betterAuth({
+    // An OAuth request that is not correct shows this page.
+    onAPIError: { errorURL: new URL('/oauth/error', options.baseUrl).href },
     appName,
     baseURL: options.baseUrl,
     basePath: BASE_PATH,

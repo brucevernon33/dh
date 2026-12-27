@@ -9,6 +9,9 @@ import type {
   NeedStatus,
   NeedType,
   OrganisationRole,
+  PartnerMode,
+  PartnerScope,
+  PartnerStatus,
   PaymentKind,
   PaymentStatus,
   Payout,
@@ -24,6 +27,7 @@ import type {
   UserStatus,
   VerificationStatus,
 } from '@dh/api/client';
+import { PARTNER_SCOPES } from '@dh/api/client';
 
 export const roleNames: Record<PlatformRole, string> = {
   global_superadmin: 'Global superadmin',
@@ -130,6 +134,18 @@ export const auditNames: Record<AuditAction, string> = {
   'sign_up.refused': 'Refused a sign-up',
   'network.exception_added': 'Added a network exception',
   'network.exception_removed': 'Removed a network exception',
+  'partner.requested': 'Asked for partner access',
+  'partner.approved': 'Approved a partner',
+  'partner.stopped': 'Stopped a partner',
+  'partner.client_requested': 'Added a partner application',
+  'partner.client_approved': 'Approved a partner application',
+  'partner.client_stopped': 'Stopped a partner application',
+  'partner.share_proposed': 'Proposed a partner share',
+  'partner.share_approved': 'Approved a partner share',
+  'partner.share_cancelled': 'Cancelled a partner share',
+  'partner.webhook_added': 'Added a webhook',
+  'partner.webhook_stopped': 'Stopped a webhook',
+  'partner.test_user_added': 'Added a test user',
 };
 
 export const paymentKindNames: Record<PaymentKind, string> = {
@@ -281,6 +297,31 @@ export const decisionState = ({
     : isAccepted
       ? ({ name: 'Accepted', tone: 'ok' } as const)
       : ({ name: 'Not accepted', tone: 'neutral' } as const);
+
+export const partnerStatusNames: Record<PartnerStatus, string> = {
+  waiting: 'Waits for approval',
+  active: 'Active',
+  stopped: 'Stopped',
+};
+export const partnerModeNames: Record<PartnerMode, string> = {
+  live: 'Live',
+  test: 'Test',
+};
+export const deliveryState = {
+  pending: { name: 'Tries again', tone: 'warn' },
+  sent: { name: 'Delivered', tone: 'ok' },
+  failed: { name: 'Failed', tone: 'danger' },
+} as const;
+/** Tells a person what an application can do for them. */
+export const scopeNames: Record<PartnerScope, string> = {
+  'needs:read': 'Search and read needs',
+  'needs:write': 'Post needs with your name',
+  'referrals:read': 'See the status of the referrals that it sends, and of referrals to your needs',
+  'referrals:write': 'Refer people, answer referrals, confirm results and open disputes',
+  'earnings:read': 'See your rewards from this application',
+};
+export const scopeText = (scopes: string[]) =>
+  PARTNER_SCOPES.filter((scope) => scopes.includes(scope)).map((scope) => scopeNames[scope]);
 
 export const statusTone = {
   waiting: 'warn',

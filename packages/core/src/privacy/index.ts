@@ -11,6 +11,8 @@ const {
   needs,
   organisationMembers,
   organisations,
+  partnerCalls,
+  partners,
   payments,
   payouts,
   privacyRequests,
@@ -111,6 +113,25 @@ export const exportData = (db: Db, identity: ActorIdentity, meta: RequestMeta) =
         })
         .from(payouts)
         .where(eq(payouts.userId, userId)),
+      partners: await tx
+        .select({
+          name: partners.name,
+          website: partners.website,
+          mode: partners.mode,
+          status: partners.status,
+          createdAt: partners.createdAt,
+        })
+        .from(partners)
+        .where(eq(partners.ownerId, userId)),
+      partnerCalls: await tx
+        .select({
+          application: partnerCalls.clientId,
+          operation: partnerCalls.operation,
+          result: partnerCalls.result,
+          createdAt: partnerCalls.createdAt,
+        })
+        .from(partnerCalls)
+        .where(eq(partnerCalls.userId, userId)),
       savedSearches: await tx
         .select({
           name: savedSearches.name,

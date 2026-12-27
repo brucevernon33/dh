@@ -20,7 +20,8 @@ Sources: the MCP specification 2026-07-28 (changelog, authorization, Streamable 
 
 ## Tables
 
-- `partners`: name, country, state (`waiting`, `active`, `stopped`), mode (`live`, `test`), commission share and administrator.
+- `partners`: name, website, country, owner, state (`waiting`, `active`, `stopped`), mode (`live`, `test`) and decision.
+- `partner_shares`: the proposals and approvals of the commission share.
 - The OAuth tables of Better Auth: clients, tokens, consents, resources and keys. Only the `identity` context can read them.
 - `partner_clients`: OAuth client and partner.
 - `webhooks`: partner, address, encrypted secret and state.
@@ -45,7 +46,8 @@ A token cannot open routes for sessions, security, privacy, plans, payouts or ad
 
 - Events: each change of a referral status, for a referral that the partner sent (rule 10.16).
 - The body has the event id, the referral id, the status and the time. It has no name, email address or phone number.
-- The signature is HMAC-SHA256 over the time and the body. The receiver refuses an old time.
+- The format is Standard Webhooks (standardwebhooks.com). Thus, a partner can use an existing library.
+- The signature is HMAC-SHA256 over the id, the time and the body. The receiver refuses an old time.
 - The worker tries eight times in 24 hours, with longer intervals. Then the panel shows the failure.
 - The address must use HTTPS. The worker resolves the host one time, refuses private and special addresses, connects to that address and follows no redirect.
 
@@ -75,6 +77,22 @@ A token cannot open routes for sessions, security, privacy, plans, payouts or ad
 - An incorrect signature fails, and a repeated event has the same id.
 - A test partner cannot see a live need, and causes no email.
 - The MCP server gives `server/discover`, refuses an old version and gives the tools in a fixed sequence.
+
+## Where the code is
+
+- `packages/core/src/identity/oauth.ts`: the check of each token, the connected applications and the test users.
+- `packages/core/src/partners/operations.ts`: the one list of the ten operations. REST and MCP use it.
+- `packages/core/src/partners/webhooks.ts`: the messages and the address check. The worker sends them.
+- `apps/api/src/partner-access.ts`: the REST API and the MCP server for tokens.
+- `apps/api/src/partner-routes.ts`: the routes of the pages. They need a session.
+- `docs/PARTNERS.md`: the guide for a partner.
+
+## Test access
+
+- The owner of an approved test partner adds a maximum of 20 test users. Their addresses end in `@test.invalid`.
+- A candidate of a test need must have an address of a reserved domain, for example `name@example.com`.
+- `get_referral_status` gives the address of the consent page to the referrer. The code is always `000000`.
+- The database refuses a payment, a role and a live need for a test user.
 
 ## Not in this step
 
