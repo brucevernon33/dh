@@ -75,23 +75,28 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     if (searchIndex) await search.syncNeed(db, searchIndex, needId);
   }
 
-  await boss.work<outbox.OutboxEvent>(DOMAIN_EVENTS_QUEUE, async (jobs) => {
-    for (const { data: event } of jobs) {
-      try {
-        // First, because a mail server that is down must not stop the webhooks.
-        await partners.addDeliveries(db, event);
-        await notifications.deliver(db, event, options.notifications);
-        await updateScores(event);
-        await updateSearch(event);
-      } catch (error) {
-        log.error(
-          { eventId: event.id, topic: event.topic, error: safeError(error) },
-          'A message did not go out, or a score, the search or a webhook did not change. The queue tries again.',
-        );
-        throw error;
+  // Without this option, the queue waits two seconds after each event.
+  await boss.work<outbox.OutboxEvent>(
+    DOMAIN_EVENTS_QUEUE,
+    { burstWhenBatchFull: true },
+    async (jobs) => {
+      for (const { data: event } of jobs) {
+        try {
+          // First, because a mail server that is down must not stop the webhooks.
+          await partners.addDeliveries(db, event);
+          await notifications.deliver(db, event, options.notifications);
+          await updateScores(event);
+          await updateSearch(event);
+        } catch (error) {
+          log.error(
+            { eventId: event.id, topic: event.topic, error: safeError(error) },
+            'A message did not go out, or a score, the search or a webhook did not change. The queue tries again.',
+          );
+          throw error;
+        }
       }
-    }
-  });
+    },
+  );
 
   let isHealthy = false;
   let failures = 0;

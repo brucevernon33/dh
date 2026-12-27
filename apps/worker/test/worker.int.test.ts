@@ -123,6 +123,15 @@ it('does not mark an event if the queue refuses it, and sends it later', async (
   expect(await pending()).toBe(0);
 });
 
+it('does not wait between the events of a full queue', async () => {
+  await add(...Array.from({ length: 12 }, (_, index) => `fast-${index}`));
+  await start();
+  const completed = async () =>
+    (await database.admin.query("select 1 from pgboss.job where state = 'completed'")).rowCount;
+  // With a wait of two seconds after each event, this takes 24 seconds.
+  await vi.waitFor(async () => expect(await completed()).toBe(12), 8000);
+}, 15_000);
+
 it('stops without a lost event', async () => {
   const running = await start();
   await add(...Array.from({ length: 50 }, (_, index) => `stop-${index}`));

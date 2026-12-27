@@ -103,7 +103,13 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   await expect(referrer.getByText('Appeal in examination')).toBeVisible();
   await open(author, reviewPage);
   await expect(author.getByText('Appeal in examination')).toHaveCount(0);
-  await author.getByRole('link', { name: 'Marco Bianchi' }).click();
+  // The worker calculates the score later. The link comes with the score.
+  const profile = author.getByRole('link', { name: 'Marco Bianchi' });
+  await expect(async () => {
+    await open(author, reviewPage);
+    await expect(profile).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
+  await profile.click();
   await expect(author.getByRole('heading', { name: 'Marco Bianchi' })).toBeVisible();
   await expect(author.getByText('The person was a good choice.')).toBeVisible();
 });

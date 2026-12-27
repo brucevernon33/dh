@@ -20,7 +20,9 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 ## Last run
 
 - Step 6 gives OAuth, a REST API, an MCP server, webhooks, a commission share and test access. `docs/PARTNERS.md` is the guide for a partner.
-- Integration tests: core 311, database 180, API 83, worker 10. Browser tests: 18. All pass.
+- Integration tests: core 311, database 180, API 83, worker 11. Browser tests: 18. All pass.
+- The first CI run of pull request 6 failed. The queue waited two seconds after each event, so the score came too late. The worker now uses `burstWhenBatchFull`.
+- The Meilisearch test failed one time. It did not wait for the settings of the index. Now it waits.
 - I removed twelve protections of step 6, one at a time, in copies. Tests catch all twelve.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
@@ -36,7 +38,8 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 
 - A requester can reject a referral before the payment. If a dispute then supports the referrer, there is no money to pay the reward.
 - The erasure of a user waits for open rewards, payouts and referrals. A deleted person cannot ask for a payout. Thus, a deletion request is not possible before that.
-- If Docker reports `container with given ID already exists`, run `docker compose up -d --wait --force-recreate`. The data stays in its volume.
+- This Codespace stops after 30 minutes without activity (`gh api /user/codespaces/$CODESPACE_NAME`). A new default in the GitHub settings applies only to a new Codespace. Work of Claude in the background does not keep it on.
+- If Docker reports `container with given ID already exists` or `RWLayer ... is unexpectedly nil`, run `docker compose --profile search up -d --wait --force-recreate`. The data stays in its volume.
 - If a Docker layer is `not found` after a restart, run `docker pull postgis/postgis:18-3.6`. Then run `DOCKER_BUILDKIT=0 docker build --no-cache -t dh-postgres:18-3.6 -f docker/postgres/Dockerfile .` and the command above.
 - Next.js keeps an `X-Forwarded-For` value from a visitor. The host must replace this header (task 9). Vercel does this.
 - No SMS provider is set. Production refuses the console adapter, so phone checks do not operate there.
@@ -52,27 +55,11 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-27T03:04Z, event Stop
+- Saved: 2026-12-27T03:19Z, event Stop
 - Continue the session: `claude --resume 8a7be49f-4e6a-4d73-9d6a-12294d24e3ef`
-- Tasks: 6 of 13 done. In progress:
-  - 6 Step 6: Partners
-  - 6.7 Commission share and test access (in-progress)
-  - 6.8 Admin and partner pages (in-progress)
-  - 6.9 Final checks of step 6 (pending)
+- Tasks: 7 of 13 done. In progress:
+  - none
 - Code graph: updated
 - claude-mem: the worker operates
-- Files that changed after the last handover text: 28
-  - `apps/api/src/safety-routes.ts`
-  - `apps/web/e2e/partner.spec.ts`
-  - `apps/web/e2e/quality.spec.ts`
-  - `apps/web/src/app/(account)/partner/[id]/activity/page.tsx`
-  - `apps/web/src/app/(account)/partner/[id]/page.tsx`
-  - `apps/web/src/app/(account)/partner/[id]/partner-actions.tsx`
-  - `apps/web/src/app/(account)/partner/new/new-form.tsx`
-  - `apps/web/src/app/(account)/partner/new/page.tsx`
-  - `apps/web/src/app/(account)/partner/page.tsx`
-  - `apps/web/src/app/(account)/security/connection-list.tsx`
-  - `apps/web/src/app/(account)/security/page.tsx`
-  - `apps/web/src/app/admin/layout.tsx`
-  - and 16 more
+- Files that changed after the last handover text: 0
 <!-- auto:end -->
