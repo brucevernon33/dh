@@ -6,7 +6,12 @@ export type AuthStrength = (typeof authStrength.enumValues)[number];
 export type PlatformRole = (typeof platformRole.enumValues)[number];
 
 /** The person who does an action. The server reads both values from the session. */
-export type ActorIdentity = { userId: string; authStrength: AuthStrength };
+export type ActorIdentity = {
+  userId: string;
+  authStrength: AuthStrength;
+  /** The partner that acts for the person. Row-level security then shows less (rule 10.8). */
+  partnerId?: string;
+};
 
 export type ActorRole = { id: string; role: PlatformRole; countryCode: string | null };
 
@@ -32,6 +37,7 @@ export function withActor<T>(
 ): Promise<T> {
   return db.transaction(async (transaction) => {
     const tx = transaction as Tx;
+    await tx.execute(sql`select set_config('app.partner_id', ${identity.partnerId ?? ''}, true)`);
     const actor = await loadActor(tx, identity);
     return fn(tx, actor);
   });
@@ -51,6 +57,7 @@ export async function loadActor(tx: Tx, identity: ActorIdentity): Promise<Actor>
   return {
     userId: identity.userId,
     authStrength: identity.authStrength,
+    ...(identity.partnerId && { partnerId: identity.partnerId }),
     roles: loaded.roles,
   };
 }

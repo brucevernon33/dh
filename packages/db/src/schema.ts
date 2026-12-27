@@ -1,5 +1,6 @@
 import { relations, sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
   bigint,
   boolean,
   check,
@@ -153,7 +154,14 @@ export const ledgerAccount = pgEnum('ledger_account', [
   'refund_payable',
   'payout_payable',
   'reversals',
+  'partner_payable',
 ]);
+
+export const partnerStatus = pgEnum('partner_status', ['waiting', 'active', 'stopped']);
+export const partnerMode = pgEnum('partner_mode', ['live', 'test']);
+export const webhookStatus = pgEnum('webhook_status', ['active', 'stopped']);
+export const deliveryStatus = pgEnum('delivery_status', ['pending', 'sent', 'failed']);
+export const partnerChannel = pgEnum('partner_channel', ['api', 'mcp']);
 
 export const countries = pgTable(
   'countries',
@@ -224,6 +232,8 @@ export const users = pgTable(
     ageConfirmed: boolean('age_confirmed').notNull().default(false),
     status: userStatus('status').notNull().default('active'),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
+    /** Only for a test user. This person sees only the test data of this partner (rule 10.17). */
+    testPartnerId: uuid('test_partner_id').references((): AnyPgColumn => partners.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -501,6 +511,8 @@ export const needs = pgTable(
     publishedAt: time('published_at'),
     /** Only the trigger of `removals` changes this value. */
     hiddenAt: time('hidden_at'),
+    /** A trigger copies this value from the author. */
+    testPartnerId: uuid('test_partner_id').references((): AnyPgColumn => partners.id),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
   },
@@ -564,6 +576,8 @@ export const referrals = pgTable(
     status: referralStatus('status').notNull(),
     source: referralSource('source').notNull(),
     linkId: uuid('link_id').references(() => referralLinks.id),
+    /** The partner that sent the referral (rule 10.9). */
+    partnerId: uuid('partner_id').references((): AnyPgColumn => partners.id),
     /** Only for a candidate who answered a referral link with an account. */
     candidateUserId: uuid('candidate_user_id').references(() => users.id),
     /** A keyed hash of the email address. It finds duplicates and does not show the address. */
@@ -591,6 +605,7 @@ export const referrals = pgTable(
     index('referrals_referrer_idx').on(t.referrerId, t.id),
     index('referrals_candidate_user_idx').on(t.candidateUserId, t.id),
     index('referrals_candidate_key_idx').on(t.candidateKey),
+    index('referrals_partner_idx').on(t.partnerId, t.id),
     index('referrals_country_idx').on(t.countryCode, t.id),
     index('referrals_expiry_idx').on(t.expiresAt).where(sql`${t.status} in ('sent', 'consented')`),
   ],
@@ -849,6 +864,9 @@ export const rewards = pgTable(
     countryCode: countryCode(),
     amount: amount('amount').notNull(),
     commission: amount('commission').notNull(),
+    /** The part of the commission that the partner gets (rule 10.10). */
+    partnerId: uuid('partner_id').references((): AnyPgColumn => partners.id),
+    partnerShare: amount('partner_share').notNull().default(0),
     currency: text('currency').notNull(),
     status: rewardStatus('status').notNull().default('held'),
     onHold: boolean('on_hold').notNull().default(false),
@@ -866,6 +884,11 @@ export const rewards = pgTable(
     check(
       'rewards_amount',
       sql`${t.amount} > 0 and ${t.commission} >= 0 and ${t.commission} < ${t.amount}`,
+    ),
+    check(
+      'rewards_partner_share',
+      sql`${t.partnerShare} between 0 and ${t.commission}
+        and (${t.partnerShare} = 0 or ${t.partnerId} is not null)`,
     ),
     check('rewards_payout', sql`(${t.status} = 'paid') = (${t.payoutId} is not null)`),
   ],
@@ -912,6 +935,8 @@ export const ledgerEntries = pgTable(
     account: ledgerAccount('account').notNull(),
     /** Only for `referrer_payable` and `payout_payable`. */
     userId: uuid('user_id').references(() => users.id),
+    /** Only for `partner_payable`. */
+    partnerId: uuid('partner_id').references((): AnyPgColumn => partners.id),
     countryCode: countryCode(),
     amount: amount('amount').notNull(),
     currency: text('currency').notNull(),
@@ -1238,3 +1263,350 @@ export const networkExceptions = pgTable(
   },
   (t) => [check('network_exceptions_max', sql`${t.maxAccounts} between 6 and 10000`)],
 );
+
+// ---------------------------------------------------------------------------
+// Partners. See docs/architecture/step-6-partners.md.
+// ---------------------------------------------------------------------------
+
+export const partners = pgTable(
+  'partners',
+  {
+    id: id(),
+    name: text('name').notNull(),
+    website: text('website').notNull(),
+    countryCode: countryCode(),
+    /** The person who controls the clients and the webhooks. */
+    ownerId: uuid('owner_id')
+      .notNull()
+      .references(() => users.id),
+    mode: partnerMode('mode').notNull(),
+    status: partnerStatus('status').notNull().default('waiting'),
+    decision: text('decision'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('partners_owner_idx').on(t.ownerId, t.id),
+    index('partners_country_idx').on(t.countryCode, t.id),
+  ],
+);
+
+/** The share of the platform commission. The newest approved row is active. */
+export const partnerShares = pgTable(
+  'partner_shares',
+  {
+    id: id(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id),
+    shareBps: integer('share_bps').notNull(),
+    status: priceStatus('status').notNull().default('proposed'),
+    reason: text('reason').notNull(),
+    proposedBy: uuid('proposed_by')
+      .notNull()
+      .references(() => users.id),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    approvedAt: time('approved_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('partner_shares_current_idx').on(t.partnerId, t.status, t.approvedAt),
+    check('partner_shares_value', sql`${t.shareBps} between 0 and 10000`),
+    // A change needs a second person, as for a price.
+    check(
+      'partner_shares_second_person',
+      sql`(${t.status} = 'approved') = (${t.approvedBy} is not null and ${t.approvedAt} is not null)
+        and ${t.approvedBy} is distinct from ${t.proposedBy}`,
+    ),
+  ],
+);
+
+/** An OAuth client of a partner. An administrator approves it (rule 10.7). */
+export const partnerClients = pgTable(
+  'partner_clients',
+  {
+    id: id(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id),
+    clientId: text('client_id')
+      .notNull()
+      .unique()
+      .references(() => oauthClients.clientId),
+    name: text('name').notNull(),
+    redirectUris: text('redirect_uris').array().notNull(),
+    scopes: text('scopes').array().notNull(),
+    hasSecret: boolean('has_secret').notNull(),
+    status: partnerStatus('status').notNull().default('waiting'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('partner_clients_partner_idx').on(t.partnerId, t.id)],
+);
+
+export const webhooks = pgTable(
+  'webhooks',
+  {
+    id: id(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id),
+    url: text('url').notNull(),
+    secret: encryptedValue('secret', 'webhooks.secret').notNull(),
+    status: webhookStatus('status').notNull().default('active'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('webhooks_partner_idx').on(t.partnerId, t.id),
+    check('webhooks_encrypted', sql`${t.secret} ~ '^v1[.]'`),
+  ],
+);
+
+/** One message to one webhook. It has no contact data. */
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: id(),
+    webhookId: uuid('webhook_id')
+      .notNull()
+      .references(() => webhooks.id),
+    /** The outbox event. The receiver finds a repeated message with it. */
+    eventId: uuid('event_id').notNull(),
+    referralId: uuid('referral_id')
+      .notNull()
+      .references(() => referrals.id),
+    referralStatus: referralStatus('referral_status').notNull(),
+    occurredAt: time('occurred_at').notNull(),
+    status: deliveryStatus('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: time('next_attempt_at').notNull().defaultNow(),
+    /** A short code, for example `status_500` or `address_not_permitted`. */
+    result: text('result'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('webhook_deliveries_event_idx').on(t.webhookId, t.eventId),
+    index('webhook_deliveries_due_idx').on(t.nextAttemptAt).where(sql`${t.status} = 'pending'`),
+    index('webhook_deliveries_created_idx').on(t.createdAt),
+  ],
+);
+
+/** The first result of a request. A repeated request makes no second record (rule 10.15). */
+export const idempotencyKeys = pgTable(
+  'idempotency_keys',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id),
+    key: text('key').notNull(),
+    /** A keyed hash of the operation and its input. */
+    requestHash: text('request_hash').notNull(),
+    /** The need or the referral. The table does not have the content of the answer. */
+    resultId: uuid('result_id').notNull(),
+    expiresAt: time('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.partnerId, t.key] }),
+    index('idempotency_keys_expiry_idx').on(t.expiresAt),
+  ],
+);
+
+/** Each call of a partner (rule 10.14). It has no input text. */
+export const partnerCalls = pgTable(
+  'partner_calls',
+  {
+    id: id(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    clientId: text('client_id').notNull(),
+    channel: partnerChannel('channel').notNull(),
+    operation: text('operation').notNull(),
+    /** `ok` or the code of the error. */
+    result: text('result').notNull(),
+    milliseconds: integer('milliseconds').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('partner_calls_partner_idx').on(t.partnerId, t.id),
+    index('partner_calls_created_idx').on(t.createdAt),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// The OAuth server. Better Auth selects the names of the fields. Only the `identity` context
+// can use these tables.
+// ---------------------------------------------------------------------------
+
+export const jwks = pgTable('jwks', {
+  id: id(),
+  publicKey: text('public_key').notNull(),
+  /** Better Auth encrypts this key with its secret. */
+  privateKey: text('private_key').notNull(),
+  createdAt: createdAt(),
+  expiresAt: time('expires_at'),
+  alg: text('alg'),
+  crv: text('crv'),
+});
+
+export const oauthClients = pgTable('oauth_clients', {
+  id: id(),
+  clientId: text('client_id').notNull().unique(),
+  clientSecret: text('client_secret'),
+  clientDiscoveryId: text('client_discovery_id'),
+  /** A trigger sets this value from the state of the partner and its client. */
+  disabled: boolean('disabled').notNull().default(true),
+  skipConsent: boolean('skip_consent'),
+  enableEndSession: boolean('enable_end_session'),
+  subjectType: text('subject_type'),
+  scopes: text('scopes').array(),
+  clientCredentialsScopes: text('client_credentials_scopes').array(),
+  userId: uuid('user_id').references(() => users.id),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  name: text('name'),
+  uri: text('uri'),
+  icon: text('icon'),
+  contacts: text('contacts').array(),
+  tos: text('tos'),
+  policy: text('policy'),
+  softwareId: text('software_id'),
+  softwareVersion: text('software_version'),
+  softwareStatement: text('software_statement'),
+  redirectUris: text('redirect_uris').array().notNull(),
+  postLogoutRedirectUris: text('post_logout_redirect_uris').array(),
+  backchannelLogoutUri: text('backchannel_logout_uri'),
+  backchannelLogoutSessionRequired: boolean('backchannel_logout_session_required'),
+  tokenEndpointAuthMethod: text('token_endpoint_auth_method'),
+  applicationType: text('application_type'),
+  jwks: text('jwks'),
+  jwksUri: text('jwks_uri'),
+  grantTypes: text('grant_types').array(),
+  responseTypes: text('response_types').array(),
+  requirePKCE: boolean('require_pkce'),
+  dpopBoundAccessTokens: boolean('dpop_bound_access_tokens').default(false),
+  referenceId: text('reference_id'),
+  metadata: jsonb('metadata'),
+});
+
+export const oauthResources = pgTable('oauth_resources', {
+  id: id(),
+  identifier: text('identifier').notNull().unique(),
+  name: text('name').notNull(),
+  accessTokenTtl: integer('access_token_ttl'),
+  refreshTokenTtl: integer('refresh_token_ttl'),
+  signingAlgorithm: text('signing_algorithm'),
+  signingKeyId: text('signing_key_id'),
+  allowedScopes: text('allowed_scopes').array(),
+  customClaims: jsonb('custom_claims'),
+  dpopBoundAccessTokensRequired: boolean('dpop_bound_access_tokens_required').default(false),
+  disabled: boolean('disabled').default(false),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+  policyVersion: integer('policy_version').default(1),
+  metadata: jsonb('metadata'),
+});
+
+export const oauthClientResources = pgTable(
+  'oauth_client_resources',
+  {
+    id: id(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClients.clientId, { onDelete: 'cascade' }),
+    resourceId: text('resource_id')
+      .notNull()
+      .references(() => oauthResources.identifier, { onDelete: 'cascade' }),
+    metadata: jsonb('metadata'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('oauth_client_resources_idx').on(t.clientId, t.resourceId)],
+);
+
+/** The columns that both kinds of token have. The table contains only a hash of the token. */
+const oauthToken = () => ({
+  id: id(),
+  token: text('token').notNull().unique(),
+  clientId: text('client_id')
+    .notNull()
+    .references(() => oauthClients.clientId),
+  sessionId: uuid('session_id').references(() => sessions.id, { onDelete: 'set null' }),
+  referenceId: text('reference_id'),
+  authorizationCodeId: text('authorization_code_id'),
+  resources: text('resources').array(),
+  requestedUserInfoClaims: text('requested_user_info_claims').array(),
+  expiresAt: time('expires_at').notNull(),
+  createdAt: createdAt(),
+  revoked: time('revoked'),
+  confirmation: jsonb('confirmation'),
+  scopes: text('scopes').array().notNull(),
+});
+
+export const oauthRefreshTokens = pgTable(
+  'oauth_refresh_tokens',
+  {
+    ...oauthToken(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    rotatedAt: time('rotated_at'),
+    rotationReplayResponse: text('rotation_replay_response'),
+    rotationReplayExpiresAt: time('rotation_replay_expires_at'),
+    authTime: time('auth_time'),
+  },
+  (t) => [
+    index('oauth_refresh_tokens_user_idx').on(t.userId, t.clientId),
+    index('oauth_refresh_tokens_client_idx').on(t.clientId),
+    index('oauth_refresh_tokens_session_idx').on(t.sessionId),
+    index('oauth_refresh_tokens_code_idx').on(t.authorizationCodeId),
+  ],
+);
+
+export const oauthAccessTokens = pgTable(
+  'oauth_access_tokens',
+  {
+    ...oauthToken(),
+    userId: uuid('user_id').references(() => users.id),
+    refreshId: uuid('refresh_id').references(() => oauthRefreshTokens.id, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    index('oauth_access_tokens_user_idx').on(t.userId, t.clientId),
+    index('oauth_access_tokens_client_idx').on(t.clientId),
+    index('oauth_access_tokens_session_idx').on(t.sessionId),
+    index('oauth_access_tokens_refresh_idx').on(t.refreshId),
+    index('oauth_access_tokens_code_idx').on(t.authorizationCodeId),
+  ],
+);
+
+export const oauthConsents = pgTable(
+  'oauth_consents',
+  {
+    id: id(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClients.clientId),
+    userId: uuid('user_id').references(() => users.id),
+    referenceId: text('reference_id'),
+    resources: text('resources').array(),
+    requestedUserInfoClaims: text('requested_user_info_claims').array(),
+    scopes: text('scopes').array().notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('oauth_consents_user_idx').on(t.userId, t.clientId)],
+);
+
+export const oauthClientAssertions = pgTable('oauth_client_assertions', {
+  // Better Auth uses the hash of the assertion as the id.
+  id: text('id').primaryKey(),
+  expiresAt: time('expires_at').notNull(),
+});

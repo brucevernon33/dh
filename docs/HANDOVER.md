@@ -30,7 +30,7 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 ## Next steps
 
 1. Merge the pull requests in sequence, from step 1 to step 5.
-2. Continue step 6 with task 6.2 (partner tables). Task 6.1, the design, is done. The design is in `docs/architecture/step-6-partners.md`. Then steps 7 and 8.
+2. Continue step 6 with task 6.3 (OAuth server). Tasks 6.1 (design) and 6.2 (tables, migrations 0015 and 0016) are done. The design is in `docs/architecture/step-6-partners.md`. Then steps 7 and 8.
 3. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
 4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
@@ -55,10 +55,17 @@ Step 5 (Admin and safety) is complete too: pull request 5, CI passed. Step 6 (Pa
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-26T15:34Z, event PreCompact (auto)
-- Continue the session: `claude --resume cc20e99d-d787-4f52-9a19-bc199232fca3`
+- Saved: 2026-12-27T01:04Z, event PreCompact (auto)
+- Continue the session: `claude --resume 45532e22-55cb-498c-b06f-6343574f3fc8`
 - Tasks: 6 of 13 done. In progress:
   - 6 Step 6: Partners
+  - 6.3 OAuth server and tokens (in-progress)
+  - 6.4 REST API with tokens (pending)
+  - 6.5 MCP server (pending)
+  - 6.6 Webhooks (pending)
+  - 6.7 Commission share and test access (pending)
+  - 6.8 Admin and partner pages (pending)
+  - 6.9 Final checks of step 6 (pending)
 - Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0

@@ -494,20 +494,22 @@
             "title": "Partner tables and row-level security",
             "description": "partners, partner_clients, webhooks, webhook_deliveries, idempotency_keys, partner_calls, referrals.partner_id, with database tests",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:04:01.304Z"
           },
           {
             "id": 3,
             "title": "OAuth server and tokens",
             "description": "Better Auth mcp and jwt plugins, scopes, one resource for each token, consent page, refusal for a stopped partner",
             "details": "",
-            "status": "pending",
+            "status": "in-progress",
             "dependencies": [],
             "parentTaskId": 6,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:04:07.220Z"
           },
           {
             "id": 4,
@@ -570,7 +572,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-12-26T15:35:40.134Z"
+        "updatedAt": "2026-12-27T01:04:07.220Z"
       },
       {
         "id": "7",
@@ -698,7 +700,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T15:35:40.146Z",
+      "lastModified": "2026-12-27T01:04:07.226Z",
       "taskCount": 13,
       "completedCount": 6,
       "tags": [
