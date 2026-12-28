@@ -6,6 +6,7 @@ import {
   images,
   type Mailer,
   type money,
+  outbox,
   partners,
   safeError,
   type search,
@@ -24,6 +25,7 @@ import { createClientIp } from './client-ip.ts';
 import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
 import { addImageRoutes } from './image-routes.ts';
+import { createMeter, createPublicCache, hasToken } from './load.ts';
 import { addMoneyRoutes } from './money-routes.ts';
 import { addOpportunityRoutes } from './opportunity-routes.ts';
 import { addOrganisationRoutes } from './organisation-routes.ts';
@@ -56,6 +58,12 @@ export type AppOptions = {
   /** IP ranges of the proxies that can send `X-Forwarded-For`. */
   trustedProxies: string[];
   log: Log;
+  /** The time that public lists stay in the cache. 0 turns the cache off. */
+  cacheSeconds?: number;
+  /** The number of requests at one time before the API refuses less important ones. */
+  maxActiveRequests?: number;
+  /** The secret of the monitoring tool. Without it, there are no measures. */
+  metricsToken?: string | undefined;
 };
 
 const MAX_BODY_BYTES = 100 * 1024;
@@ -107,6 +115,8 @@ export function createApp(options: AppOptions) {
       'request',
     );
   });
+  const meter = createMeter(options.maxActiveRequests ?? 100);
+  app.use(meter.protect);
   app.use(
     secureHeaders({
       contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
@@ -147,6 +157,16 @@ export function createApp(options: AppOptions) {
     if (!SAFE_METHODS.has(c.req.method)) init.body = await c.req.arrayBuffer();
     return identity.handle(new Request(c.req.url, init));
   });
+
+  app.get('/api/metrics', async (c) => {
+    const token = options.metricsToken;
+    // The answer does not tell if the endpoint is on.
+    if (!token || !hasToken(c.req.header('authorization'), token)) {
+      return fail(c, 'NOT_FOUND', 'This endpoint does not exist.');
+    }
+    return c.text(meter.write(await outbox.readQueues(db)));
+  });
+  app.use('/api/v1/*', createPublicCache(options.cacheSeconds ?? 30));
 
   const requireSession = createMiddleware<AppEnv>(async (c, next) => {
     const session = await identity.authenticate(c.req.raw.headers);

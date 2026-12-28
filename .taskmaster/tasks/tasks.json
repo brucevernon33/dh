@@ -1080,11 +1080,11 @@
         "description": "Rules 20.9, 20.18, 20.19: cache of public data, refusal of less important requests, and measures of speed, errors and queue length. Rule 20.20 needs a cloud test.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [],
-        "updatedAt": "2026-12-28T09:43:37.833Z"
+        "updatedAt": "2026-12-28T09:50:10.399Z"
       },
       {
         "id": "28",
@@ -1101,9 +1101,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T09:43:37.834Z",
+      "lastModified": "2026-12-28T09:50:10.400Z",
       "taskCount": 28,
-      "completedCount": 25,
+      "completedCount": 26,
       "tags": [
         "master"
       ]

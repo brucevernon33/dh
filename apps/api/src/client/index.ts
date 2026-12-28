@@ -1003,6 +1003,7 @@ export type ApiErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'TOO_MANY_REQUESTS'
   | 'INTERNAL_ERROR'
+  | 'OVERLOADED'
   | 'NETWORK_ERROR';
 
 export type ApiSuccess<T> = { data: T; nextCursor?: string };

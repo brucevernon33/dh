@@ -29,6 +29,7 @@ const STATUS = {
   PAYLOAD_TOO_LARGE: 413,
   TOO_MANY_REQUESTS: 429,
   INTERNAL_ERROR: 500,
+  OVERLOADED: 503,
 } as const satisfies Record<Exclude<ApiErrorCode, 'NETWORK_ERROR'> | DomainError['code'], number>;
 
 /** The login endpoints have the error shape of Better Auth. */

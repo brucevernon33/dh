@@ -106,6 +106,8 @@ For India, an own sender name needs a registration of your company in a DLT port
 | `dhc logs --since 1h api worker` | The logs, as JSON without contact data |
 
 - Use an external service to call the first address each minute, and to send you an alert.
+- For measures, set `METRICS_TOKEN` (`openssl rand -hex 32`). A Prometheus tool then reads `https://<domain>/api/metrics` with this bearer token.
+- Set an alert if `dh_queue_age_seconds` of `events` is more than 300, or if `dh_refused_requests_total` increases.
 - Set an alert for a disk that is more than 80% full.
 - This query shows events that failed many times. The answer must be 0:
 
@@ -113,7 +115,19 @@ For India, an own sender name needs a registration of your company in a DLT port
   dhc exec postgres psql -U postgres -d dh -c "select count(*) from pgboss.job where name = 'domain-events-failed'"
   ```
 
+## Settings of each country
+
+A global superadmin does these steps on the administrator pages before the first payment:
+
+1. Set the price, the tax and the lowest and highest price of the country.
+2. Write the seller text of the invoices: company name, address and tax number.
+3. Examine the calling code. Without it, the platform does not compare the phone number with the country.
+4. Set the refund rules.
+5. Look at "Country checks" each day. A person with an open check cannot buy a plan.
+
 ## Limits of this release
+
+- The load test ran only on a development computer. Do it again on the server before a public release.
 
 - Payments are off until you set a provider. Thus, nobody can buy a plan, a promotion or a spending rule.
 - Phone checks are off until you set an SMS service. Thus, nobody can add an agent.

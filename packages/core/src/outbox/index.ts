@@ -1,5 +1,5 @@
 import { type Db, schema, type Tx, withContext } from '@dh/db';
-import { asc, eq, isNull } from 'drizzle-orm';
+import { asc, eq, isNull, sql } from 'drizzle-orm';
 import { uuidv7 } from '../uuid.ts';
 
 const { outboxEvents } = schema;
@@ -61,6 +61,26 @@ export type OutboxTopic =
   | 'agent.approval_needed'
   | 'agent.tested'
   | 'agent.stopped';
+
+/** The length of each queue, and the age of its oldest item in seconds (rule 20.19). */
+export const readQueues = (db: Db) =>
+  withContext(db, 'system', async (tx) => {
+    const { rows } = await tx.execute<{ queue: string; length: number; age: number }>(sql`
+      select queue, count(created_at)::int as length,
+        coalesce(extract(epoch from now() - min(created_at)), 0)::int as age
+      from (values ('events'), ('webhooks'), ('refunds'), ('payouts')) names (queue)
+      left join (
+        select 'events' as queue, created_at from outbox_events where published_at is null
+        union all
+        select 'webhooks', created_at from webhook_deliveries where status = 'pending'
+        union all
+        select 'refunds', created_at from refunds where status = 'pending'
+        union all
+        select 'payouts', created_at from payouts where status = 'pending'
+      ) items using (queue)
+      group by queue order by queue`);
+    return rows;
+  });
 
 /** The payload contains ids and codes only. It must not contain contact data. */
 export type NewOutboxEvent = {

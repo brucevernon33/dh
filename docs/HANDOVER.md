@@ -21,7 +21,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 ## Last run
 
 - The rules of `mvp.txt` were compared with the code on 2026-12-28. Tasks 18 to 28 contain the rules that had no code.
-- 18 to 26 and 28 are complete on `step-11-release` (PR 11). `docs/architecture/step-11-*.md` describe them.
+- 18 to 28 are complete on `step-11-release` (PR 11). `docs/architecture/step-11-*.md` describe them.
 - The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
 - `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` describe the money rules.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
@@ -29,11 +29,11 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Next steps
 
-1. Do task 27: cache, refusal under high load, measures and a load test. Do not add `a.py` and `a.sh`.
+1. Read the CI of PR 11, then ask the user about the merge into `main`. Do not add `a.py` and `a.sh`.
 2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
 3. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
 4. 13.6: test with the true test accounts. The user must supply the keys.
-5. The user selects a host and an SMTP service before release.
+5. The user supplies a host, a domain, an SMTP service, and the legal, tax and invoice texts. Then do the load test on that server.
 
 ## Known problems
 

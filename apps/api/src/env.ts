@@ -38,6 +38,11 @@ const apiEnv = z
     TWILIO_SENDER: optional,
     /** `test` blocks two groups of test addresses. A true service comes later. */
     NETWORK_CHECK: z.enum(['none', 'test']).default('none'),
+    CACHE_SECONDS: z.coerce.number().int().min(0).max(300).default(30),
+    MAX_ACTIVE_REQUESTS: z.coerce.number().int().min(10).max(10_000).default(100),
+    METRICS_TOKEN: optional.refine((value) => !value || value.length >= 32, {
+      message: 'expected 32 characters or more (openssl rand -hex 32)',
+    }),
     ...envText.searchIndex(),
     ...envText.aiKeys(),
     ...envText.payments(),
