@@ -4,8 +4,8 @@ Last update: 2026-12-28
 
 ## Status
 
-Steps 1 to 9 are merged into `main`. The CI job `production` passed (images, start, backup, key change, address header).
-The branch `step-10-payouts-renewal` has the payout accounts, the automatic renewal and the SMS adapter.
+Steps 1 to 10 are merged into `main`. The CI job `production` passed (images, start, backup, key change, address header).
+Step 10 has the payout accounts, the automatic renewal and the SMS adapter. The next branch is `step-11-release`.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -30,7 +30,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Next steps
 
-1. Merge the pull request of `step-10-payouts-renewal` when the user asks. Do not add `a.py` and `a.sh`.
+1. Payouts in India: Razorpay must confirm that Route can pay individual persons. Do not add `a.py` and `a.sh`.
 2. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
 3. 13.6: test with the true test accounts. The user must supply the keys.
 4. The user selects a host, an SMS provider and an SMTP service before release.
@@ -58,12 +58,10 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T07:18Z, event Stop
+- Saved: 2026-12-28T07:34Z, event Stop
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 14 of 15 done. In progress:
+- Tasks: 15 of 16 done. In progress:
   - 13 Stripe and Razorpay adapters
-  - 13.3 Payout accounts (in-progress)
-  - 13.4 Automatic renewal with consent and saved payment methods (rules 21.5.3, 24.2, 24.3) (in-progress)
   - 13.5 Rewards longer than the hold limit of the provider (pending)
   - 13.6 Test with the true test accounts (pending)
 - Code graph: updated

@@ -2,7 +2,7 @@
   "master": {
     "tasks": [
       {
-        "id": "1",
+        "id": 1,
         "title": "Step 1: Foundation",
         "description": "Monorepo, design system, local containers, CI, login, roles, audit log and admin shell.",
         "details": "",
@@ -98,7 +98,7 @@
         "updatedAt": "2026-12-26T04:53:48.436Z"
       },
       {
-        "id": "2",
+        "id": 2,
         "title": "Step 2: Referral core",
         "description": "Needs, approval, links, one-time consent, referral states, duplicate checks, protection period and disputes.",
         "details": "",
@@ -199,7 +199,7 @@
         "updatedAt": "2026-12-26T05:26:33.828Z"
       },
       {
-        "id": "3",
+        "id": 3,
         "title": "Step 3: Money",
         "description": "Yearly plans, country prices, free action, ledger, rewards, refunds and payouts in provider test mode.",
         "details": "",
@@ -278,7 +278,7 @@
         "updatedAt": "2026-12-26T07:14:01.722Z"
       },
       {
-        "id": "4",
+        "id": 4,
         "title": "Step 4: Discovery",
         "description": "Search, location filters, saved searches, matching, AI assistant, reviews and scores.",
         "details": "",
@@ -368,7 +368,7 @@
         "updatedAt": "2026-12-26T14:09:09.997Z"
       },
       {
-        "id": "5",
+        "id": 5,
         "title": "Step 5: Admin and safety",
         "description": "Full superadmin panel, moderation, fraud, VPN and IP limits, and privacy requests.",
         "details": "",
@@ -469,7 +469,7 @@
         "updatedAt": "2026-12-26T15:33:23.674Z"
       },
       {
-        "id": "6",
+        "id": 6,
         "title": "Step 6: Partners",
         "description": "REST API, webhooks, MCP server, OAuth and test access.",
         "details": "",
@@ -581,7 +581,7 @@
         "updatedAt": "2026-12-27T03:16:33.429Z"
       },
       {
-        "id": "7",
+        "id": 7,
         "title": "Step 7: Agents and promotions",
         "description": "Mercur agent marketplace, A2A, spending rules and sponsored auctions.",
         "details": "",
@@ -704,7 +704,7 @@
         "updatedAt": "2026-12-28T02:24:23.784Z"
       },
       {
-        "id": "8",
+        "id": 8,
         "title": "Step 8: Production",
         "description": "Load tests, security test, backup restoration, monitoring and deployment files.",
         "details": "",
@@ -750,7 +750,7 @@
         "updatedAt": "2026-12-28T06:26:18.985Z"
       },
       {
-        "id": "9",
+        "id": 9,
         "title": "Deployment: replace X-Forwarded-For at the edge",
         "description": "Next.js keeps a value that the visitor sends, so a visitor can avoid the request limits. The host must replace the header. Do this in step 8 and add a test.",
         "details": "",
@@ -762,7 +762,7 @@
         "updatedAt": "2026-12-28T06:01:39.173Z"
       },
       {
-        "id": "10",
+        "id": 10,
         "title": "Encrypt contact data with AES-256-GCM",
         "description": "mvp.txt 15.3 and docs/PLAN.md need encryption of stored contact data. users.email and users.phone_number are plain text now. Decide how sign-in and search find an encrypted address (for example a keyed hash). Do this before real users sign up.",
         "details": "",
@@ -819,7 +819,7 @@
         "updatedAt": "2026-12-26T04:47:07.856Z"
       },
       {
-        "id": "11",
+        "id": 11,
         "title": "Contact data key: envelope encryption and key change",
         "description": "Wrap CONTACT_DATA_KEY with the key service of the host, and make a procedure that re-encrypts the four encrypted columns with a new key. PLAN.md requires envelope encryption. Needed before production (step 8). See docs/architecture/step-1-database-security.md.",
         "details": "",
@@ -831,7 +831,7 @@
         "updatedAt": "2026-12-28T04:16:07.110Z"
       },
       {
-        "id": "12",
+        "id": 12,
         "title": "Invitations for organisation members",
         "description": "An owner invites members and sets roles. Rules 4.5 and 4.7. Not in the build sequence of PLAN.md, but necessary before release.",
         "details": "",
@@ -843,7 +843,7 @@
         "updatedAt": "2026-12-28T04:16:21.463Z"
       },
       {
-        "id": "13",
+        "id": 13,
         "title": "Stripe and Razorpay adapters",
         "description": "Needs accounts and test keys from the user. Add real provider adapters, automatic renewal with consent, saved payment methods, payout accounts and rewards longer than the hold limit.",
         "details": "",
@@ -920,7 +920,7 @@
         "updatedAt": "2026-12-28T07:33:44.289Z"
       },
       {
-        "id": "14",
+        "id": 14,
         "title": "Budget for each buyer of an organisation (rule 4.7)",
         "description": "Needs a decision of the user: what a buyer pays for (for example rewards), and if the budget is monthly or total. The role buyer has no function that spends money now.",
         "details": "",
@@ -932,7 +932,7 @@
         "updatedAt": "2026-12-28T06:25:02.291Z"
       },
       {
-        "id": "15",
+        "id": 15,
         "title": "Organisation checks by an administrator (rule 4.3)",
         "description": "An owner asks, and an administrator who is not a member decides at /admin/organisations.",
         "details": "",
@@ -944,7 +944,7 @@
         "updatedAt": "2026-12-28T06:11:44.295Z"
       },
       {
-        "id": "16",
+        "id": 16,
         "title": "SMS adapter for phone checks (Twilio)",
         "description": "Adapter, settings, tests and documents. Test with a true account when the user supplies the keys.",
         "details": "",
@@ -954,6 +954,17 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2026-12-28T07:34:18.783Z"
+      },
+      {
+        "id": 17,
+        "title": "Payouts and renewal in India",
+        "description": "Needs an answer from Razorpay: Route for individual persons, hold limit, and recurring payments with a mandate.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
       }
     ],
     "metadata": {
@@ -963,7 +974,10 @@
       "completedCount": 15,
       "tags": [
         "master"
-      ]
+      ],
+      "created": "2026-12-28T07:43:27.959Z",
+      "description": "Tasks for master context",
+      "updated": "2026-12-28T07:43:27.963Z"
     }
   }
 }
