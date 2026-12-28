@@ -14,6 +14,14 @@ export {
   resolveDispute,
 } from './disputes.ts';
 export { type AdminOverview, overview } from './overview.ts';
+export { holdPayout, listPayments, listPayouts, refundPayment } from './payments.ts';
+export {
+  approvePrice,
+  cancelPrice,
+  listPrices,
+  type ProposePriceInput,
+  proposePrice,
+} from './prices.ts';
 export { type AdminRole, type GrantRoleInput, grantRole, listRoles, revokeRole } from './roles.ts';
 export {
   type AdminUser,

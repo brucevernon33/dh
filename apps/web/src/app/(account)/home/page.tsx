@@ -51,8 +51,9 @@ async function prismData() {
 
 export default async function SignedInHome() {
   const me = await requireMe();
-  const [{ data: organisations }, passkey, prism] = await Promise.all([
+  const [{ data: organisations }, { data: plan }, passkey, prism] = await Promise.all([
     serverApi().then((api) => api.organisations.list({ limit: 1 })),
+    serverApi().then((api) => api.plan.get()),
     hasPasskey(),
     prismData(),
   ]);
@@ -72,6 +73,13 @@ export default async function SignedInHome() {
       text: 'Add a passkey or an authenticator app.',
       href: '/security#factors',
       action: 'Secure sign-in',
+    },
+    {
+      done: plan.status !== 'none',
+      title: 'Get a yearly plan',
+      text: 'You need it to send referrals and to share links.',
+      href: '/plan',
+      action: 'See the plan',
     },
     {
       done: organisations.length > 0,

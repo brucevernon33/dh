@@ -19,6 +19,8 @@ export function apiMessage(error: unknown): string {
       return 'We cannot find this record. Load the page again.';
     case 'LAST_SUPERADMIN':
       return 'This person is the last global superadmin. Grant the role to another person first.';
+    case 'PLAN_REQUIRED':
+      return 'A yearly plan is necessary for this. Select "Plan" in the menu of your account.';
     case 'VALIDATION_FAILED':
     case 'CONFLICT':
       return error.message;

@@ -16,6 +16,9 @@ const sections: { href: string; label: string; permission: Permission; exact?: b
   { href: '/admin/roles', label: 'Roles', permission: 'roles.read' },
   { href: '/admin/countries', label: 'Countries', permission: 'countries.read' },
   { href: '/admin/disputes', label: 'Disputes', permission: 'disputes.read' },
+  { href: '/admin/payments', label: 'Payments', permission: 'payments.read' },
+  { href: '/admin/payouts', label: 'Payouts', permission: 'payments.read' },
+  { href: '/admin/prices', label: 'Prices', permission: 'prices.read' },
   { href: '/admin/audit', label: 'Audit log', permission: 'audit.read' },
 ];
 

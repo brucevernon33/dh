@@ -1,9 +1,6 @@
-import { envText, loadEnv } from '@dh/config';
+import { envText, isPublic, loadEnv } from '@dh/config';
 import { z } from 'zod';
 
-/** A host can forget NODE_ENV. Thus, an address that is not local also needs the production rules. */
-const isLocal = (origin: string) =>
-  /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(origin).hostname);
 const LOCAL_SECRET = /local-only|replace-this/i;
 
 const apiEnv = z
@@ -22,9 +19,11 @@ const apiEnv = z
     SMTP_URL: z.url({ protocol: /^smtps?$/ }),
     MAIL_FROM: z.string().min(3),
     SMS_ADAPTER: z.enum(['none', 'console']).default('none'),
+    /** `test` moves no money. Stripe and Razorpay come later (task 13). */
+    PAYMENT_PROVIDER: z.enum(['none', 'test']).default('none'),
   })
   .superRefine((env, context) => {
-    if (env.NODE_ENV !== 'production' && isLocal(env.APP_URL)) return;
+    if (!isPublic(env)) return;
     const refuse = (name: string, message: string) =>
       context.addIssue({ code: 'custom', path: [name], message });
     if (LOCAL_SECRET.test(env.BETTER_AUTH_SECRET)) {
@@ -36,6 +35,9 @@ const apiEnv = z
     if (env.AUTH_RATE_LIMIT === 'off') refuse('AUTH_RATE_LIMIT', 'production needs the limits');
     if (env.SMS_ADAPTER === 'console') {
       refuse('SMS_ADAPTER', 'production must not write codes to the log');
+    }
+    if (env.PAYMENT_PROVIDER === 'test') {
+      refuse('PAYMENT_PROVIDER', 'production must not use the test provider');
     }
     for (const name of ['APP_URL', 'TRUSTED_ORIGINS'] as const) {
       if ([env[name]].flat().some((origin) => !origin.startsWith('https://'))) {

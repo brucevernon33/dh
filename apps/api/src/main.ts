@@ -1,4 +1,4 @@
-import { createIdentity, safeError } from '@dh/core';
+import { createIdentity, money, safeError } from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
 import { closeDb, contactData, createDb } from '@dh/db';
 import { serve } from '@hono/node-server';
@@ -35,6 +35,10 @@ const app = createApp({
   db,
   identity,
   mailer,
+  provider:
+    env.PAYMENT_PROVIDER === 'test'
+      ? money.createTestProvider(env.APP_URL)
+      : money.createNoProvider(),
   appName: env.APP_NAME,
   trustedOrigins: env.trustedOrigins,
   trustedProxies: env.TRUSTED_PROXIES,

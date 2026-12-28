@@ -101,6 +101,31 @@ export const referralParty = pgEnum('referral_party', [
 ]);
 export const disputeStatus = pgEnum('dispute_status', ['open', 'resolved']);
 
+export const priceStatus = pgEnum('price_status', ['proposed', 'approved', 'cancelled']);
+export const paymentKind = pgEnum('payment_kind', ['plan', 'reward']);
+export const paymentStatus = pgEnum('payment_status', [
+  'pending',
+  'paid',
+  'failed',
+  'expired',
+  'refunded',
+  'reversed',
+]);
+export const rewardKind = pgEnum('reward_kind', ['accepted', 'success']);
+export const rewardStatus = pgEnum('reward_status', ['held', 'available', 'paid', 'refunded']);
+export const transferStatus = pgEnum('transfer_status', ['pending', 'sent', 'failed']);
+export const ledgerAccount = pgEnum('ledger_account', [
+  'provider',
+  'plan_income',
+  'tax_payable',
+  'held_rewards',
+  'referrer_payable',
+  'commission_income',
+  'refund_payable',
+  'payout_payable',
+  'reversals',
+]);
+
 export const countries = pgTable(
   'countries',
   {
@@ -110,9 +135,19 @@ export const countries = pgTable(
     defaultLocale: text('default_locale').notNull(),
     timeZone: text('time_zone').notNull(),
     status: countryStatus('status').notNull().default('draft'),
+    /** Limits of the plan price, in the smallest unit of the currency (rule 22.6). */
+    minPlanPrice: bigint('min_plan_price', { mode: 'number' }).notNull().default(500),
+    maxPlanPrice: bigint('max_plan_price', { mode: 'number' }).notNull().default(1_000_000),
+    /** The smallest payment that the provider accepts (rule 21.3.3). */
+    providerMinimum: bigint('provider_minimum', { mode: 'number' }).notNull().default(100),
+    freeActionEnabled: boolean('free_action_enabled').notNull().default(true),
     createdAt: createdAt(),
   },
   (t) => [
+    check(
+      'countries_price_limits',
+      sql`${t.minPlanPrice} > 0 and ${t.maxPlanPrice} >= ${t.minPlanPrice} and ${t.providerMinimum} > 0`,
+    ),
     check('countries_code_format', sql`${t.code} ~ '^[A-Z]{2}$'`),
     check('countries_currency_format', sql`${t.currency} ~ '^[A-Z]{3}$'`),
   ],
@@ -581,6 +616,259 @@ export const eventDeliveries = pgTable(
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.eventId, t.consumer] })],
+);
+
+// ---------------------------------------------------------------------------
+// Money. See docs/architecture/step-3-money.md. Only the `system` context can write these tables.
+// Amounts are in the smallest unit of the currency. Commission and tax are in basis points.
+// ---------------------------------------------------------------------------
+
+const amount = (name: string) => bigint(name, { mode: 'number' });
+const countryCode = () =>
+  text('country_code')
+    .notNull()
+    .references(() => countries.code);
+
+export const countryPrices = pgTable(
+  'country_prices',
+  {
+    id: id(),
+    countryCode: countryCode(),
+    planPrice: amount('plan_price').notNull(),
+    commissionBps: integer('commission_bps').notNull(),
+    taxBps: integer('tax_bps').notNull(),
+    startsAt: time('starts_at').notNull(),
+    status: priceStatus('status').notNull().default('proposed'),
+    reason: text('reason').notNull(),
+    /** `null` for the first price, which the seed command adds. */
+    proposedBy: uuid('proposed_by').references(() => users.id),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('country_prices_current_idx').on(t.countryCode, t.status, t.startsAt),
+    check(
+      'country_prices_values',
+      sql`${t.planPrice} > 0 and ${t.commissionBps} between 0 and 5000 and ${t.taxBps} between 0 and 5000`,
+    ),
+    // A price change needs a second person.
+    check(
+      'country_prices_second_person',
+      sql`${t.status} <> 'approved' or ${t.approvedBy} is distinct from ${t.proposedBy} or ${t.proposedBy} is null`,
+    ),
+  ],
+);
+
+export const payments = pgTable(
+  'payments',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    kind: paymentKind('kind').notNull(),
+    referralId: uuid('referral_id').references(() => referrals.id),
+    priceId: uuid('price_id')
+      .notNull()
+      .references(() => countryPrices.id),
+    countryCode: countryCode(),
+    /** The full amount, with the tax. */
+    amount: amount('amount').notNull(),
+    tax: amount('tax').notNull().default(0),
+    currency: text('currency').notNull(),
+    status: paymentStatus('status').notNull().default('pending'),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref'),
+    checkoutUrl: text('checkout_url'),
+    expiresAt: time('expires_at').notNull(),
+    paidAt: time('paid_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('payments_provider_ref_idx').on(t.provider, t.providerRef),
+    index('payments_user_idx').on(t.userId, t.id),
+    index('payments_referral_idx').on(t.referralId),
+    index('payments_country_idx').on(t.countryCode, t.id),
+    index('payments_pending_idx').on(t.expiresAt).where(sql`${t.status} = 'pending'`),
+    check('payments_amount', sql`${t.amount} > 0 and ${t.tax} >= 0 and ${t.tax} < ${t.amount}`),
+    check('payments_subject', sql`(${t.kind} = 'reward') = (${t.referralId} is not null)`),
+  ],
+);
+
+/** The events that the core completed. A provider can send one event many times (rule 19.3). */
+export const providerEvents = pgTable(
+  'provider_events',
+  {
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.provider, t.eventId] })],
+);
+
+export const subscriptions = pgTable(
+  'subscriptions',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .unique()
+      .references(() => payments.id),
+    countryCode: countryCode(),
+    startsAt: time('starts_at').notNull(),
+    endsAt: time('ends_at').notNull(),
+    /** A refund or a payment reversal stops the plan. */
+    stoppedAt: time('stopped_at'),
+    remindedAt: time('reminded_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('subscriptions_user_idx').on(t.userId, t.endsAt),
+    index('subscriptions_country_idx').on(t.countryCode, t.endsAt),
+    check('subscriptions_period', sql`${t.endsAt} > ${t.startsAt}`),
+  ],
+);
+
+/** One free post for each person, phone number and organisation (rule 21.6). */
+export const freeActions = pgTable('free_actions', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id),
+  needId: uuid('need_id')
+    .notNull()
+    .unique()
+    .references(() => needs.id),
+  organisationId: uuid('organisation_id')
+    .unique()
+    .references(() => organisations.id),
+  /** Keyed hashes. They stay when the account is deleted. */
+  emailKey: text('email_key').notNull().unique(),
+  phoneKey: text('phone_key').unique(),
+  createdAt: createdAt(),
+});
+
+export const payouts = pgTable(
+  'payouts',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    amount: amount('amount').notNull(),
+    currency: text('currency').notNull(),
+    status: transferStatus('status').notNull().default('pending'),
+    onHold: boolean('on_hold').notNull().default(false),
+    provider: text('provider').notNull(),
+    providerRef: text('provider_ref'),
+    sentAt: time('sent_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('payouts_user_idx').on(t.userId, t.id),
+    index('payouts_country_idx').on(t.countryCode, t.id),
+    index('payouts_pending_idx').on(t.id).where(sql`${t.status} = 'pending'`),
+    check('payouts_amount', sql`${t.amount} > 0`),
+  ],
+);
+
+export const rewards = pgTable(
+  'rewards',
+  {
+    id: id(),
+    referralId: uuid('referral_id')
+      .notNull()
+      .references(() => referrals.id),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    kind: rewardKind('kind').notNull(),
+    countryCode: countryCode(),
+    amount: amount('amount').notNull(),
+    commission: amount('commission').notNull(),
+    currency: text('currency').notNull(),
+    status: rewardStatus('status').notNull().default('held'),
+    onHold: boolean('on_hold').notNull().default(false),
+    payoutId: uuid('payout_id').references(() => payouts.id),
+    availableAt: time('available_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // A second payment cannot make a second reward.
+    uniqueIndex('rewards_referral_kind_idx').on(t.referralId, t.kind),
+    index('rewards_user_idx').on(t.userId, t.id),
+    index('rewards_payment_idx').on(t.paymentId),
+    index('rewards_payout_idx').on(t.payoutId),
+    index('rewards_held_idx').on(t.id).where(sql`${t.status} = 'held'`),
+    check(
+      'rewards_amount',
+      sql`${t.amount} > 0 and ${t.commission} >= 0 and ${t.commission} < ${t.amount}`,
+    ),
+    check('rewards_payout', sql`(${t.status} = 'paid') = (${t.payoutId} is not null)`),
+  ],
+);
+
+export const refunds = pgTable(
+  'refunds',
+  {
+    id: id(),
+    paymentId: uuid('payment_id')
+      .notNull()
+      .references(() => payments.id),
+    /** `null` if the refund is for the full payment. */
+    rewardId: uuid('reward_id')
+      .unique()
+      .references(() => rewards.id),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    amount: amount('amount').notNull(),
+    currency: text('currency').notNull(),
+    reason: text('reason').notNull(),
+    status: transferStatus('status').notNull().default('pending'),
+    providerRef: text('provider_ref'),
+    sentAt: time('sent_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('refunds_full_payment_idx').on(t.paymentId).where(sql`${t.rewardId} is null`),
+    index('refunds_payment_idx').on(t.paymentId),
+    index('refunds_user_idx').on(t.userId, t.id),
+    index('refunds_pending_idx').on(t.id).where(sql`${t.status} = 'pending'`),
+    check('refunds_amount', sql`${t.amount} > 0`),
+  ],
+);
+
+/** Each transaction adds to zero. A positive amount is a debit. Nobody can change an entry. */
+export const ledgerEntries = pgTable(
+  'ledger_entries',
+  {
+    id: id(),
+    transactionId: uuid('transaction_id').notNull(),
+    account: ledgerAccount('account').notNull(),
+    /** Only for `referrer_payable` and `payout_payable`. */
+    userId: uuid('user_id').references(() => users.id),
+    countryCode: countryCode(),
+    amount: amount('amount').notNull(),
+    currency: text('currency').notNull(),
+    paymentId: uuid('payment_id').references(() => payments.id),
+    rewardId: uuid('reward_id').references(() => rewards.id),
+    payoutId: uuid('payout_id').references(() => payouts.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('ledger_entries_transaction_idx').on(t.transactionId),
+    index('ledger_entries_account_idx').on(t.account, t.countryCode, t.id),
+    index('ledger_entries_payment_idx').on(t.paymentId),
+    check('ledger_entries_amount', sql`${t.amount} <> 0`),
+  ],
 );
 
 // Better Auth reads a session and its user in one query with these relations.

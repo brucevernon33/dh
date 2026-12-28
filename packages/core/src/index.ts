@@ -15,6 +15,7 @@ export {
   type TextMessage,
 } from './identity/index.ts';
 export type { RequestMeta } from './meta.ts';
+export * as money from './money/index.ts';
 export * as needs from './needs/index.ts';
 export * as notifications from './notifications/index.ts';
 export * as organisations from './organisations/index.ts';

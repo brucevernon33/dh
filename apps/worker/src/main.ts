@@ -1,4 +1,5 @@
-import { envText, loadEnv } from '@dh/config';
+import { envText, isPublic, loadEnv } from '@dh/config';
+import { money } from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
 import { contactData } from '@dh/db';
 import { serve } from '@hono/node-server';
@@ -7,16 +8,23 @@ import { z } from 'zod';
 import { startWorker } from './worker.ts';
 
 const env = loadEnv(
-  z.object({
-    LOG_LEVEL: envText.logLevel(),
-    DATABASE_URL: envText.postgresUrl(),
-    WORKER_HEALTH_PORT: envText.port(4001),
-    APP_NAME: z.string().min(1).max(50).default('Throughline'),
-    APP_URL: envText.webOrigin(),
-    CONTACT_DATA_KEY: envText.key256(),
-    SMTP_URL: z.url({ protocol: /^smtps?$/ }),
-    MAIL_FROM: z.string().min(3),
-  }),
+  z
+    .object({
+      NODE_ENV: envText.nodeEnv(),
+      LOG_LEVEL: envText.logLevel(),
+      DATABASE_URL: envText.postgresUrl(),
+      WORKER_HEALTH_PORT: envText.port(4001),
+      APP_NAME: z.string().min(1).max(50).default('Throughline'),
+      APP_URL: envText.webOrigin(),
+      CONTACT_DATA_KEY: envText.key256(),
+      SMTP_URL: z.url({ protocol: /^smtps?$/ }),
+      MAIL_FROM: z.string().min(3),
+      PAYMENT_PROVIDER: z.enum(['none', 'test']).default('none'),
+    })
+    .refine((env) => env.PAYMENT_PROVIDER !== 'test' || !isPublic(env), {
+      path: ['PAYMENT_PROVIDER'],
+      message: 'production must not use the test provider',
+    }),
 );
 const log = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
 contactData.setContactDataKey(env.CONTACT_DATA_KEY);
@@ -24,6 +32,10 @@ const mailer = createSmtpMailer(env.SMTP_URL, env.MAIL_FROM);
 const worker = await startWorker({
   databaseUrl: env.DATABASE_URL,
   log,
+  provider:
+    env.PAYMENT_PROVIDER === 'test'
+      ? money.createTestProvider(env.APP_URL)
+      : money.createNoProvider(),
   notifications: { appName: env.APP_NAME, baseUrl: env.APP_URL, mailer },
 });
 const server = serve({ fetch: worker.health.fetch, port: env.WORKER_HEALTH_PORT }, ({ port }) =>

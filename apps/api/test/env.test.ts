@@ -34,6 +34,7 @@ it.each([
   ['CONTACT_DATA_KEY', local.CONTACT_DATA_KEY],
   ['AUTH_RATE_LIMIT', 'off'],
   ['SMS_ADAPTER', 'console'],
+  ['PAYMENT_PROVIDER', 'test'],
   ['APP_URL', 'http://app.example.com'],
 ])('refuses a local value of %s in production', (name, value) => {
   expect(() => loadApiEnv({ ...production, [name]: value })).toThrow(name);
@@ -44,6 +45,7 @@ it.each([
   ['CONTACT_DATA_KEY', local.CONTACT_DATA_KEY],
   ['AUTH_RATE_LIMIT', 'off'],
   ['SMS_ADAPTER', 'console'],
+  ['PAYMENT_PROVIDER', 'test'],
   ['APP_URL', 'http://app.example.com'],
 ])('refuses a local value of %s on a public address without NODE_ENV', (name, value) => {
   expect(() => loadApiEnv({ ...production, NODE_ENV: undefined, [name]: value })).toThrow(name);

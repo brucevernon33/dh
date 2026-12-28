@@ -1,7 +1,7 @@
-import { type Email, outbox } from '@dh/core';
+import { type Email, money, outbox } from '@dh/core';
 import { contactData, withContext } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
-import { addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import { addPlan, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { startWorker, type Worker } from '../src/worker.ts';
 
@@ -19,6 +19,7 @@ const notifications = {
     },
   },
 };
+const provider = money.createTestProvider('http://localhost:3000');
 const lines: string[] = [];
 const write = (data: object, message: string) => void lines.push(JSON.stringify([message, data]));
 const log = { info: write, error: write };
@@ -44,6 +45,7 @@ const start = async () => {
     databaseUrl: database.appUrl,
     log,
     notifications,
+    provider,
     pollMilliseconds: 20,
   });
   return worker;
@@ -164,6 +166,39 @@ it('closes a referral that got no answer in time', async () => {
   }, 5000);
 });
 
+it('closes old checkouts, sends refunds and reminds a person about the plan', async () => {
+  const userId = await addUser(database, { email: 'plan@example.com' });
+  await addPlan(database, userId, {
+    startsAt: new Date(Date.now() - 350 * 86_400_000),
+    endsAt: new Date(Date.now() + 15 * 86_400_000),
+  });
+  const { paymentId } = await money.startPlan(database.app, provider, {
+    userId,
+    authStrength: 'password',
+  });
+  await database.admin.query(
+    `update payments set expires_at = now() - interval '1 minute' where id = $1`,
+    [paymentId],
+  );
+  const { rows } = await database.admin.query(
+    `insert into refunds (payment_id, user_id, country_code, amount, currency, reason)
+     select id, user_id, country_code, amount, currency, 'Test' from payments
+     where user_id = $1 and status = 'paid' returning id`,
+    [userId],
+  );
+  await start();
+  await vi.waitFor(async () => {
+    const payment = await database.admin.query('select status from payments where id = $1', [
+      paymentId,
+    ]);
+    const refund = await database.admin.query('select status from refunds where id = $1', [
+      rows[0].id,
+    ]);
+    expect([payment.rows[0].status, refund.rows[0].status]).toEqual(['expired', 'sent']);
+    expect(emails.map((email) => email.to)).toEqual(['plan@example.com', 'plan@example.com']);
+  }, 15_000);
+}, 20_000);
+
 it('tells its health', async () => {
   const running = await start();
   const get = async (path: string) => {
@@ -183,6 +218,7 @@ it('is not ready if the database does not operate', async () => {
     databaseUrl: other.appUrl,
     log,
     notifications,
+    provider,
     pollMilliseconds: 20,
   });
   try {

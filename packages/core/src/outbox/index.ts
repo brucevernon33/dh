@@ -24,7 +24,11 @@ export type OutboxTopic =
   | 'referral.rejected'
   | 'referral.expired'
   | 'dispute.opened'
-  | 'dispute.resolved';
+  | 'dispute.resolved'
+  | 'plan.ending'
+  | 'reward.available'
+  | 'refund.sent'
+  | 'payout.sent';
 
 /** The payload contains ids and codes only. It must not contain contact data. */
 export type NewOutboxEvent = {

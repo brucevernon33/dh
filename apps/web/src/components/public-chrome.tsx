@@ -25,6 +25,9 @@ export async function PublicHeader() {
         <Button asChild variant="quiet" className="hidden px-4 md:inline-flex">
           <Link href="/#consent">Consent</Link>
         </Button>
+        <Button asChild variant="quiet" className="hidden px-4 md:inline-flex">
+          <Link href="/prices">Prices</Link>
+        </Button>
         {active ? (
           <Button asChild variant="glass" className="px-5">
             <Link href="/home">Open my home</Link>
@@ -55,6 +58,7 @@ export function PublicFooter() {
           {PRODUCT_NAME} is a temporary product name.
         </span>
         {[
+          ['/prices', 'Prices'],
           ['/rules', 'Rules'],
           ['/terms', 'Terms'],
           ['/privacy', 'Privacy'],

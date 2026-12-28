@@ -41,3 +41,13 @@ export function rewardText(need: Pick<Need, 'acceptedFee' | 'successFee' | 'curr
     .filter(Boolean)
     .join(' and ');
 }
+
+/** Shows basis points: 1050 is 10.5%. */
+export const formatPercent = (bps: number): string => `${bps / 100}%`;
+
+/** Changes the text of a form, for example "10.5", into basis points. */
+export function parsePercent(value: string): number | null {
+  const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(value.trim());
+  if (!match) return null;
+  return Number(match[1]) * 100 + Number((match[2] ?? '').padEnd(2, '0'));
+}

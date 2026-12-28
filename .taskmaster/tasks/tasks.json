@@ -204,10 +204,78 @@
         "description": "Yearly plans, country prices, free action, ledger, rewards, refunds and payouts in provider test mode.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Design and database tables for money",
+            "description": "See docs/architecture/step-3-money.md",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 3,
+            "updatedAt": "2026-12-26T05:32:39.781Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Money in the core: prices, plans, payments, rewards, payouts",
+            "description": "See docs/architecture/step-3-money.md",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 3,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T06:57:39.915Z"
+          },
+          {
+            "id": 3,
+            "title": "Worker: settlement, refunds, payouts and reminders",
+            "description": "See docs/architecture/step-3-money.md",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 3,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:00:50.020Z"
+          },
+          {
+            "id": 4,
+            "title": "HTTP API and typed client for money",
+            "description": "See docs/architecture/step-3-money.md",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 3,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:00:55.215Z"
+          },
+          {
+            "id": 5,
+            "title": "Web pages for money",
+            "description": "See docs/architecture/step-3-money.md",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 3,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:10:12.207Z"
+          },
+          {
+            "id": 6,
+            "title": "Final checks and review of step 3",
+            "description": "See docs/architecture/step-3-money.md",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 3,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:14:01.722Z"
+          }
+        ],
+        "updatedAt": "2026-12-26T07:14:01.722Z"
       },
       {
         "id": "4",
@@ -353,13 +421,24 @@
         "dependencies": [],
         "priority": "medium",
         "subtasks": []
+      },
+      {
+        "id": "13",
+        "title": "Stripe and Razorpay adapters",
+        "description": "Needs accounts and test keys from the user. Add real provider adapters, automatic renewal with consent, saved payment methods, payout accounts and rewards longer than the hold limit.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T05:26:33.829Z",
-      "taskCount": 12,
-      "completedCount": 3,
+      "lastModified": "2026-12-26T07:14:01.723Z",
+      "taskCount": 13,
+      "completedCount": 4,
       "tags": [
         "master"
       ]

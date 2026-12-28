@@ -14,6 +14,7 @@ import { record } from '../audit/index.ts';
 import { isUniqueViolation } from '../database-errors.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
+import { requirePlan } from '../money/access.ts';
 import { get as getNeed, isOpen, isRequester, type NeedRow, readNeed } from '../needs/index.ts';
 import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
@@ -21,7 +22,6 @@ import { optionalPublicText, publicText } from '../text.ts';
 import { uuidv7 } from '../uuid.ts';
 import {
   CONSENT_DAYS,
-  canDecide,
   canDispute,
   candidateKey,
   changeRow,
@@ -30,12 +30,11 @@ import {
   consentToken,
   DECISION_DAYS,
   inDays,
-  isLate,
   lockReferral,
-  REQUESTER_ACTIONS,
   type Referral,
   type ReferralRow,
   type RequesterAction,
+  readForDecision,
   readRow,
   roleOf,
   saveEvent,
@@ -180,6 +179,7 @@ export async function send(
   }
   return withActor(db, identity, async (tx) => {
     const need = await readOpenNeed(tx, userId, needId);
+    await requirePlan(tx, userId);
     const own = await readOwnUser(tx, userId);
     if (own.email === candidate.email || (phoneNumber && own.phoneNumber === phoneNumber)) {
       throw new ValidationError('You cannot refer yourself.');
@@ -209,6 +209,7 @@ export function getLink(db: Db, identity: ActorIdentity, needId: string): Promis
   const { userId } = identity;
   return withActor(db, identity, async (tx) => {
     const need = await readOpenNeed(tx, userId, needId);
+    await requirePlan(tx, userId);
     await tx
       .insert(referralLinks)
       .values({
@@ -347,31 +348,9 @@ function decide(
   const { userId } = identity;
   return withActor(db, identity, async (tx) => {
     await lockReferral(tx, referralId);
-    const row = await readRow(tx, userId, referralId);
-    if (!canDecide(row, userId)) {
-      throw new ForbiddenError('Only the requester can do this.');
-    }
-    if (row.dispute?.status === 'open') throw new ConflictError('This referral has a dispute.');
-    if (isLate(row)) throw new ConflictError('The time for an answer is over.');
-    if (!(REQUESTER_ACTIONS[action] as readonly string[]).includes(row.status)) {
-      throw new ConflictError(`The state of this referral is ${row.status}.`);
-    }
+    const row = await readForDecision(tx, userId, referralId, action);
     await apply(tx, row);
     return toReferral(await readRow(tx, userId, referralId), userId);
-  });
-}
-
-/** The requester accepts the preview and the terms. Then the candidate data is visible. */
-export async function accept(
-  db: Db,
-  identity: ActorIdentity,
-  input: Decision & { termsAccepted: boolean },
-  meta: RequestMeta,
-): Promise<Referral> {
-  if (!input.termsAccepted) throw new ValidationError('Accept the terms to continue.');
-  return decide(db, identity, input.referralId, 'accept', async (tx, row) => {
-    await changeRow(tx, row, { status: 'accepted', acceptedAt: new Date() });
-    await saveEvent(tx, 'referral.accepted', row, identity, meta);
   });
 }
 

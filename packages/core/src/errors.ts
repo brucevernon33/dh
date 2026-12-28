@@ -6,7 +6,8 @@ export type DomainErrorCode =
   | 'STRONG_FACTOR_REQUIRED'
   | 'NOT_FOUND'
   | 'CONFLICT'
-  | 'LAST_SUPERADMIN';
+  | 'LAST_SUPERADMIN'
+  | 'PLAN_REQUIRED';
 
 export abstract class DomainError extends Error {
   abstract readonly code: DomainErrorCode;
@@ -59,5 +60,14 @@ export class LastSuperadminError extends DomainError {
   readonly code = 'LAST_SUPERADMIN';
   constructor() {
     super('The last global superadmin cannot be removed.');
+  }
+}
+
+/** The person has no plan and no free action (rule 21.1.7). */
+export class PlanRequiredError extends DomainError {
+  override readonly name = 'PlanRequiredError';
+  readonly code = 'PLAN_REQUIRED';
+  constructor() {
+    super('A yearly plan is necessary for this action.');
   }
 }

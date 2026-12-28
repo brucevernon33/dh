@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { apiOf, emailLink, join, newPerson, open, publishNeed } from './helpers';
+import { apiOf, buyPlan, emailLink, join, newPerson, open, publishNeed } from './helpers';
 
 const PUBLIC = [
   '/',
@@ -11,8 +11,18 @@ const PUBLIC = [
   '/terms',
   '/privacy',
   '/rules',
+  '/prices',
 ];
-const SIGNED_IN = ['/home', '/profile', '/security', '/organisations', '/organisations/new'];
+const SIGNED_IN = [
+  '/home',
+  '/profile',
+  '/security',
+  '/organisations',
+  '/organisations/new',
+  '/plan',
+  '/payments',
+  '/earnings',
+];
 
 function watchErrors(page: Page): string[] {
   const errors: string[] = [];
@@ -66,6 +76,7 @@ test('the pages of a referral obey the quality rules', async ({ browser, page })
   const title = 'An accounting system with an unusually-long-hyphenated-name for three offices';
   const needId = await publishNeed(author, title);
   const candidate = newPerson('Lakshminarayanan Venkatasubramanian');
+  await buyPlan(page);
   const api = await apiOf(page);
   const referral = await api.needs.refer(needId, {
     ...candidate,
@@ -82,6 +93,8 @@ test('the pages of a referral obey the quality rules', async ({ browser, page })
     `/needs/${needId}`,
     `/needs/${needId}/refer`,
     '/referrals',
+    '/plan',
+    '/payments',
     `/referrals/${referral.data.id}`,
     consentPath,
   ]) {
@@ -90,5 +103,7 @@ test('the pages of a referral obey the quality rules', async ({ browser, page })
   await examine(author, '/needs/mine');
   await examine(author, `/needs/${needId}`);
   await examine(author, `/r/${link.data.code}`);
+  const checkout = await (await apiOf(author)).plan.checkout();
+  await examine(author, new URL(checkout.data.url).pathname);
   expect(watched.flat()).toEqual([]);
 });
