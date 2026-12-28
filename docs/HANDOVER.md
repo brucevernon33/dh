@@ -4,9 +4,8 @@ Last update: 2026-12-28
 
 ## Status
 
-Steps 1 to 11 are merged into `main` (PR 11, 2026-12-28). The CI job `production` passed (images, start, backup, key change, address header).
+Steps 1 to 12 are merged into `main` (PR 12, 2026-12-28). The CI job `production` passed (images, start, backup, key change, address header).
 Step 10 has the payout accounts, the automatic renewal and the SMS adapter.
-PR 12 (`step-12-checks`) passed its CI and waits for the approval of the merge.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -23,7 +22,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 - The rules of `mvp.txt` were compared with the code on 2026-12-28. Tasks 18 to 28 contain the rules that had no code.
 - 18 to 28 are complete and merged. `docs/architecture/step-11-*.md` describe them.
-- 29 to 32 correct the gaps of a second comparison, on the branch `step-12-checks`. `docs/architecture/step-12-checks.md` describes them and the known differences.
+- 29 to 32 correct the gaps of a second comparison, and are merged. `docs/architecture/step-12-checks.md` describes them and the known differences.
 - Production now needs `BACKUP_KEY`. Migration 0036 is new.
 - The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
 - `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` describe the money rules.
@@ -61,7 +60,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T10:42Z, event Stop
+- Saved: 2026-12-28T10:51Z, event Stop
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
 - Tasks: 30 of 32 done. In progress:
   - 13 Stripe and Razorpay adapters
