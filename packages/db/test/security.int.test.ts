@@ -69,6 +69,7 @@ const PROTECTED = [
   'invoices',
   'credit_entries',
   'warnings',
+  'country_checks',
   'price_levels',
   'payout_accounts',
   'free_actions',

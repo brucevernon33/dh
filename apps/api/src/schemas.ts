@@ -4,6 +4,7 @@ import {
   type AdminAgentSale,
   type AdminAppeal,
   type AdminCountry,
+  type AdminCountryCheck,
   type AdminDispute,
   type AdminOrganisation,
   type AdminOverview,
@@ -712,6 +713,20 @@ export const privacyRequest = z
 export const adminPrivacyRequest = privacyRequest
   .extend({ userId: id, userName: z.string().nullable(), countryCode })
   .openapi('AdminPrivacyRequest') satisfies z.ZodType<AdminPrivacyRequest>;
+export const adminCountryCheck = z
+  .object({
+    id,
+    userId: id,
+    userName: z.string().nullable(),
+    countryCode,
+    source: z.enum(['phone', 'payment']),
+    foundCountry: z.string(),
+    canMove: z.boolean(),
+    decision: z.enum(['keep', 'move']).nullable(),
+    reason: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('AdminCountryCheck') satisfies z.ZodType<AdminCountryCheck>;
 export const adminSignUp = z
   .object({
     id,

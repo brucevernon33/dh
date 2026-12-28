@@ -7,6 +7,7 @@ const METADATA_KEYS = {
   'user.signed_up': [],
   'user.signed_in_strong': ['authStrength'],
   'user.suspended': ['reason'],
+  'user.country_checked': ['from', 'to', 'reason'],
   'user.warned': ['reason', 'isSerious'],
   'user.credits_changed': ['reason', 'change'],
   'user.restored': ['reason'],

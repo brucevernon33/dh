@@ -11,6 +11,8 @@ export type PaymentEvent = {
   chargeRef?: string | undefined;
   amount: number;
   currency: string;
+  /** The country of the payment method. `ZZ`: a different country that the provider does not name. */
+  country?: string | undefined;
 };
 type Money = { amount: number; currency: string };
 export type CheckoutInput = Money & {
@@ -78,6 +80,7 @@ const testEvent = z.strictObject({
   chargeRef: z.string().max(200).optional(),
   amount: z.int().positive(),
   currency: z.string().length(3),
+  country: z.string().length(2).optional(),
 });
 
 /** Makes a message as the test provider sends it. */

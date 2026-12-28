@@ -39,7 +39,7 @@ export default async function ProfilePage() {
         <Section
           id="account-title"
           title="Account"
-          intro="You cannot change your email address or country here yet."
+          intro="You cannot change your email address yet. If you move to a new country, confirm a phone number of that country on the page Security."
         >
           <dl className="grid gap-4 sm:grid-cols-2">
             {[

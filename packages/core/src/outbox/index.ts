@@ -8,6 +8,7 @@ export type OutboxTopic =
   | 'user.suspended'
   | 'user.restored'
   | 'user.warned'
+  | 'country.checked'
   | 'role.granted'
   | 'role.revoked'
   | 'country.updated'

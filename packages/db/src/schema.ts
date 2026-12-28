@@ -197,6 +197,8 @@ export const countries = pgTable(
     currency: text('currency').notNull(),
     defaultLocale: text('default_locale').notNull(),
     timeZone: text('time_zone').notNull(),
+    /** The start of a phone number, for example 91. Two countries can have the same code. */
+    callingCode: text('calling_code'),
     status: countryStatus('status').notNull().default('draft'),
     /** Limits of the plan price, in the smallest unit of the currency (rule 22.6). */
     minPlanPrice: bigint('min_plan_price', { mode: 'number' }).notNull().default(500),
@@ -1071,6 +1073,40 @@ export const creditEntries = pgTable(
         or (${t.change} between -1000 and 1000 and ${t.change} <> 0
           and ${t.createdBy} is not null and ${t.reason} is not null
           and num_nonnulls(${t.needId}, ${t.bidNeedId}) = 0)`,
+    ),
+  ],
+);
+
+/** The phone number or the payment method is from a different country (rule 21.3.6). */
+export const countryChecks = pgTable(
+  'country_checks',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** The country of the account at the time of the check. */
+    countryCode: countryCode(),
+    source: text('source').$type<'phone' | 'payment'>().notNull(),
+    /** `ZZ`: a different country that the platform does not know. */
+    foundCountry: text('found_country').notNull(),
+    decision: text('decision').$type<'keep' | 'move'>(),
+    reason: text('reason'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('country_checks_open_idx')
+      .on(t.userId, t.source)
+      .where(sql`${t.decidedAt} is null`),
+    index('country_checks_country_idx').on(t.countryCode, t.id),
+    check('country_checks_source', sql`${t.source} in ('phone', 'payment')`),
+    check('country_checks_found', sql`${t.foundCountry} ~ '^[A-Z]{2}$'`),
+    check(
+      'country_checks_decision',
+      sql`(${t.decision} is null) = (${t.decidedAt} is null)
+        and (${t.decision} is null or ${t.decision} in ('keep', 'move'))`,
     ),
   ],
 );

@@ -22,6 +22,11 @@ export {
   updateCountry,
 } from './countries.ts';
 export {
+  type AdminCountryCheck,
+  listCountryChecks,
+  resolveCountryCheck,
+} from './country-checks.ts';
+export {
   type AdminDispute,
   type ListDisputesInput,
   listDisputes,

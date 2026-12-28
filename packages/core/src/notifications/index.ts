@@ -82,6 +82,11 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     line: 'An administrator hid or deleted one of your items. The page shows the reason. You can appeal against the decision there.',
     path: '/moderation',
   },
+  'country.checked': {
+    subject: 'We examined your country',
+    line: 'Your phone number or payment method was from a different country. An administrator examined it. The page shows the price of your country. A plan that you paid does not change.',
+    path: '/plan',
+  },
   'user.warned': {
     subject: 'You have a warning',
     line: 'A moderator sent you a warning. The page shows the reason. More violations can stop your account.',

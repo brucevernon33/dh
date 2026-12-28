@@ -1,5 +1,5 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
-import { and, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import { applyBudgetPayment, lockRule, reverseBudget } from '../agents/shared.ts';
 import { record } from '../audit/index.ts';
 import { isCheckViolation } from '../database-errors.ts';
@@ -28,6 +28,7 @@ import {
 
 const {
   countries,
+  countryChecks,
   invoices,
   needs,
   organisations,
@@ -153,6 +154,13 @@ export async function openCheckout(
   return { paymentId: payment.id, url };
 }
 
+/** The country sets the price. Thus, the person cannot buy a plan during the check. */
+const hasCountryCheck = async (tx: Tx, userId: string) =>
+  (await tx.$count(
+    countryChecks,
+    and(eq(countryChecks.userId, userId), isNull(countryChecks.decidedAt)),
+  )) > 0;
+
 export async function startPlan(
   db: Db,
   provider: PaymentProvider | PaymentProviders,
@@ -168,6 +176,9 @@ export async function startPlan(
       sql`select app.test_partner_id() is not null as test`,
     );
     if (rows[0]?.test) throw new ConflictError('A test user needs no plan.');
+    if (await hasCountryCheck(tx, userId)) {
+      throw new ConflictError('An administrator examines your country first. You get an email.');
+    }
     if (!(await readPlan(tx, userId)).canPay) {
       throw new ConflictError('Your plan is active. You can renew it in its last 30 days.');
     }
@@ -493,6 +504,11 @@ export async function applyEvent(
         .update(payments)
         .set({ status: 'paid', paidAt: new Date(), chargeRef: event.chargeRef ?? null })
         .where(eq(payments.id, payment.id));
+      if (event.country) {
+        await tx.execute(
+          sql`select app.open_country_check(${payment.userId}, 'payment', ${event.country})`,
+        );
+      }
       if (payment.referralId) await applyRewardPayment(tx, payment, payment.referralId);
       else if (payment.positionId) {
         // The position ended before the money came.

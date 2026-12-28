@@ -21,3 +21,12 @@
 - One credit is one more need or referral without a plan. An administrator gives credits. A user cannot transfer them.
 - `app.spend_credit` locks the user. Thus, one credit has only one use.
 - A shared link, a promotion and an agent always need a plan (rule 21.6.3).
+
+## Country check (rules 21.3.5, 21.3.6 and 21.5.2)
+
+- `countries.calling_code` gives the start of a phone number. After a phone verification, the database compares it with the country of the account.
+- A paid message of Stripe has the country of the billing address. Razorpay tells only if a card is international (`ZZ`).
+- A difference opens a row in `country_checks`. The person cannot buy a plan before the decision. A plan that is paid continues.
+- An administrator keeps the country, or moves the account. The new price applies at the next renewal. An automatic renewal then stops, because its currency is different.
+- To move to a new country, a person confirms a phone number of that country.
+- A new country needs a calling code. Without it, there is no phone check.

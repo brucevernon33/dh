@@ -741,6 +741,19 @@ export type AdminOverview = {
   countries: { total: number; active: number } | null;
 };
 
+export type AdminCountryCheck = {
+  id: string;
+  userId: string;
+  userName: string | null;
+  countryCode: string;
+  source: 'phone' | 'payment';
+  /** `ZZ`: a different country that the platform does not know. */
+  foundCountry: string;
+  canMove: boolean;
+  decision: 'keep' | 'move' | null;
+  reason: string | null;
+  createdAt: IsoDateTime;
+};
 export type AdminUser = {
   id: string;
   name: string;
@@ -770,6 +783,7 @@ export const AUDIT_ACTIONS = [
   'user.signed_in_strong',
   'user.suspended',
   'user.warned',
+  'user.country_checked',
   'user.credits_changed',
   'user.restored',
   'role.granted',
@@ -1842,6 +1856,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       audit: {
         list: (query: ListAuditQuery = {}) =>
           request<AuditEvent[]>('GET', '/admin/audit', { query }),
+      },
+      countryChecks: {
+        list: (query: PageQuery & { status?: 'open' | 'resolved' | undefined } = {}) =>
+          request<AdminCountryCheck[]>('GET', '/admin/country-checks', { query }),
+        /** `isAccepted`: the account moves to the country that the check found. */
+        resolve: (checkId: string, body: DecisionInput) =>
+          request<{ id: string }>('POST', `/admin/country-checks/${id(checkId)}/resolve`, { body }),
       },
       countries: {
         list: () => request<AdminCountry[]>('GET', '/admin/countries'),

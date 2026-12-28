@@ -27,6 +27,9 @@ const sessionEvent = z.object({
   payment_intent: z.string().nullable(),
   amount_total: z.int(),
   currency: upper,
+  customer_details: z
+    .object({ address: z.object({ country: z.string().length(2).nullish() }).nullish() })
+    .nullish(),
   metadata: z.object({ paymentId: z.uuid() }),
 });
 const dispute = z.object({ payment_intent: z.string(), amount: z.int(), currency: upper });
@@ -156,6 +159,7 @@ export function createStripe(
         chargeRef: found.payment_intent ?? undefined,
         amount: found.amount_total,
         currency: found.currency,
+        country: found.customer_details?.address?.country ?? undefined,
       };
     },
     async refund({ id, amount, chargeRef }) {

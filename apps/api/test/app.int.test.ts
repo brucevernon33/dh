@@ -229,6 +229,8 @@ describe('public endpoints', () => {
         'get /api/v1/images/{id}',
         'get /api/v1/me/payments/{id}',
         'get /api/v1/me/credits',
+        'get /api/v1/admin/country-checks',
+        'post /api/v1/admin/country-checks/{id}/resolve',
         'get /api/v1/me/warnings',
         'post /api/v1/admin/users/{id}/warn',
         'post /api/v1/admin/users/{id}/credits',

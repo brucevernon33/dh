@@ -5,7 +5,7 @@ import { type AuthStrength, type Db, schema } from '@dh/db';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
 import { jwt, phoneNumber, twoFactor } from 'better-auth/plugins';
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { NotFoundError, TooManyRequestsError } from '../errors.ts';
 import { PARTNER_SCOPES } from '../partners/scopes.ts';
@@ -509,6 +509,12 @@ export function createIdentity(options: IdentityOptions): Identity {
         expiresIn: 5 * 60,
         allowedAttempts: 3,
         phoneNumberValidator: (value) => E164.test(value),
+        // The database gets only the start of the number (rule 21.3.6).
+        callbackOnVerification: async ({ phoneNumber: number, user }) => {
+          await db.execute(
+            sql`select app.check_phone_country(${user.id}::uuid, ${number.slice(1, 4)})`,
+          );
+        },
         sendOTP: ({ phoneNumber: to, code }) =>
           options.sms.send(phoneCodeMessage(appName, to, code)),
       }),

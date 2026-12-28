@@ -93,6 +93,7 @@ export const auditNames: Record<AuditAction, string> = {
   'user.signed_in_strong': 'Signed in with a strong factor',
   'user.suspended': 'Suspended a user',
   'user.warned': 'Warned a user',
+  'user.country_checked': 'Examined the country of a user',
   'user.credits_changed': 'Changed the credits of a user',
   'user.restored': 'Restored a user',
   'role.granted': 'Granted a role',
