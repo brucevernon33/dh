@@ -90,6 +90,7 @@ start(process.execPath, node, path('../../api'), {
   API_PORT: String(API_PORT),
   BETTER_AUTH_SECRET: 'local-only-secret-for-browser-tests-0123456789',
   AUTH_RATE_LIMIT: 'off',
+  NETWORK_CHECK: 'test',
   TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
   SMS_ADAPTER: 'console',
   AI_CUSTOM_KEY: 'local-only',

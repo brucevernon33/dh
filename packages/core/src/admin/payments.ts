@@ -1,5 +1,5 @@
 import { type ActorIdentity, type Db, schema } from '@dh/db';
-import { and, desc, eq, isNotNull, lt, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { can } from '../access/index.ts';
 import { record } from '../audit/index.ts';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors.ts';
@@ -13,7 +13,7 @@ import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { isUuid } from '../uuid.ts';
 import { asAdmin, checkReason, inScope } from './shared.ts';
 
-const { disputes, payments, payouts, rewards, users } = schema;
+const { disputes, needs, payments, payouts, referrals, rewards, users } = schema;
 
 export function listPayments(db: Db, identity: ActorIdentity, input: PageInput) {
   return asAdmin(db, identity, 'payments.read', async (tx, actor) => {
@@ -160,3 +160,82 @@ export function holdPayout(
     return { id: found.id };
   });
 }
+
+/** The rewards that wait for an administrator, for example after a payment reversal. */
+export const listHeldRewards = (db: Db, identity: ActorIdentity, input: PageInput) =>
+  asAdmin(db, identity, 'payments.read', async (tx, actor) => {
+    const before = decodeCursor(input.cursor);
+    const limit = pageLimit(input.limit);
+    const rows = await tx
+      .select({
+        id: rewards.id,
+        userName: users.name,
+        needTitle: needs.title,
+        kind: rewards.kind,
+        countryCode: rewards.countryCode,
+        amount: rewards.amount,
+        currency: rewards.currency,
+        status: rewards.status,
+        paymentStatus: payments.status,
+        createdAt: rewards.createdAt,
+      })
+      .from(rewards)
+      .innerJoin(payments, eq(payments.id, rewards.paymentId))
+      .innerJoin(referrals, eq(referrals.id, rewards.referralId))
+      .innerJoin(needs, eq(needs.id, referrals.needId))
+      .leftJoin(users, eq(users.id, rewards.userId))
+      .where(
+        and(
+          inScope(actor, 'payments.read', rewards.countryCode),
+          eq(rewards.onHold, true),
+          inArray(rewards.status, ['held', 'available']),
+          before ? lt(rewards.id, before) : undefined,
+        ),
+      )
+      .orderBy(desc(rewards.id))
+      .limit(limit + 1);
+    return toPage(rows, limit);
+  });
+
+/** Stops a reward for an examination, or releases it (rule 16.4). */
+export const holdReward = (
+  db: Db,
+  identity: ActorIdentity,
+  input: { id: string; isHeld: boolean; reason: string },
+  meta: RequestMeta,
+): Promise<{ id: string }> =>
+  asAdmin(db, identity, 'payments.manage', async (tx, actor) => {
+    const reason = checkReason(input.reason);
+    const [found] = isUuid(input.id)
+      ? await tx.select().from(rewards).where(eq(rewards.id, input.id))
+      : [];
+    if (!found || !can(actor, 'payments.read', found)) throw new NotFoundError();
+    if (!can(actor, 'payments.manage', found)) throw new ForbiddenError();
+    if (found.userId === actor.userId) {
+      throw new ForbiddenError('You cannot change your own reward.');
+    }
+    await record(tx, {
+      actorUserId: actor.userId,
+      action: input.isHeld ? 'reward.held' : 'reward.released',
+      targetType: 'reward',
+      targetId: found.id,
+      countryCode: found.countryCode,
+      requestId: meta.requestId,
+      metadata: { reason },
+    });
+    // An error after this line also removes the audit event.
+    await becomeSystem(tx);
+    const changed = await tx
+      .update(rewards)
+      .set({ onHold: input.isHeld })
+      .where(
+        and(
+          eq(rewards.id, found.id),
+          inArray(rewards.status, ['held', 'available']),
+          sql`${rewards.onHold} <> ${input.isHeld}`,
+        ),
+      )
+      .returning({ id: rewards.id });
+    if (changed.length === 0) throw new ConflictError('This change is not possible now.');
+    return { id: found.id };
+  });

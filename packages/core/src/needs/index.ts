@@ -70,6 +70,7 @@ const columns = {
   status: needs.status,
   returnReason: needs.returnReason,
   publishedAt: needs.publishedAt,
+  hiddenAt: needs.hiddenAt,
   createdAt: needs.createdAt,
   authorId: needs.authorId,
   score: scoreColumns,
@@ -114,10 +115,10 @@ const has = (roles: readonly OrganisationRole[], need: NeedRow) =>
 export const canDecide = (need: NeedRow) => has(APPROVERS, need);
 export const isRequester = (need: NeedRow) => has(REQUESTERS, need);
 export const isOpen = (need: NeedRow) =>
-  need.status === 'published' && need.endsAt.getTime() > Date.now();
+  need.status === 'published' && need.hiddenAt === null && need.endsAt.getTime() > Date.now();
 
-export function toNeed({ role, authorId, score, ...need }: NeedRow) {
-  const row = { ...need, role, authorId, score };
+export function toNeed({ role, authorId, score, hiddenAt, ...need }: NeedRow) {
+  const row = { ...need, role, authorId, score, hiddenAt };
   const isDraft = need.status === 'draft';
   const isWriter = has(WRITERS, row);
   return {
@@ -130,6 +131,8 @@ export function toNeed({ role, authorId, score, ...need }: NeedRow) {
     // Only the requester sees why an approver returned the need.
     returnReason: isRequester(row) ? need.returnReason : null,
     isRequester: isRequester(row),
+    /** An administrator hid or deleted the need. */
+    isHidden: hiddenAt !== null,
     permissions: {
       edit: isWriter && isDraft,
       submit: isWriter && isDraft,
@@ -170,7 +173,7 @@ async function readPage(
 
 /** A person can find these needs: published, before their end date. */
 export const isPublicNeed = () =>
-  and(eq(needs.status, 'published'), gt(needs.endsAt, new Date())) as SQL;
+  and(eq(needs.status, 'published'), isNull(needs.hiddenAt), gt(needs.endsAt, new Date())) as SQL;
 
 /** The needs of the actor and of the organisations where the actor has a function for needs. */
 export const listMine = (db: Db, identity: ActorIdentity, page: PageInput): Promise<Page<Need>> =>

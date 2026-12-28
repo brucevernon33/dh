@@ -31,6 +31,12 @@ export const PERMISSIONS = [
   'prices.read',
   'prices.update',
   'assistant.update',
+  'moderation.read',
+  'moderation.hide',
+  'appeals.decide',
+  'content.delete',
+  'privacy.manage',
+  'sign_ups.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -172,6 +178,8 @@ export type Need = {
   endsAt: IsoDateTime;
   status: NeedStatus;
   returnReason: string | null;
+  /** A moderator hid the need. Only its author and the administrators see it. */
+  isHidden: boolean;
   publishedAt: IsoDateTime | null;
   createdAt: IsoDateTime;
   isRequester: boolean;
@@ -455,6 +463,25 @@ export const AUDIT_ACTIONS = [
   'price.approved',
   'price.cancelled',
   'assistant.updated',
+  'reward.held',
+  'reward.released',
+  'item.hidden',
+  'item.deleted',
+  'item.restored',
+  'report.dismissed',
+  'removal.appealed',
+  'appeal.resolved',
+  'review.appeal_resolved',
+  'erasure.requested',
+  'erasure.approved',
+  'item.erased',
+  'privacy.exported',
+  'privacy.requested',
+  'privacy.resolved',
+  'sign_up.approved',
+  'sign_up.refused',
+  'network.exception_added',
+  'network.exception_removed',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -576,6 +603,137 @@ export type AssistantSettings = {
   providers: AiProvider[];
   current: (AssistantInput & { updatedByName: string | null; createdAt: IsoDateTime }) | null;
 };
+export const ITEM_TYPES = ['need', 'review', 'user', 'organisation'] as const;
+export type ItemType = (typeof ITEM_TYPES)[number];
+export const REPORT_REASONS = [
+  'spam',
+  'false_information',
+  'illegal',
+  'hateful',
+  'no_consent',
+  'fraud',
+  'other',
+] as const;
+export type ReportReason = (typeof REPORT_REASONS)[number];
+export const ERASURE_REASONS = ['time', 'privacy', 'illegal'] as const;
+export type ErasureReason = (typeof ERASURE_REASONS)[number];
+export type RemovalKind = 'hidden' | 'deleted';
+export type ReportInput = {
+  type: ItemType;
+  id: string;
+  reason: ReportReason;
+  details?: string | null | undefined;
+};
+type Item = {
+  type: ItemType;
+  itemId: string;
+  /** The title or the name. `null`: you cannot see it. */
+  label: string | null;
+};
+type Decided = {
+  status: 'open' | 'resolved';
+  isAccepted: boolean | null;
+  decision: string | null;
+};
+export type DecisionInput = { isAccepted: boolean; reason: string };
+/** A hidden or deleted item of the signed-in user. */
+export type OwnRemoval = Item & {
+  id: string;
+  kind: RemovalKind;
+  reason: string;
+  appealStatus: 'open' | 'resolved' | null;
+  appealDecision: string | null;
+  createdAt: IsoDateTime;
+};
+export type AdminReport = Item &
+  Decided & {
+    id: string;
+    countryCode: string;
+    reason: ReportReason;
+    details: string | null;
+    createdAt: IsoDateTime;
+  };
+export type AdminRemoval = Item & {
+  id: string;
+  countryCode: string;
+  kind: RemovalKind;
+  reason: string;
+  /** `null`: nobody asked for the erasure. */
+  erasureReason: ErasureReason | null;
+  isErasureApproved: boolean;
+  requestedByMe: boolean;
+  erasedAt: IsoDateTime | null;
+  createdAt: IsoDateTime;
+};
+export type AdminAppeal = Item &
+  Decided & {
+    id: string;
+    countryCode: string;
+    kind: RemovalKind;
+    removalReason: string;
+    reason: string;
+    canDecide: boolean;
+    createdAt: IsoDateTime;
+  };
+export type AdminReviewAppeal = Decided & {
+  id: string;
+  reviewId: string;
+  stars: number;
+  body: string;
+  reply: string | null;
+  countryCode: string;
+  reason: string;
+  createdAt: IsoDateTime;
+};
+export type PrivacyRequest = Decided & {
+  id: string;
+  kind: 'correct' | 'delete';
+  details: string | null;
+  createdAt: IsoDateTime;
+};
+export type AdminPrivacyRequest = PrivacyRequest & {
+  userId: string;
+  userName: string | null;
+  countryCode: string;
+};
+export type SignUpStatus = 'approved' | 'waiting' | 'refused';
+export type AdminSignUp = {
+  id: string;
+  userId: string;
+  userName: string;
+  countryCode: string;
+  network: 'clear' | 'blocked' | 'unknown';
+  status: SignUpStatus;
+  /** The number of accounts from the same network. */
+  sameNetwork: number;
+  createdAt: IsoDateTime;
+};
+export type NetworkExceptionInput = {
+  ip: string;
+  countryCode: string;
+  maxAccounts: number;
+  reason: string;
+};
+export type NetworkException = {
+  id: string;
+  countryCode: string;
+  maxAccounts: number;
+  reason: string;
+  createdAt: IsoDateTime;
+};
+export type HeldReward = {
+  id: string;
+  userName: string | null;
+  needTitle: string;
+  kind: Reward['kind'];
+  countryCode: string;
+  amount: number;
+  currency: string;
+  status: Reward['status'];
+  paymentStatus: Payment['status'];
+  createdAt: IsoDateTime;
+};
+type OpenQuery = PageQuery & { status?: 'open' | 'resolved' | undefined };
 export type ListDisputesQuery = PageQuery & { status?: Dispute['status'] | undefined };
 export type ListAuditQuery = PageQuery & {
   action?: AuditAction | undefined;
@@ -711,6 +869,23 @@ export function createApiClient(options: ApiClientOptions = {}) {
       reviews: (subject: Subject, query: PageQuery = {}) =>
         request<Review[]>('GET', `/profiles/${subject.kind}/${id(subject.id)}/reviews`, { query }),
     },
+    reports: {
+      create: (body: ReportInput) => request<{ id: string }>('POST', '/reports', { body }),
+    },
+    removals: {
+      list: (query: PageQuery = {}) => request<OwnRemoval[]>('GET', '/me/removals', { query }),
+      appeal: (removalId: string, reason: string) =>
+        request<{ id: string }>('POST', `/me/removals/${id(removalId)}/appeal`, {
+          body: { reason },
+        }),
+    },
+    privacy: {
+      /** All data that the platform has about the signed-in user. */
+      exportData: () => request<Record<string, unknown>>('POST', '/me/data-export'),
+      list: () => request<PrivacyRequest[]>('GET', '/me/privacy-requests'),
+      request: (body: { kind: PrivacyRequest['kind']; details?: string | null | undefined }) =>
+        request<PrivacyRequest>('POST', '/me/privacy-requests', { body }),
+    },
     assistant: {
       status: () => request<{ available: boolean }>('GET', '/assistant'),
       draft: (text: string) =>
@@ -813,6 +988,75 @@ export function createApiClient(options: ApiClientOptions = {}) {
           disputeId: string,
           body: { decidedFor: 'requester' | 'referrer'; reason: string },
         ) => request<AdminDispute>('POST', `/admin/disputes/${id(disputeId)}/resolve`, { body }),
+      },
+      reports: {
+        list: (query: OpenQuery = {}) => request<AdminReport[]>('GET', '/admin/reports', { query }),
+        dismiss: (reportId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/reports/${id(reportId)}/dismiss`, {
+            body: { reason },
+          }),
+      },
+      removals: {
+        list: (query: PageQuery & { kind?: RemovalKind | undefined } = {}) =>
+          request<AdminRemoval[]>('GET', '/admin/removals', { query }),
+        create: (body: { type: ItemType; id: string; kind: RemovalKind; reason: string }) =>
+          request<{ id: string }>('POST', '/admin/removals', { body }),
+        restore: (removalId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/removals/${id(removalId)}/restore`, {
+            body: { reason },
+          }),
+        requestErasure: (
+          removalId: string,
+          body: { erasureReason: ErasureReason; reason: string },
+        ) => request<{ id: string }>('POST', `/admin/removals/${id(removalId)}/erasure`, { body }),
+        approveErasure: (removalId: string) =>
+          request<{ id: string }>('POST', `/admin/removals/${id(removalId)}/erasure/approve`),
+      },
+      appeals: {
+        list: (query: OpenQuery = {}) => request<AdminAppeal[]>('GET', '/admin/appeals', { query }),
+        resolve: (appealId: string, body: DecisionInput) =>
+          request<{ id: string }>('POST', `/admin/appeals/${id(appealId)}/resolve`, { body }),
+      },
+      reviewAppeals: {
+        list: (query: OpenQuery = {}) =>
+          request<AdminReviewAppeal[]>('GET', '/admin/review-appeals', { query }),
+        resolve: (appealId: string, body: DecisionInput) =>
+          request<{ id: string }>('POST', `/admin/review-appeals/${id(appealId)}/resolve`, {
+            body,
+          }),
+      },
+      privacyRequests: {
+        list: (query: OpenQuery = {}) =>
+          request<AdminPrivacyRequest[]>('GET', '/admin/privacy-requests', { query }),
+        resolve: (requestId: string, body: DecisionInput) =>
+          request<{ id: string }>('POST', `/admin/privacy-requests/${id(requestId)}/resolve`, {
+            body,
+          }),
+      },
+      signUps: {
+        list: (query: PageQuery & { status?: SignUpStatus | undefined } = {}) =>
+          request<AdminSignUp[]>('GET', '/admin/sign-ups', { query }),
+        resolve: (signUpId: string, body: DecisionInput) =>
+          request<{ id: string }>('POST', `/admin/sign-ups/${id(signUpId)}/resolve`, { body }),
+      },
+      networkExceptions: {
+        list: () => request<NetworkException[]>('GET', '/admin/network-exceptions'),
+        add: (body: NetworkExceptionInput) =>
+          request<{ id: string }>('POST', '/admin/network-exceptions', { body }),
+        remove: (exceptionId: string) =>
+          request<{ id: string }>('DELETE', `/admin/network-exceptions/${id(exceptionId)}`),
+      },
+      rewards: {
+        held: (query: PageQuery = {}) =>
+          request<HeldReward[]>('GET', '/admin/rewards/held', { query }),
+        hold: (rewardId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/rewards/${id(rewardId)}/hold`, {
+            body: { reason },
+          }),
+        release: (rewardId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/rewards/${id(rewardId)}/release`, {
+            body: { reason },
+          }),
       },
       payments: {
         list: (query: PageQuery = {}) =>

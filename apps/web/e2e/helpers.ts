@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import AxeBuilder from '@axe-core/playwright';
 import { type ApiClient, createApiClient, type NeedInput } from '@dh/api/client';
 import { expect, type Page } from '@playwright/test';
 import { totpCode } from '../../../packages/core/test/helpers/totp';
@@ -80,6 +81,9 @@ export async function settled(page: Page): Promise<void> {
   await expect(page.locator('body > div[hidden][id^="S:"]')).toHaveCount(0);
 }
 
+/** Frees the memory of a tab that waits. A small computer stops tabs if there are too many. */
+export const rest = (page: Page) => page.goto('about:blank');
+
 export async function signUp(page: Page, person: Person): Promise<void> {
   await open(page, '/sign-up');
   await page.getByLabel('Name', { exact: true }).fill(person.name);
@@ -137,4 +141,31 @@ export function bootstrapAdmin(email: string): string {
     encoding: 'utf8',
     env: { ...process.env, DATABASE_URL, CONTACT_DATA_KEY },
   });
+}
+
+/** Adds a role for India to the signed-in person of the page. */
+export async function grantRole(page: Page, role: string): Promise<void> {
+  const { user } = (await (await apiOf(page)).me()).data;
+  const args = ['--import', 'tsx', '--conditions=dh-source', 'e2e/grant-role.ts'];
+  execFileSync(process.execPath, [...args, user.id, role, 'IN'], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+  });
+}
+
+/** Examines WCAG 2.2 AA and the page width in both themes. */
+export async function examine(page: Page, path: string): Promise<void> {
+  for (const colorScheme of ['light', 'dark'] as const) {
+    await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+    await open(page, path);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const { violations } = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    const found = violations.map(({ id, nodes }) => `${id}: ${nodes[0]?.html}`);
+    expect.soft(found, `${path} ${colorScheme}`).toEqual([]);
+    const extra = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect.soft(extra, `${path} has a sideways scroll`).toBeLessThanOrEqual(0);
+  }
 }

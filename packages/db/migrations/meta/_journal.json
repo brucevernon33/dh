@@ -71,6 +71,41 @@
       "when": 1798269515825,
       "tag": "0009_discovery_security",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798294368925,
+      "tag": "0010_moderation_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1798294369922,
+      "tag": "0011_moderation_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798294820638,
+      "tag": "0012_erasure",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798295255583,
+      "tag": "0013_privacy_sign_up_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798295256682,
+      "tag": "0014_privacy_sign_up_security",
+      "breakpoints": true
     }
   ]
 }

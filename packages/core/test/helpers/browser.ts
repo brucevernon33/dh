@@ -11,7 +11,7 @@ export class Browser {
   readonly #identity: Pick<Identity, 'handle'>;
   readonly #ip: string | undefined;
 
-  constructor(identity: Pick<Identity, 'handle'>, ip?: string) {
+  constructor(identity: Pick<Identity, 'handle'>, ip = '192.0.2.1') {
     this.#identity = identity;
     this.#ip = ip;
   }

@@ -4,7 +4,12 @@ import { addRole, createTestDatabase, type TestDatabase } from '@dh/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import * as admin from '../src/admin/index.ts';
 import { UnauthenticatedError } from '../src/errors.ts';
-import { createIdentity, type Identity, type IdentityOptions } from '../src/identity/index.ts';
+import {
+  createIdentity,
+  createTestNetworkCheck,
+  type Identity,
+  type IdentityOptions,
+} from '../src/identity/index.ts';
 import { Browser, ORIGIN, Outbox, PASSWORD } from './helpers/browser.ts';
 import { SoftAuthenticator } from './helpers/soft-authenticator.ts';
 import { totpCode } from './helpers/totp.ts';
@@ -24,6 +29,7 @@ const make = (rateLimit: boolean, mailer: IdentityOptions['mailer'] = outbox.mai
     secret: 'test-secret-that-is-sufficiently-long-0123456789',
     trustedOrigins: [ORIGIN],
     rateLimit,
+    network: createTestNetworkCheck(),
     mailer,
     sms: outbox.sms,
     log: (level, message, error) => logs.push(JSON.stringify([level, message, error])),

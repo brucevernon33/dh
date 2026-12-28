@@ -35,5 +35,7 @@ it('gives the user, the roles and the permissions of the actor only', async () =
     { permission: 'admin.panel.view', countryCode: 'IN' },
     { permission: 'users.read', countryCode: 'IN' },
     { permission: 'organisations.read', countryCode: 'IN' },
+    { permission: 'moderation.read', countryCode: 'IN' },
+    { permission: 'moderation.hide', countryCode: 'IN' },
   ]);
 });

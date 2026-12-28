@@ -1,7 +1,10 @@
 import type {
+  AdminSignUp,
   AuditAction,
   AuthStrength,
   CountryStatus,
+  ErasureReason,
+  ItemType,
   Need,
   NeedStatus,
   NeedType,
@@ -12,9 +15,12 @@ import type {
   PlatformRole,
   ReferralParty,
   ReferralStatus,
+  RemovalKind,
+  ReportReason,
   Reward,
   RewardType,
   Score,
+  SignUpStatus,
   UserStatus,
   VerificationStatus,
 } from '@dh/api/client';
@@ -30,8 +36,8 @@ export const roleNames: Record<PlatformRole, string> = {
 export const roleDescriptions: Record<PlatformRole, string> = {
   global_superadmin: 'Controls all countries, users and roles.',
   country_superadmin: 'Controls users, roles and settings in one country.',
-  admin: 'Reads users and organisations, suspends users and reads the audit log.',
-  moderator: 'Reads users and organisations.',
+  admin: 'Suspends users, decides appeals and sign-ups, and reads the audit log.',
+  moderator: 'Reads users and organisations. Hides needs and reviews.',
   country_developer: 'Reads the settings of one country. Sees no personal data.',
 };
 
@@ -101,10 +107,29 @@ export const auditNames: Record<AuditAction, string> = {
   'payout.requested': 'Asked for a payout',
   'payout.held': 'Put a payout on hold',
   'payout.released': 'Released a payout',
+  'reward.held': 'Put a reward on hold',
+  'reward.released': 'Released a reward',
   'price.proposed': 'Proposed a price',
   'price.approved': 'Approved a price',
   'price.cancelled': 'Cancelled a price',
   'assistant.updated': 'Changed the assistant',
+  'item.hidden': 'Hid an item',
+  'item.deleted': 'Deleted an item',
+  'item.restored': 'Restored an item',
+  'report.dismissed': 'Dismissed a report',
+  'removal.appealed': 'Appealed against a removal',
+  'appeal.resolved': 'Decided an appeal',
+  'review.appeal_resolved': 'Decided an appeal against a review',
+  'erasure.requested': 'Asked for an erasure',
+  'erasure.approved': 'Approved an erasure',
+  'item.erased': 'Erased an item',
+  'privacy.exported': 'Downloaded their data',
+  'privacy.requested': 'Made a privacy request',
+  'privacy.resolved': 'Decided a privacy request',
+  'sign_up.approved': 'Approved a sign-up',
+  'sign_up.refused': 'Refused a sign-up',
+  'network.exception_added': 'Added a network exception',
+  'network.exception_removed': 'Removed a network exception',
 };
 
 export const paymentKindNames: Record<PaymentKind, string> = {
@@ -205,7 +230,61 @@ export const placeText = (
     .filter(Boolean)
     .join(', ');
 
+export const itemTypeNames: Record<ItemType, string> = {
+  need: 'Need',
+  review: 'Review',
+  user: 'Person',
+  organisation: 'Organisation',
+};
+export const reportReasonNames: Record<ReportReason, string> = {
+  spam: 'Spam or advertising',
+  false_information: 'False information',
+  illegal: 'Illegal content',
+  hateful: 'Hateful or abusive',
+  no_consent: 'Personal data without consent',
+  fraud: 'Fraud',
+  other: 'Other',
+};
+export const removalKindNames: Record<RemovalKind, string> = {
+  hidden: 'Hidden',
+  deleted: 'Deleted',
+};
+export const erasureReasonNames: Record<ErasureReason, string> = {
+  time: '30 days after the deletion',
+  privacy: 'Privacy request',
+  illegal: 'Illegal content',
+};
+export const privacyKindNames = {
+  correct: 'Correct my data',
+  delete: 'Delete my account',
+} as const;
+export const signUpStatusNames: Record<SignUpStatus, string> = {
+  waiting: 'Waits for a check',
+  approved: 'Approved',
+  refused: 'Refused',
+};
+export const networkNames: Record<AdminSignUp['network'], string> = {
+  clear: 'No problem found',
+  blocked: 'VPN, proxy or Tor',
+  unknown: 'The check did not answer',
+};
+/** The result of a request, a report or an appeal. */
+export const decisionState = ({
+  status,
+  isAccepted,
+}: {
+  status: 'open' | 'resolved';
+  isAccepted: boolean | null;
+}) =>
+  status === 'open'
+    ? ({ name: 'Open', tone: 'warn' } as const)
+    : isAccepted
+      ? ({ name: 'Accepted', tone: 'ok' } as const)
+      : ({ name: 'Not accepted', tone: 'neutral' } as const);
+
 export const statusTone = {
+  waiting: 'warn',
+  refused: 'danger',
   active: 'ok',
   verified: 'ok',
   pending: 'warn',

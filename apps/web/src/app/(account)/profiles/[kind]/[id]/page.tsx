@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Facts, PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
+import { ReportButton } from '@/components/report-button';
 import { ReviewList } from '@/components/review-list';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { scoreText, starsText } from '@/lib/text';
@@ -14,7 +15,7 @@ export default async function ProfilePage({
   params,
   searchParams,
 }: PageProps<'/profiles/[kind]/[id]'>) {
-  await requireMe();
+  const me = await requireMe();
   const { kind, id } = await params;
   if (kind !== 'person' && kind !== 'organisation') notFound();
   const subject: Subject = { kind, id };
@@ -25,7 +26,19 @@ export default async function ProfilePage({
   const { score } = profile;
   return (
     <>
-      <PageHead title={profile.name} intro={scoreText(score)} />
+      <PageHead
+        title={profile.name}
+        intro={scoreText(score)}
+        action={
+          id === me.user.id ? null : (
+            <ReportButton
+              type={kind === 'person' ? 'user' : 'organisation'}
+              id={id}
+              name={profile.name}
+            />
+          )
+        }
+      />
       <Panel>
         <Facts
           items={[

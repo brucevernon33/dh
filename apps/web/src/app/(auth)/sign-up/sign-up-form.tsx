@@ -11,6 +11,7 @@ import { emailError, newPasswordError, text, useForm } from '@/lib/use-form';
 
 export function SignUpForm({ countries }: { countries: Country[] }) {
   const [sentTo, setSentTo] = useState<string | null>(null);
+  const [canAsk, setCanAsk] = useState(false);
   const { formProps, errors, formError, pending } = useForm({
     validate: (data) => ({
       name: text(data, 'name') ? undefined : 'Enter your name.',
@@ -29,9 +30,13 @@ export function SignUpForm({ countries }: { countries: Country[] }) {
         password: String(data.get('password')),
         countryCode: text(data, 'countryCode'),
         ageConfirmed: true,
+        ...(data.get('manualCheck') ? { manualCheck: true } : {}),
         callbackURL: '/verify-email?verified=1',
       });
-      if (result.error) return authMessage(result.error);
+      if (result.error) {
+        if (result.error.code === 'NETWORK_NOT_PERMITTED') setCanAsk(true);
+        return authMessage(result.error);
+      }
       setSentTo(email);
     },
   });
@@ -95,6 +100,12 @@ export function SignUpForm({ countries }: { countries: Country[] }) {
           label="I am 18 years old or more."
           error={errors.ageConfirmed}
         />
+        {canAsk ? (
+          <Checkbox
+            name="manualCheck"
+            label="Ask for a manual check. You can sign in after an administrator approves the account."
+          />
+        ) : null}
         <Button type="submit" pending={pending}>
           {pending ? 'Creating your account…' : 'Create account'}
         </Button>

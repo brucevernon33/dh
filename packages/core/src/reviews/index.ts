@@ -26,6 +26,7 @@ export const SCORE_TOPICS: ReadonlySet<string> = new Set([
   'dispute.opened',
   'dispute.resolved',
   'review.created',
+  'review.changed',
 ]);
 
 async function selectReviews(tx: Tx, userId: string, filter: SQL | undefined, limit = 2) {

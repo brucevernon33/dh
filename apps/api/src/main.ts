@@ -1,4 +1,12 @@
-import { assistant, createIdentity, money, safeError, search } from '@dh/core';
+import {
+  assistant,
+  createIdentity,
+  createNoNetworkCheck,
+  createTestNetworkCheck,
+  money,
+  safeError,
+  search,
+} from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
 import { closeDb, contactData, createDb } from '@dh/db';
 import { serve } from '@hono/node-server';
@@ -27,6 +35,7 @@ const identity = createIdentity({
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: env.trustedOrigins,
   rateLimit: env.rateLimit,
+  network: env.NETWORK_CHECK === 'test' ? createTestNetworkCheck() : createNoNetworkCheck(),
   mailer,
   sms: env.SMS_ADAPTER === 'console' ? consoleSms : noSms,
   log: (level, message, error) => log[level]({ error }, message),

@@ -20,7 +20,13 @@ const actor = (...roles: [PlatformRole, string | null][]): Actor => ({
 const allowed = (who: Actor, countryCode: string | null) =>
   PERMISSIONS.filter((permission) => can(who, permission, { countryCode }));
 
-const MODERATOR: Permission[] = ['admin.panel.view', 'users.read', 'organisations.read'];
+const MODERATOR: Permission[] = [
+  'admin.panel.view',
+  'users.read',
+  'organisations.read',
+  'moderation.read',
+  'moderation.hide',
+];
 const ADMIN: Permission[] = [
   ...MODERATOR,
   'users.suspend',
@@ -29,6 +35,8 @@ const ADMIN: Permission[] = [
   'disputes.resolve',
   'payments.read',
   'payments.manage',
+  'appeals.decide',
+  'sign_ups.manage',
 ];
 const sorted = (list: Permission[]) =>
   PERMISSIONS.filter((permission) => list.includes(permission));

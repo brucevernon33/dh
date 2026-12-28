@@ -19,8 +19,33 @@ export {
   listDisputes,
   resolveDispute,
 } from './disputes.ts';
+export {
+  type AdminAppeal,
+  type AdminRemoval,
+  type AdminReport,
+  type AdminReviewAppeal,
+  approveErasure,
+  dismissReport,
+  type ErasureReason,
+  listAppeals,
+  listRemovals,
+  listReports,
+  listReviewAppeals,
+  removeItem,
+  requestErasure,
+  resolveAppeal,
+  resolveReviewAppeal,
+  restoreItem,
+} from './moderation.ts';
 export { type AdminOverview, overview } from './overview.ts';
-export { holdPayout, listPayments, listPayouts, refundPayment } from './payments.ts';
+export {
+  holdPayout,
+  holdReward,
+  listHeldRewards,
+  listPayments,
+  listPayouts,
+  refundPayment,
+} from './payments.ts';
 export {
   approvePrice,
   cancelPrice,
@@ -29,6 +54,18 @@ export {
   proposePrice,
 } from './prices.ts';
 export { type AdminRole, type GrantRoleInput, grantRole, listRoles, revokeRole } from './roles.ts';
+export {
+  type AdminPrivacyRequest,
+  type AdminSignUp,
+  addNetworkException,
+  listNetworkExceptions,
+  listPrivacyRequests,
+  listSignUps,
+  type NetworkException,
+  removeNetworkException,
+  resolvePrivacyRequest,
+  resolveSignUp,
+} from './safety.ts';
 export {
   type AdminUser,
   type ListUsersInput,
