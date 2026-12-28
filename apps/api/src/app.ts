@@ -17,12 +17,15 @@ import { bodyLimit } from 'hono/body-limit';
 import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
+import { AGENT_PATH, addAgentAccess } from './agent-access.ts';
+import { addAgentRoutes } from './agent-routes.ts';
 import { createClientIp } from './client-ip.ts';
 import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
 import { addMoneyRoutes } from './money-routes.ts';
 import { addPartnerAccess, isPartnerPath, missingScopeHeader } from './partner-access.ts';
 import { addPartnerRoutes } from './partner-routes.ts';
+import { addPromotionRoutes } from './promotion-routes.ts';
 import { addReferralRoutes } from './referral-routes.ts';
 import { addRoutes } from './routes.ts';
 import { addSafetyRoutes } from './safety-routes.ts';
@@ -106,10 +109,11 @@ export function createApp(options: AppOptions) {
     const { method, path } = c.req;
     const origin = c.req.header('origin');
     const isTrusted = trustedOrigins.has(origin ?? '');
-    const needsOrigin = isPartnerPath(path)
-      ? // The server of a partner sends no origin. A browser on a different page sends one.
-        origin !== undefined
-      : !SAFE_METHODS.has(method) && !path.startsWith(WEBHOOKS);
+    const needsOrigin =
+      isPartnerPath(path) || path === AGENT_PATH
+        ? // The server of a partner or an agent sends no origin. A browser on a different page sends one.
+          origin !== undefined
+        : !SAFE_METHODS.has(method) && !path.startsWith(WEBHOOKS);
     if (needsOrigin && !isTrusted) {
       return fail(c, 'UNTRUSTED_ORIGIN', 'The origin of this request is not trusted.');
     }
@@ -150,6 +154,8 @@ export function createApp(options: AppOptions) {
     'reviews',
     'profiles',
     'partners',
+    'promotions',
+    'agent-offers',
   ];
   for (const path of [...closed, 'assistant', 'reports', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);
@@ -160,7 +166,11 @@ export function createApp(options: AppOptions) {
   addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);
   addSafetyRoutes(app, db, identity);
+  addPromotionRoutes(app, db, options);
+  addAgentRoutes(app, db, options);
   addPartnerRoutes(app, db, options);
+  // Before the partner access, which answers each other path of `/.well-known/`.
+  addAgentAccess(app, options);
   addPartnerAccess(app, options);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {

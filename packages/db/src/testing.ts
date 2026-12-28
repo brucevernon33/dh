@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { basename } from 'node:path';
 import pg from 'pg';
 import { closeDb, createDb, type Db } from './client.ts';
-import { encryptForLookup, setContactDataKey } from './contact-data.ts';
+import { encryptForLookup, encryptRandom, setContactDataKey } from './contact-data.ts';
 import { migrateDatabase } from './migrate.ts';
 import { seedDatabase } from './seed.ts';
 
@@ -216,4 +216,49 @@ export async function addPartner(
     [ownerId, values.mode ?? 'live', values.status ?? 'active'],
   );
   return (result.rows[0] as { id: string }).id;
+}
+
+/** Marks the phone number as verified. The owner of an agent needs it (rule 11.1). */
+export async function verifyPhone(database: TestDatabase, userId: string): Promise<void> {
+  await database.admin.query('update users set phone_number_verified = true where id = $1', [
+    userId,
+  ]);
+}
+
+/** As `verifyPhone`, for the database of the browser tests. */
+export async function verifyPhoneIn(suffix: string, userId: string): Promise<void> {
+  await asAdmin(urls(`${PREFIX}${suffix}`).admin, (client) =>
+    client.query('update users set phone_number_verified = true where id = $1', [userId]),
+  );
+}
+
+/** Adds an agent of a verified owner with a plan. A seller passed its test already. */
+export async function addAgent(
+  database: TestDatabase,
+  ownerId: string,
+  values: { isSeller?: boolean; endpointUrl?: string } = {},
+): Promise<string> {
+  await verifyPhone(database, ownerId);
+  const plan = await database.admin.query('select app.has_plan($1) as ok', [ownerId]);
+  if (!plan.rows[0].ok) await addPlan(database, ownerId);
+  const url = values.endpointUrl ?? (values.isSeller ? 'https://agent.example/a2a' : null);
+  const result = await database.admin.query<{ id: string }>(
+    `insert into agents (user_id, country_code, name, description, endpoint_url, secret, test_status)
+     select id, country_code, 'Agent', 'An agent', $2, $3, $4 from users where id = $1 returning id`,
+    [
+      ownerId,
+      url,
+      url && encryptRandom('agents.secret', `whsec_${Buffer.alloc(32, 1).toString('base64')}`),
+      url ? 'waiting' : 'none',
+    ],
+  );
+  const { id } = result.rows[0] as { id: string };
+  if (values.isSeller) {
+    await database.admin.query(
+      `insert into agent_tasks (agent_id, status, outcome, due_at) values ($1, 'done', 'ok', now())`,
+      [id],
+    );
+    await database.admin.query(`update agents set test_status = 'passed' where id = $1`, [id]);
+  }
+  return id;
 }

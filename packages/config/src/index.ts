@@ -57,6 +57,16 @@ export const envText = {
     SEARCH_URL: z.url({ protocol: /^https?$/ }).optional(),
     SEARCH_KEY: z.string().min(1).optional(),
   }),
+  /** The address and the secret of the market service. Without an address, Mercur gets no copy. */
+  market: () => ({
+    MARKET_URL: z.url({ protocol: /^https?$/ }).optional(),
+    MARKET_SECRET: z
+      .string()
+      .refine((text) => /^whsec_[A-Za-z0-9+/]{43}=$/.test(text), {
+        message: 'expected whsec_ and 32 bytes as base64',
+      })
+      .optional(),
+  }),
   /** The keys of the AI providers. A superadmin can select each provider that has a key. */
   aiKeys: () => {
     const key = z.string().min(1).optional();
@@ -92,3 +102,16 @@ export const isSearchSafe = (env: {
   !isPublic(env) ||
   env.SEARCH_URL === undefined ||
   (env.SEARCH_KEY !== undefined && env.SEARCH_KEY !== 'meili_local_master_key');
+
+const LOCAL_MARKET_SECRET = 'whsec_bG9jYWwtb25seS1tYXJrZXQtc2VjcmV0LTAwMDAwMDE=';
+
+/** A market needs a secret. The secret of the examples is not safe in production. */
+export const isMarketSafe = (env: {
+  NODE_ENV: string;
+  APP_URL: string;
+  MARKET_URL?: string | undefined;
+  MARKET_SECRET?: string | undefined;
+}): boolean =>
+  env.MARKET_URL === undefined ||
+  (env.MARKET_SECRET !== undefined &&
+    !(isPublic(env) && env.MARKET_SECRET === LOCAL_MARKET_SECRET));

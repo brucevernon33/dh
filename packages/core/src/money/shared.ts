@@ -101,6 +101,7 @@ export async function readPrices(tx: Tx | Db, countryCode?: string) {
       planPrice: countryPrices.planPrice,
       commissionBps: countryPrices.commissionBps,
       taxBps: countryPrices.taxBps,
+      promotionPrice: countryPrices.promotionPrice,
       freeAction: countries.freeActionEnabled,
     })
     .from(countryPrices)

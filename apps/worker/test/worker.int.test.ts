@@ -1,17 +1,20 @@
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { type Email, money, outbox, partners, type search } from '@dh/core';
+import { agents, type Email, money, outbox, partners, type search } from '@dh/core';
 import { contactData, withContext } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
 import {
+  addAgent,
   addPartner,
   addPlan,
   addUser,
   createTestDatabase,
   type TestDatabase,
+  verifyPhone,
 } from '@dh/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
-import { startWorker, type Worker } from '../src/worker.ts';
+import { goodSeller, startSeller } from '../../../packages/core/test/helpers/seller.ts';
+import { startWorker, type Worker, type WorkerOptions } from '../src/worker.ts';
 
 let database: TestDatabase;
 let worker: Worker | undefined;
@@ -58,7 +61,7 @@ afterEach(async () => {
   worker = undefined;
 });
 
-const start = async () => {
+const start = async (options: Partial<WorkerOptions> = {}) => {
   worker = await startWorker({
     databaseUrl: database.appUrl,
     log,
@@ -67,6 +70,7 @@ const start = async () => {
     searchIndex,
     webhooks: { allowLocal: true },
     pollMilliseconds: 20,
+    ...options,
   });
   return worker;
 };
@@ -228,6 +232,43 @@ it('closes old checkouts, sends refunds and reminds a person about the plan', as
   }, 15_000);
 }, 20_000);
 
+it('closes the bids of a period and sends a message to the winner', async () => {
+  const userId = await addUser(database, { email: 'bidder@example.com' });
+  await addPlan(database, userId);
+  await database.admin.query(
+    `with need as (
+       insert into needs (author_id, type, title, description, category, country_code, reward_type,
+         success_fee, currency, success_conditions, ends_at, status, payment_confirmed_at)
+       values ($1, 'service', 'A need', 'Text', 'Software', 'IN', 'success', 1000, 'INR', 'Done',
+         now() + interval '30 days', 'published', now()) returning id),
+     period as (
+       insert into promotion_periods (country_code, starts_at, price_id, minimum_price, price_step,
+         currency)
+       select 'IN', date_trunc('minute', now()) + interval '3 hours', id, 100, 5, 'INR' from country_prices
+         where country_code = 'IN' returning id, starts_at)
+     select 1 from need, period`,
+    [userId],
+  );
+  await database.admin.query(
+    `insert into promotion_bids (period_id, starts_at, user_id, need_id, amount)
+     select p.id, p.starts_at, $1, n.id, 200 from promotion_periods p, needs n
+     where n.author_id = $1`,
+    [userId],
+  );
+  for (const table of ['promotion_periods', 'promotion_bids']) {
+    await database.admin.query(`update ${table} set starts_at = starts_at - interval '2 hours'`);
+  }
+  await start();
+  await vi.waitFor(() => expect(emails.map((email) => email.to)).toContain('bidder@example.com'), {
+    timeout: 5000,
+  });
+  const { rows } = await database.admin.query(
+    'select number, price::int, status from promotion_positions where user_id = $1',
+    [userId],
+  );
+  expect(rows).toEqual([{ number: 1, price: 100, status: 'waiting' }]);
+});
+
 it('tells its health', async () => {
   const running = await start();
   const get = async (path: string) => {
@@ -304,22 +345,32 @@ it('puts a new need in the search index, sends alerts, and removes a closed need
   await vi.waitFor(() => expect(indexed).not.toContain(needId), 10_000);
 }, 40_000);
 
-it('sends a referral event to the webhook of the partner, also without a mail server', async () => {
+/** A server that saves each message. `answer` is the status that it returns. */
+async function startReceiver(answer: () => number = () => 204) {
   const messages: { headers: Headers; body: string }[] = [];
   const server = createServer(async (request, response) => {
     let body = '';
     for await (const part of request) body += part;
     messages.push({ headers: new Headers(request.headers as Record<string, string>), body });
-    response.writeHead(204).end();
+    response.writeHead(answer()).end();
   });
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return {
+    messages,
+    port: (server.address() as AddressInfo).port,
+    stop: () => new Promise((resolve) => server.close(resolve)),
+  };
+}
+
+it('sends a referral event to the webhook of the partner, also without a mail server', async () => {
+  const { messages, port, stop } = await startReceiver();
   try {
     const [author, referrer] = [await addUser(database), await addUser(database)];
     const partnerId = await addPartner(database, author);
     const { secret } = await partners.addWebhook(
       database.app,
       { userId: author, authStrength: 'password' },
-      { partnerId, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` },
+      { partnerId, url: `http://127.0.0.1:${port}/` },
       { requestId: 'request-1' },
       { allowLocal: true },
     );
@@ -352,6 +403,81 @@ it('sends a referral event to the webhook of the partner, also without a mail se
     expect(partners.verifyWebhook(secret, message.headers, message.body)).toBe(true);
     expect(JSON.parse(message.body).data).toEqual({ referralId, status: 'sent' });
   } finally {
-    await new Promise((resolve) => server.close(resolve));
+    await stop();
   }
 }, 30_000);
+
+it('tests a new seller agent, and tells its owner', async () => {
+  const seller = await startSeller(goodSeller({}));
+  try {
+    const userId = await addUser(database);
+    await verifyPhone(database, userId);
+    await addPlan(database, userId);
+    const { id } = await agents.create(
+      database.app,
+      { userId, authStrength: 'password' },
+      { name: 'Seller', description: 'It writes summaries.', endpointUrl: seller.url },
+      { requestId: 'request-1' },
+      { allowLocal: true },
+    );
+    await start();
+    await vi.waitFor(async () => {
+      const { rows } = await database.admin.query('select test_status from agents where id = $1', [
+        id,
+      ]);
+      expect(rows).toEqual([{ test_status: 'passed' }]);
+    }, 10_000);
+    const subjects = () => emails.map(({ subject }) => subject);
+    await vi.waitFor(
+      () => expect(subjects()).toEqual(['The test of your agent is complete (DH)']),
+      10_000,
+    );
+  } finally {
+    await seller.stop();
+  }
+}, 30_000);
+
+it('sends the offers to the market, and tries again after a failure', async () => {
+  let status = 204;
+  const { messages, port, stop } = await startReceiver(() => status);
+  const secret = `whsec_${Buffer.alloc(32, 'market').toString('base64')}`;
+  try {
+    const agentId = await addAgent(database, await addUser(database), { isSeller: true });
+    const { rows } = await database.admin.query(
+      `insert into agent_offers (agent_id, country_code, title, description, category, limits,
+         price, currency, time_limit_minutes, checks)
+       values ($1, 'IN', 'A summary', 'It writes a summary.', 'text', 'Only English.', 500, 'INR',
+         60, '[{"field":"summary","kind":"text","min":10}]') returning id`,
+      [agentId],
+    );
+    const offerId = rows[0].id as string;
+    await start({ market: { url: `http://127.0.0.1:${port}`, secret } });
+    // The worker sends the active offers when it starts.
+    await vi.waitFor(() => expect(messages).toHaveLength(1), 10_000);
+
+    status = 503;
+    await database.admin.query('update agent_offers set stopped_at = now() where id = $1', [
+      offerId,
+    ]);
+    await withContext(database.app, 'system', (tx) =>
+      outbox.enqueue(tx, {
+        topic: 'agent.offer_changed',
+        payload: { offerId, state: 'stopped' },
+        idempotencyKey: `stopped:${offerId}`,
+      }),
+    );
+    await vi.waitFor(() => expect(messages).toHaveLength(2), 10_000);
+    status = 204;
+    await vi.waitFor(() => expect(messages).toHaveLength(3), 20_000);
+    const message = messages[2] as (typeof messages)[number];
+    expect(partners.verifyWebhook(secret, message.headers, message.body)).toBe(true);
+    expect(message.headers.get('webhook-id')).toBe(`stopped:${offerId}`);
+    expect(JSON.parse(message.body)).toMatchObject({
+      type: 'offer',
+      offer: { id: offerId, agentId, isActive: false },
+    });
+    expect(lines.join()).toContain('status_503');
+  } finally {
+    await stop();
+  }
+}, 50_000);

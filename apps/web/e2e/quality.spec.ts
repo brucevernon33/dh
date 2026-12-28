@@ -21,6 +21,11 @@ const SIGNED_IN = [
   '/plan',
   '/payments',
   '/earnings',
+  '/promotions',
+  '/promotions/new',
+  '/agents',
+  '/agents/new',
+  '/agents/offers',
   '/searches',
   '/my-data',
   '/moderation',
@@ -44,13 +49,17 @@ test('the public pages obey the quality rules', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('the signed-in pages obey the quality rules', async ({ page }) => {
-  test.setTimeout(120_000);
-  await join(page, newPerson('Thandiwe Mokoena-Featherstonehaugh'));
-  const errors = watchErrors(page);
-  for (const path of SIGNED_IN) await examine(page, path);
-  expect(errors).toEqual([]);
-});
+// Two parts, because all pages together need more time than one test has.
+const HALF = Math.ceil(SIGNED_IN.length / 2);
+for (const [part, paths] of [SIGNED_IN.slice(0, HALF), SIGNED_IN.slice(HALF)].entries()) {
+  test(`the signed-in pages obey the quality rules, part ${part + 1}`, async ({ page }) => {
+    test.setTimeout(120_000);
+    await join(page, newPerson('Thandiwe Mokoena-Featherstonehaugh'));
+    const errors = watchErrors(page);
+    for (const path of paths) await examine(page, path);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('the pages of a referral obey the quality rules', async ({ browser, page }) => {
   test.setTimeout(240_000);

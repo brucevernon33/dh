@@ -77,6 +77,8 @@ export function checkUrl(value: string, { allowLocal = false }: AddressOptions =
   return url;
 }
 
+class TooLargeError extends Error {}
+
 type Resolve = (hostname: string) => Promise<{ address: string }[]>;
 export type SendOptions = AddressOptions & {
   resolve?: Resolve;
@@ -84,16 +86,26 @@ export type SendOptions = AddressOptions & {
   ca?: string;
 };
 
-/**
- * Sends one message and returns a short result: `ok`, or a code of the problem.
- * The code never contains the answer of the server.
- */
-export async function post(
+/** Sends one message, and does not read the answer. Returns `ok`, or a code of the problem. */
+export const post = async (
   target: string,
   headers: Record<string, string>,
   body: string,
   options: SendOptions = {},
-): Promise<string> {
+): Promise<string> => (await exchange(target, headers, body, options)).code;
+
+/**
+ * Sends one message and returns a short code: `ok`, or a code of the problem.
+ * The code never contains the answer of the server. The answer has a maximum of `maxBytes`.
+ */
+export async function exchange(
+  target: string,
+  headers: Record<string, string>,
+  body: string,
+  options: SendOptions = {},
+  maxBytes = 0,
+): Promise<{ code: string; answer: string }> {
+  const failure = (code: string) => ({ code, answer: '' });
   const { allowLocal = false, ca } = options;
   const resolve: Resolve = options.resolve ?? ((hostname) => lookup(hostname, { all: true }));
   const signal = AbortSignal.timeout(MILLISECONDS);
@@ -107,41 +119,61 @@ export async function post(
     const hostname = url.hostname.replace(/^\[|\]$/g, '');
     const addresses = await Promise.race([resolve(hostname), stopped]);
     const [first] = addresses;
-    if (!first) return 'host_not_found';
+    if (!first) return failure('host_not_found');
     if (!allowLocal && !addresses.every(({ address }) => isPublicAddress(address))) {
-      return 'address_not_permitted';
+      return failure('address_not_permitted');
     }
     const isSecure = url.protocol === 'https:';
-    const status = await new Promise<number>((done, reject) => {
-      // Connect to the address that this function examined. A second DNS answer has no effect.
-      const request = (isSecure ? httpsRequest : httpRequest)(
-        {
-          host: first.address,
-          port: url.port || (isSecure ? 443 : 80),
-          path: `${url.pathname}${url.search}`,
-          method: 'POST',
-          headers: { ...headers, host: url.host, 'content-length': Buffer.byteLength(body) },
-          ...(isSecure && isIP(hostname) === 0 && { servername: hostname }),
-          ...(ca && { ca }),
-          agent: false,
-          signal,
-        },
-        (response) => {
-          done(response.statusCode ?? 0);
-          // The content is not necessary. Node follows no redirect.
-          response.destroy();
-        },
-      );
-      request.on('error', reject);
-      request.end(body);
-    });
-    return status >= 200 && status < 300 ? 'ok' : `status_${status}`;
+    const { status, answer } = await new Promise<{ status: number; answer: string }>(
+      (done, reject) => {
+        // Connect to the address that this function examined. A second DNS answer has no effect.
+        const request = (isSecure ? httpsRequest : httpRequest)(
+          {
+            host: first.address,
+            port: url.port || (isSecure ? 443 : 80),
+            path: `${url.pathname}${url.search}`,
+            method: 'POST',
+            headers: { ...headers, host: url.host, 'content-length': Buffer.byteLength(body) },
+            ...(isSecure && isIP(hostname) === 0 && { servername: hostname }),
+            ...(ca && { ca }),
+            agent: false,
+            signal,
+          },
+          (response) => {
+            // Node follows no redirect.
+            const status = response.statusCode ?? 0;
+            if (maxBytes === 0) {
+              done({ status, answer: '' });
+              response.destroy();
+              return;
+            }
+            const chunks: Buffer[] = [];
+            let size = 0;
+            response.on('data', (chunk: Buffer) => {
+              size += chunk.length;
+              if (size > maxBytes) response.destroy(new TooLargeError());
+              else chunks.push(chunk);
+            });
+            response.on('error', reject);
+            response.on('end', () =>
+              done({ status, answer: Buffer.concat(chunks).toString('utf8') }),
+            );
+          },
+        );
+        request.on('error', reject);
+        request.end(body);
+      },
+    );
+    return { code: status >= 200 && status < 300 ? 'ok' : `status_${status}`, answer };
   } catch (error) {
-    if (signal.aborted) return 'timeout';
-    if (error instanceof ValidationError) return 'address_not_permitted';
+    if (signal.aborted) return failure('timeout');
+    if (error instanceof TooLargeError) return failure('answer_too_large');
+    if (error instanceof ValidationError) return failure('address_not_permitted');
     const code = String((error as NodeJS.ErrnoException).code ?? '');
-    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return 'host_not_found';
-    return /CERT|SSL|TLS|SELF_SIGNED/.test(code) ? 'certificate_error' : 'connection_failed';
+    if (code === 'ENOTFOUND' || code === 'EAI_AGAIN') return failure('host_not_found');
+    return failure(
+      /CERT|SSL|TLS|SELF_SIGNED/.test(code) ? 'certificate_error' : 'connection_failed',
+    );
   }
 }
 

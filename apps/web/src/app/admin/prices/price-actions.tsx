@@ -22,12 +22,16 @@ export function ProposePrice({
     if (taxBps === null || commissionBps === null) {
       throw new FormProblem('Write the tax and the commission as numbers, for example 18 or 7.5.');
     }
+    const promotion = text(data, 'promotion');
+    const promotionPrice = promotion ? parseMoney(promotion, country.currency) : undefined;
+    if (promotionPrice === null) throw new FormProblem('Write the promotion price as a number.');
     const start = text(data, 'start');
     return api.admin.prices.propose({
       countryCode: country.code,
       planPrice,
       taxBps,
       commissionBps,
+      promotionPrice,
       startsAt: start ? new Date(`${start}T00:00:00Z`).toISOString() : undefined,
       reason,
     });
@@ -64,6 +68,12 @@ export function ProposePrice({
           <Input name="commission" inputMode="decimal" />
         </Field>
       </div>
+      <Field
+        label="Promotion base price for one hour, without tax"
+        hint="Without a value, it stays the same. The demand changes the real price."
+      >
+        <Input name="promotion" inputMode="decimal" />
+      </Field>
       <Field label="Start date" hint="In UTC. Without a date, it starts after the approval.">
         <Input name="start" type="date" />
       </Field>

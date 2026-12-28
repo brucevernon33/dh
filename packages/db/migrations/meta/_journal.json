@@ -120,6 +120,34 @@
       "when": 1798333242553,
       "tag": "0016_partner_security",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798366145522,
+      "tag": "0017_promotion_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798366146975,
+      "tag": "0018_promotion_security",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1798411058228,
+      "tag": "0019_agent_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1798411059721,
+      "tag": "0020_agent_security",
+      "breakpoints": true
     }
   ]
 }

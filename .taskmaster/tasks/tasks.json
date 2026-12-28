@@ -586,10 +586,122 @@
         "description": "Mercur agent marketplace, A2A, spending rules and sponsored auctions.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Design of step 7",
+            "description": "The file docs/architecture/step-7-agents-promotions.md.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "updatedAt": "2026-12-27T10:08:29.925Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Promotion tables and security",
+            "description": "Tables, row-level security, triggers and database tests for the auctions.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T10:14:51.562Z"
+          },
+          {
+            "id": 3,
+            "title": "Promotion rules in the core",
+            "description": "Bids, close, prices, purchase, payment, refund, reversal and worker tasks.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T10:14:57.615Z"
+          },
+          {
+            "id": 4,
+            "title": "Promotion API and pages",
+            "description": "Routes, client, sponsored positions, bid page and administrator page.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T10:34:20.454Z"
+          },
+          {
+            "id": 5,
+            "title": "Agent tables and spending rules",
+            "description": "Agents, keys, offers, rules, orders and their security.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T22:40:38.480Z"
+          },
+          {
+            "id": 6,
+            "title": "Agent orders and money",
+            "description": "Budget payment, reservation, approval, checks, release, commission and return.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T22:46:42.632Z"
+          },
+          {
+            "id": 7,
+            "title": "A2A endpoint and sender",
+            "description": "Agent card, JSON-RPC endpoint, signed tasks to sellers and seller test.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T22:50:48.394Z"
+          },
+          {
+            "id": 8,
+            "title": "Mercur connection",
+            "description": "Catalogue and copies of orders in Mercur, with signed events.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-28T01:56:42.498Z"
+          },
+          {
+            "id": 9,
+            "title": "Agent API and pages",
+            "description": "Owner pages, offers, approvals, administrator page and agent scores.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T23:05:40.604Z"
+          },
+          {
+            "id": 10,
+            "title": "Final checks of step 7",
+            "description": "All suites, protection removal, review, guide and handover.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 7,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-28T02:24:23.784Z"
+          }
+        ],
+        "updatedAt": "2026-12-28T02:24:23.784Z"
       },
       {
         "id": "8",
@@ -597,10 +709,11 @@
         "description": "Load tests, security test, backup restoration, monitoring and deployment files.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T02:16:36.828Z"
       },
       {
         "id": "9",
@@ -706,9 +819,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-27T03:16:33.430Z",
+      "lastModified": "2026-12-28T02:24:23.784Z",
       "taskCount": 13,
-      "completedCount": 7,
+      "completedCount": 8,
       "tags": [
         "master"
       ]

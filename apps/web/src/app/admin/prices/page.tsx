@@ -51,7 +51,9 @@ export default async function AdminPricesPage({ searchParams }: PageProps<'/admi
                     </h2>
                     <p className="text-muted">
                       Tax {formatPercent(price.taxBps)}, commission{' '}
-                      {formatPercent(price.commissionBps)}. Starts {formatTime(price.startsAt)} UTC
+                      {formatPercent(price.commissionBps)}, promotion{' '}
+                      {formatMoney(price.promotionPrice, price.currency)} for one hour. Starts{' '}
+                      {formatTime(price.startsAt)} UTC
                     </p>
                     <p className="mt-1 [overflow-wrap:anywhere]">{price.reason}</p>
                     <p className="text-muted [overflow-wrap:anywhere]">

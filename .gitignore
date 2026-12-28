@@ -34,6 +34,8 @@ node_modules/
 # Build and test output
 dist/
 .next/
+.medusa/
+.mercur/
 .turbo/
 coverage/
 test-results/
@@ -46,3 +48,6 @@ next-env.d.ts
 
 # State of the save-state hook
 .claude/state/
+
+# Database backups
+backups/

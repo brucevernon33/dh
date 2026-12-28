@@ -267,4 +267,9 @@ export function addMoneyRoutes(
   }
 }
 
-const toPrice = ({ id: _id, freeAction: _freeAction, ...price }: money.Price) => price;
+const toPrice = ({
+  id: _id,
+  freeAction: _freeAction,
+  promotionPrice: _promotionPrice,
+  ...price
+}: money.Price) => price;

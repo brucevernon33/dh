@@ -5,7 +5,7 @@ import { can } from '../access/index.ts';
 import { record } from '../audit/index.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
-import { becomeSystem } from '../money/shared.ts';
+import { becomeSystem, readPrices } from '../money/shared.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 import { asAdmin, checkReason, inScope } from './shared.ts';
@@ -14,12 +14,15 @@ const { countries, countryPrices, users } = schema;
 
 const MAX_BPS = 5000;
 const MAX_WAIT_DAYS = 366;
+const MAX_PROMOTION_PRICE = 1_000_000_000;
 
 export type ProposePriceInput = {
   countryCode: string;
   planPrice: number;
   commissionBps: number;
   taxBps: number;
+  /** The base price of a sponsored position. No value means: the price stays the same. */
+  promotionPrice?: number | undefined;
   /** No value means: immediately after the approval. */
   startsAt?: Date | undefined;
   reason: string;
@@ -32,6 +35,7 @@ const columns = {
   planPrice: countryPrices.planPrice,
   commissionBps: countryPrices.commissionBps,
   taxBps: countryPrices.taxBps,
+  promotionPrice: countryPrices.promotionPrice,
   startsAt: countryPrices.startsAt,
   status: countryPrices.status,
   reason: countryPrices.reason,
@@ -103,7 +107,7 @@ const savePriceEvent = (
   action: 'price.proposed' | 'price.approved' | 'price.cancelled',
   price: { id: string; countryCode: string },
   meta: RequestMeta,
-  metadata: { planPrice?: number; reason?: string },
+  metadata: { planPrice?: number; promotionPrice?: number; reason?: string },
 ) =>
   record<'price.proposed' | 'price.approved' | 'price.cancelled'>(tx, {
     actorUserId: actor.userId,
@@ -134,6 +138,15 @@ export function proposePrice(
       }
     }
     await checkLimits(tx, input);
+    const promotionPrice =
+      input.promotionPrice ?? (await readPrices(tx, countryCode))[0]?.promotionPrice ?? 500;
+    if (
+      !Number.isSafeInteger(promotionPrice) ||
+      promotionPrice <= 0 ||
+      promotionPrice > MAX_PROMOTION_PRICE
+    ) {
+      throw new ValidationError('The promotion price is not correct.');
+    }
     const wait = input.startsAt ? input.startsAt.getTime() - Date.now() : 0;
     if (!(wait >= 0 && wait <= MAX_WAIT_DAYS * 86_400_000)) {
       throw new ValidationError('The start time must be in the next 12 months.');
@@ -141,6 +154,7 @@ export function proposePrice(
     const id = uuidv7();
     await savePriceEvent(tx, actor, 'price.proposed', { id, countryCode }, meta, {
       planPrice,
+      promotionPrice,
       reason,
     });
     await becomeSystem(tx);
@@ -150,6 +164,7 @@ export function proposePrice(
       planPrice,
       commissionBps,
       taxBps,
+      promotionPrice,
       startsAt: input.startsAt ?? new Date(),
       reason,
       proposedBy: actor.userId,
@@ -197,7 +212,10 @@ export function approvePrice(
     }
     // The limits possibly changed after the proposal.
     await checkLimits(tx, price);
-    await savePriceEvent(tx, actor, 'price.approved', price, meta, { planPrice: price.planPrice });
+    await savePriceEvent(tx, actor, 'price.approved', price, meta, {
+      planPrice: price.planPrice,
+      promotionPrice: price.promotionPrice,
+    });
     await setStatus(tx, price, { status: 'approved', approvedBy: actor.userId });
     return { id };
   });

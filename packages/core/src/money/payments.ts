@@ -1,8 +1,10 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
 import { and, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
+import { applyBudgetPayment, lockRule, reverseBudget } from '../agents/shared.ts';
 import { record } from '../audit/index.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../errors.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
+import { applyPromotionPayment, endPosition, lockPosition } from '../promotions/shared.ts';
 import { changeRow, lockReferral, readForDecision, saveEvent } from '../referrals/shared.ts';
 import { isUuid } from '../uuid.ts';
 import { addYear, readOwnPrice, readPlan, stopPlan } from './plans.ts';
@@ -25,19 +27,42 @@ const CHECKOUT_MINUTES = 60;
 export type Checkout = { paymentId: string; url: string };
 type NewPayment = Pick<
   typeof payments.$inferInsert,
-  'userId' | 'kind' | 'referralId' | 'priceId' | 'countryCode' | 'amount' | 'tax' | 'currency'
->;
+  | 'userId'
+  | 'kind'
+  | 'referralId'
+  | 'positionId'
+  | 'ruleId'
+  | 'priceId'
+  | 'countryCode'
+  | 'amount'
+  | 'tax'
+  | 'currency'
+> & {
+  /** No value means: 60 minutes from now. */
+  expiresAt?: Date;
+};
 
 /** Gives the open payment for this subject, or a new one. The caller holds the lock. */
-async function findOrAdd(tx: Tx, provider: PaymentProvider, values: NewPayment): Promise<Payment> {
-  const { referralId, userId, kind } = values;
+export async function findOrAdd(
+  tx: Tx,
+  provider: PaymentProvider,
+  values: NewPayment,
+): Promise<Payment> {
+  const { referralId, positionId, ruleId, userId, kind } = values;
+  const subject = referralId
+    ? eq(payments.referralId, referralId)
+    : positionId
+      ? eq(payments.positionId, positionId)
+      : ruleId
+        ? eq(payments.ruleId, ruleId)
+        : eq(payments.userId, userId);
   const [open] = await tx
     .select()
     .from(payments)
     .where(
       and(
         eq(payments.kind, kind),
-        referralId ? eq(payments.referralId, referralId) : eq(payments.userId, userId),
+        subject,
         eq(payments.status, 'pending'),
         eq(payments.provider, provider.name),
         gt(payments.expiresAt, sql`now()`),
@@ -51,14 +76,14 @@ async function findOrAdd(tx: Tx, provider: PaymentProvider, values: NewPayment):
     .values({
       ...values,
       provider: provider.name,
-      expiresAt: new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
+      expiresAt: values.expiresAt ?? new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
     })
     .returning();
   return added as Payment;
 }
 
 /** Calls the provider after the commit. A second call for one payment gives the same checkout. */
-async function openCheckout(
+export async function openCheckout(
   db: Db,
   provider: PaymentProvider,
   payment: Payment,
@@ -266,6 +291,8 @@ async function reverse(tx: Tx, payment: Payment): Promise<void> {
     ]);
   }
   await stopPlan(tx, payment.id);
+  if (payment.positionId) await endPosition(tx, payment.positionId);
+  if (payment.ruleId) await reverseBudget(tx, payment.ruleId);
   // The partner loses its share of the rewards that the platform released.
   const shared = await tx
     .select()
@@ -318,6 +345,8 @@ export async function lockPayment(tx: Tx, id: string): Promise<Payment> {
   const [first] = await read;
   if (!first) throw new NotFoundError();
   if (first.referralId) await lockReferral(tx, first.referralId);
+  else if (first.positionId) await lockPosition(tx, first.positionId);
+  else if (first.ruleId) await lockRule(tx, first.ruleId);
   else await lockPerson(tx, first.userId);
   const [payment] = await tx.select().from(payments).where(eq(payments.id, id)).for('update');
   return payment as Payment;
@@ -361,7 +390,14 @@ export async function receiveEvent(
         .set({ status: 'paid', paidAt: new Date() })
         .where(eq(payments.id, payment.id));
       if (payment.referralId) await applyRewardPayment(tx, payment, payment.referralId);
-      else await applyPlanPayment(tx, payment);
+      else if (payment.positionId) {
+        // The position ended before the money came.
+        const isApplied = await applyPromotionPayment(tx, payment);
+        if (!isApplied) await returnMoney(tx, payment, 'not_possible');
+      } else if (payment.ruleId) {
+        const isApplied = await applyBudgetPayment(tx, payment);
+        if (!isApplied) await returnMoney(tx, payment, 'not_possible');
+      } else await applyPlanPayment(tx, payment);
     }
   });
 }
@@ -387,6 +423,8 @@ export const paymentColumns = {
   id: payments.id,
   kind: payments.kind,
   referralId: payments.referralId,
+  positionId: payments.positionId,
+  ruleId: payments.ruleId,
   countryCode: payments.countryCode,
   amount: payments.amount,
   tax: payments.tax,
@@ -431,6 +469,8 @@ export async function readTestCheckout(db: Db, id: string) {
         id: payments.id,
         kind: payments.kind,
         referralId: payments.referralId,
+        positionId: payments.positionId,
+        ruleId: payments.ruleId,
         amount: payments.amount,
         tax: payments.tax,
         currency: payments.currency,

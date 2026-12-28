@@ -1,4 +1,12 @@
 export {
+  type AdminAgent,
+  type AdminAgentSale,
+  holdAgentSale,
+  listAgentSales,
+  listAgents,
+  stopAgent,
+} from './agents.ts';
+export {
   type AssistantInput,
   type AssistantSettings,
   getAssistant,
@@ -53,6 +61,14 @@ export {
   type ProposePriceInput,
   proposePrice,
 } from './prices.ts';
+export {
+  type AdminPromotion,
+  listPromotionCities,
+  listPromotions,
+  type PromotionCity,
+  removePromotion,
+  setPromotionCity,
+} from './promotions.ts';
 export { type AdminRole, type GrantRoleInput, grantRole, listRoles, revokeRole } from './roles.ts';
 export {
   type AdminPrivacyRequest,

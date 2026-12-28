@@ -5,7 +5,7 @@ import { PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
 import { requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
-import { formatDate, paymentStatusNames, statusTone } from '@/lib/text';
+import { formatDate, paymentKindNames, paymentStatusNames, statusTone } from '@/lib/text';
 
 export const metadata: Metadata = { title: 'Payments' };
 
@@ -15,7 +15,10 @@ export default async function PaymentsPage({ searchParams }: PageProps<'/payment
   const { data, nextCursor } = await (await serverApi()).payments.list({ cursor });
   return (
     <>
-      <PageHead title="Payments" intro="Your plans, the rewards that you paid, and the refunds." />
+      <PageHead
+        title="Payments"
+        intro="Your plans, promotions, the limits of your agents, the rewards that you paid, and the refunds."
+      />
       <Panel>
         {data.length === 0 ? (
           <EmptyState title="You have no payments">
@@ -25,8 +28,14 @@ export default async function PaymentsPage({ searchParams }: PageProps<'/payment
           <MoneyList
             items={data.map((payment) => ({
               id: payment.id,
-              title: payment.needTitle ?? 'Yearly plan',
-              href: payment.referralId ? `/referrals/${payment.referralId}` : '/plan',
+              title: payment.needTitle ?? paymentKindNames[payment.kind],
+              href: payment.referralId
+                ? `/referrals/${payment.referralId}`
+                : payment.kind === 'promotion'
+                  ? '/promotions'
+                  : payment.kind === 'agent_budget'
+                    ? '/agents'
+                    : '/plan',
               detail: [
                 formatDate(payment.paidAt ?? payment.createdAt),
                 payment.tax > 0

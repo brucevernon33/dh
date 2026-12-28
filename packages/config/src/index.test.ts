@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { EnvError, envText, isSearchSafe, loadEnv } from './index.ts';
+import { EnvError, envText, isMarketSafe, isSearchSafe, loadEnv } from './index.ts';
 
 describe('loadEnv', () => {
   const schema = z.object({
@@ -49,4 +49,16 @@ it.each([
   expect(isSearchSafe({ NODE_ENV: 'development', APP_URL: 'http://localhost', ...search })).toBe(
     true,
   );
+});
+
+it('a market needs a secret, and a public market needs its own', () => {
+  const local = 'whsec_bG9jYWwtb25seS1tYXJrZXQtc2VjcmV0LTAwMDAwMDE=';
+  const test = { NODE_ENV: 'development', APP_URL: 'http://localhost' };
+  const live = { NODE_ENV: 'production', APP_URL: 'https://a.example' };
+  const MARKET_URL = 'http://market:4002';
+  expect(isMarketSafe(live)).toBe(true);
+  expect(isMarketSafe({ ...test, MARKET_URL })).toBe(false);
+  expect(isMarketSafe({ ...test, MARKET_URL, MARKET_SECRET: local })).toBe(true);
+  expect(isMarketSafe({ ...live, MARKET_URL, MARKET_SECRET: local })).toBe(false);
+  expect(isMarketSafe({ ...live, MARKET_URL, MARKET_SECRET: 'whsec_other' })).toBe(true);
 });

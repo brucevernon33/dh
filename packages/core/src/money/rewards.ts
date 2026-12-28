@@ -1,11 +1,11 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
-import { and, asc, desc, eq, lt, ne, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, lt, ne, type SQL, sql } from 'drizzle-orm';
 import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { lockReferral } from '../referrals/shared.ts';
 import { addRefund, forEachId, type Payment, post, type Reward } from './shared.ts';
 
-const { disputes, needs, payments, referrals, rewards } = schema;
+const { agentOrders, disputes, needs, payments, referrals, rewards } = schema;
 
 /** A decision of a dispute has effect immediately. An open dispute stops each change. */
 const releaseIsDue = sql`case
@@ -113,10 +113,14 @@ const net = sql`${rewards.amount} - ${rewards.commission}`;
 const total = (filter: SQL) =>
   sql<number>`coalesce(sum(${net}) filter (where ${filter}), 0)`.mapWith(Number);
 
-/** The totals of the referrer in each currency, less the commission (rule 2.17). */
+const saleTotal = (filter: SQL) =>
+  sql<number>`coalesce(sum(${agentOrders.price} - ${agentOrders.commission})
+    filter (where ${filter}), 0)`.mapWith(Number);
+
+/** The totals of the person in each currency, less the commission (rules 2.17 and 11.10). */
 export function getEarnings(db: Db, identity: ActorIdentity) {
-  return withActor(db, identity, (tx) =>
-    tx
+  return withActor(db, identity, async (tx) => {
+    const earned = await tx
       .select({
         currency: rewards.currency,
         pending: total(sql`${rewards.status} = 'held' and not ${rewards.onHold}`),
@@ -126,9 +130,40 @@ export function getEarnings(db: Db, identity: ActorIdentity) {
       })
       .from(rewards)
       .where(eq(rewards.userId, identity.userId))
-      .groupBy(rewards.currency)
-      .orderBy(asc(rewards.currency)),
-  );
+      .groupBy(rewards.currency);
+    // A partner sees only its own referrals. Row-level security hides the sales from it.
+    const sold = await tx
+      .select({
+        currency: agentOrders.currency,
+        pending: saleTotal(sql`${agentOrders.status} = 'working'`),
+        available: saleTotal(
+          sql`${agentOrders.status} = 'passed' and ${agentOrders.payoutId} is null
+            and not ${agentOrders.onHold}`,
+        ),
+        onHold: saleTotal(sql`${agentOrders.payoutId} is null and ${agentOrders.onHold}`),
+        paid: saleTotal(sql`${agentOrders.payoutId} is not null`),
+      })
+      .from(agentOrders)
+      .where(
+        and(
+          eq(agentOrders.sellerUserId, identity.userId),
+          inArray(agentOrders.status, ['working', 'passed']),
+        ),
+      )
+      .groupBy(agentOrders.currency);
+    const totals = new Map<string, (typeof earned)[number]>();
+    for (const row of [...earned, ...sold]) {
+      const sum = totals.get(row.currency);
+      totals.set(row.currency, {
+        currency: row.currency,
+        pending: (sum?.pending ?? 0) + row.pending,
+        available: (sum?.available ?? 0) + row.available,
+        onHold: (sum?.onHold ?? 0) + row.onHold,
+        paid: (sum?.paid ?? 0) + row.paid,
+      });
+    }
+    return [...totals.values()].sort((a, b) => a.currency.localeCompare(b.currency));
+  });
 }
 export type Earnings = Awaited<ReturnType<typeof getEarnings>>[number];
 

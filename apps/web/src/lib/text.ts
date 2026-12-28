@@ -1,5 +1,11 @@
 import type {
   AdminSignUp,
+  AgentCheck,
+  AgentCheckKind,
+  AgentOrderStatus,
+  AgentRule,
+  AgentScore,
+  AgentTestStatus,
   AuditAction,
   AuthStrength,
   CountryStatus,
@@ -146,11 +152,31 @@ export const auditNames: Record<AuditAction, string> = {
   'partner.webhook_added': 'Added a webhook',
   'partner.webhook_stopped': 'Stopped a webhook',
   'partner.test_user_added': 'Added a test user',
+  'promotion.bid': 'Made or changed a bid',
+  'promotion.bid_cancelled': 'Cancelled a bid',
+  'promotion.bought': 'Selected a sponsored position',
+  'promotion.removed': 'Removed a promotion',
+  'promotion.city_changed': 'Changed the promotions of a city',
+  'agent.created': 'Added an agent',
+  'agent.stopped': 'Stopped an agent',
+  'agent.key_added': 'Added a key of an agent',
+  'agent.key_revoked': 'Removed a key of an agent',
+  'agent.test_requested': 'Asked for a test of an agent',
+  'agent.offer_added': 'Added an offer of an agent',
+  'agent.offer_stopped': 'Stopped an offer of an agent',
+  'agent.rule_added': 'Set the limits of an agent',
+  'agent.rule_ended': 'Stopped the spending of an agent',
+  'agent.order_approved': 'Approved an order of an agent',
+  'agent.order_refused': 'Refused an order of an agent',
+  'agent.order_held': 'Put a sale of an agent on hold',
+  'agent.order_released': 'Released a sale of an agent',
 };
 
 export const paymentKindNames: Record<PaymentKind, string> = {
   plan: 'Yearly plan',
   reward: 'Reward',
+  promotion: 'Promotion',
+  agent_budget: 'Limits of an agent',
 };
 
 export const paymentStatusNames: Record<PaymentStatus, string> = {
@@ -370,6 +396,120 @@ const timeFormat = new Intl.DateTimeFormat('en-GB', {
 export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
 /** The time is in UTC. Show "UTC" near it. */
 export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
+
+/** The time of a period in the time zone of its market, for example "Mon 4 Jan, 14:30". */
+export const formatPeriod = (iso: string, timeZone: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone,
+  }).format(new Date(iso));
+
+/** The state of a sponsored position. */
+export const positionState = ({
+  status,
+  isRemoved,
+}: {
+  status: 'waiting' | 'paid' | 'ended';
+  isRemoved: boolean;
+}) =>
+  isRemoved
+    ? ({ name: 'Removed', tone: 'danger' } as const)
+    : status === 'waiting'
+      ? ({ name: 'Waits for payment', tone: 'warn' } as const)
+      : status === 'paid'
+        ? ({ name: 'Paid', tone: 'ok' } as const)
+        : ({ name: 'Ended', tone: 'neutral' } as const);
+
+type State = { name: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' };
+
+export const agentState = ({
+  status,
+  testStatus,
+}: {
+  status: 'active' | 'stopped';
+  testStatus: AgentTestStatus;
+}): State =>
+  status === 'stopped'
+    ? { name: 'Stopped', tone: 'danger' }
+    : testStatus === 'waiting'
+      ? { name: 'In test', tone: 'warn' }
+      : testStatus === 'failed'
+        ? { name: 'Test failed', tone: 'danger' }
+        : { name: 'Active', tone: 'ok' };
+
+export const ruleState = ({ status, settledAt }: Pick<AgentRule, 'status' | 'settledAt'>): State =>
+  status === 'waiting'
+    ? { name: 'Waits for payment', tone: 'warn' }
+    : status === 'active'
+      ? { name: 'Active', tone: 'ok' }
+      : settledAt
+        ? { name: 'Ended', tone: 'neutral' }
+        : { name: 'Open orders end first', tone: 'warn' };
+
+export const agentOrderState: Record<AgentOrderStatus, State> = {
+  bid: { name: 'Bid', tone: 'warn' },
+  approval: { name: 'Waits for approval', tone: 'warn' },
+  working: { name: 'In progress', tone: 'warn' },
+  passed: { name: 'Passed', tone: 'ok' },
+  failed: { name: 'Failed', tone: 'danger' },
+  refused: { name: 'Refused', tone: 'neutral' },
+  cancelled: { name: 'Cancelled', tone: 'neutral' },
+  expired: { name: 'Too late', tone: 'neutral' },
+};
+
+const orderReasons: Record<string, string> = {
+  seller_refused: 'The seller did not accept the order.',
+  seller_stopped: 'The seller agent is stopped.',
+  owner_refused: 'The owner refused the order.',
+  rule_ended: 'The spending limits ended.',
+  payment_reversed: 'The bank took the payment back.',
+  too_late: 'The result came too late.',
+  no_answer: 'The answer came too late.',
+  result_not_correct: 'The result was not a correct JSON object, or it had contact data.',
+};
+export const orderReasonText = (reason: string) =>
+  orderReasons[reason] ??
+  (reason.startsWith('check_')
+    ? `The field "${reason.slice(6)}" of the result did not pass its check.`
+    : reason);
+
+export const agentScoreText = ({ score }: AgentScore) => scoreText({ score });
+
+export const timeLimitText = (minutes: number) => {
+  const [value, unit] =
+    minutes % 1440 === 0
+      ? [minutes / 1440, 'day']
+      : minutes % 60 === 0
+        ? [minutes / 60, 'hour']
+        : [minutes, 'minute'];
+  return `${value} ${unit}${value === 1 ? '' : 's'}`;
+};
+
+export const checkKindNames: Record<AgentCheckKind, string> = {
+  text: 'Text',
+  number: 'Number',
+  boolean: 'Yes',
+  list: 'List',
+};
+/** Describes one check, for example "summary: text, 100 characters or more". */
+export function checkText({ field, kind, min, max }: AgentCheck): string {
+  if (kind === 'boolean') return `${field}: must be true`;
+  const unit = { text: ' characters', list: ' items', number: '' }[kind];
+  const least = min ?? (kind === 'number' ? undefined : 1);
+  const limits =
+    least !== undefined && max !== undefined
+      ? `${least} to ${max}${unit}`
+      : least !== undefined
+        ? `${least}${unit} or more`
+        : max !== undefined
+          ? `${max}${unit} or less`
+          : 'each value';
+  return `${field}: ${checkKindNames[kind].toLowerCase()}, ${limits}`;
+}
 
 /** Changes a user agent into a short name, for example "Chrome on Windows". */
 export function deviceName(userAgent: string | null): string {

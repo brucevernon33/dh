@@ -36,8 +36,8 @@ const METADATA_KEYS = {
   'payout.released': ['reason'],
   'reward.held': ['reason'],
   'reward.released': ['reason'],
-  'price.proposed': ['planPrice', 'reason'],
-  'price.approved': ['planPrice'],
+  'price.proposed': ['planPrice', 'promotionPrice', 'reason'],
+  'price.approved': ['planPrice', 'promotionPrice'],
   'price.cancelled': ['reason'],
   'assistant.updated': ['provider', 'model'],
   'item.hidden': ['item', 'reason'],
@@ -69,6 +69,24 @@ const METADATA_KEYS = {
   'partner.webhook_added': [],
   'partner.webhook_stopped': [],
   'partner.test_user_added': [],
+  'promotion.bid': [],
+  'promotion.bid_cancelled': [],
+  'promotion.bought': [],
+  'promotion.removed': ['reason'],
+  'promotion.city_changed': ['isOpen', 'reason'],
+  'agent.created': [],
+  'agent.stopped': ['reason'],
+  'agent.key_added': [],
+  'agent.key_revoked': [],
+  'agent.test_requested': [],
+  'agent.offer_added': [],
+  'agent.offer_stopped': [],
+  'agent.rule_added': [],
+  'agent.rule_ended': [],
+  'agent.order_approved': [],
+  'agent.order_refused': [],
+  'agent.order_held': ['reason'],
+  'agent.order_released': ['reason'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof METADATA_KEYS;
@@ -100,7 +118,10 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'removal'
     | 'privacy_request'
     | 'network'
-    | 'partner';
+    | 'partner'
+    | 'promotion'
+    | 'agent'
+    | 'place';
   targetId: string;
   countryCode: string | null;
   requestId: string | null;

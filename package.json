@@ -17,6 +17,8 @@
     "test:e2e": "turbo run build --filter=@dh/web && pnpm --filter @dh/web test:e2e",
     "db:migrate": "pnpm --filter @dh/db migrate",
     "db:seed": "pnpm --filter @dh/db seed",
+    "market:migrate": "pnpm --filter @dh/market migrate",
+    "market:start": "pnpm --filter @dh/market start",
     "admin:bootstrap": "pnpm --filter @dh/api admin:bootstrap",
     "check": "pnpm lint && pnpm typecheck && pnpm test",
     "test:hooks": "node --test .claude/hooks/save-state.test.mjs"
