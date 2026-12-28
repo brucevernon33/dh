@@ -6,6 +6,7 @@ Last update: 2026-12-28
 
 Steps 1 to 11 are merged into `main` (PR 11, 2026-12-28). The CI job `production` passed (images, start, backup, key change, address header).
 Step 10 has the payout accounts, the automatic renewal and the SMS adapter.
+PR 12 (`step-12-checks`) passed its CI and waits for the approval of the merge.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -60,9 +61,9 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T10:24Z, event PreCompact (auto)
+- Saved: 2026-12-28T10:42Z, event Stop
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 26 of 28 done. In progress:
+- Tasks: 30 of 32 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.5 Rewards longer than the hold limit of the provider (pending)
   - 13.6 Test with the true test accounts (pending)
