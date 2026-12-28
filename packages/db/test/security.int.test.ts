@@ -70,6 +70,8 @@ const PROTECTED = [
   'credit_entries',
   'warnings',
   'country_checks',
+  'partner_reports',
+  'country_shares',
   'price_levels',
   'payout_accounts',
   'free_actions',

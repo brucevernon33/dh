@@ -1,6 +1,6 @@
-import { type Identity, partners } from '@dh/core';
+import { admin, type Identity, money, partners } from '@dh/core';
 import type { Db } from '@dh/db';
-import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
+import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { type AppEnv, wire, wirePage } from './http.ts';
 import { body, errors, many, one, requestMeta, signedIn } from './route-helpers.ts';
 import * as schemas from './schemas.ts';
@@ -196,6 +196,90 @@ export function addPartnerRoutes(
       await identity.limit('test-user', actor.userId, { max: 20, windowSeconds: HOUR });
       const partner = await partners.requireTestPartner(db, actor, id, requestMeta(c));
       return c.json({ data: await identity.addTestUser(partner) }, 201);
+    },
+  );
+
+  // The payments that a partner collects (rule 24.4).
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/partners/{id}/reports',
+      ...signedIn,
+      request: { params: schemas.idParam },
+      responses: { 200: one(z.array(schemas.partnerReport)), ...errors },
+    }),
+    async (c) => {
+      const data = await money.listPartnerReports(db, c.get('actor'), c.req.valid('param').id);
+      return c.json({ data: wire(data) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/partners/{id}/reports',
+      ...signedIn,
+      request: { params: schemas.idParam, body: body(schemas.newPartnerReport) },
+      responses: { 201: one(schemas.idOnly), ...errors },
+    }),
+    async (c) => {
+      const input = { partnerId: c.req.valid('param').id, ...c.req.valid('json') };
+      return c.json({ data: await money.sendPartnerReport(db, c.get('actor'), input) }, 201);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/admin/partners/{id}/payments',
+      ...signedIn,
+      request: { params: schemas.idParam, body: body(schemas.newPartnerPayment) },
+      responses: { 201: one(schemas.idOnly), ...errors },
+    }),
+    async (c) => {
+      const { paidOn, ...payment } = c.req.valid('json');
+      const partnerId = c.req.valid('param').id;
+      const input = { ...payment, partnerId, paidAt: new Date(paidOn) };
+      const data = await money.recordPartnerPayment(db, c.get('actor'), input, requestMeta(c));
+      return c.json({ data }, 201);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/partners/{id}/comparison',
+      ...signedIn,
+      request: { params: schemas.idParam, query: schemas.monthQuery },
+      responses: { 200: one(schemas.partnerComparison), ...errors },
+    }),
+    async (c) => {
+      const { month = new Date().toISOString().slice(0, 7) } = c.req.valid('query');
+      const input = { partnerId: c.req.valid('param').id, month };
+      const data = await money.comparePartnerReport(db, c.get('actor'), input);
+      return c.json({ data: wire(data) }, 200);
+    },
+  );
+
+  // The income of referrals between two countries (rule 25.9).
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/country-shares',
+      ...signedIn,
+      responses: { 200: one(z.array(schemas.countryShare)), ...errors },
+    }),
+    async (c) => c.json({ data: await admin.listCountryShares(db, c.get('actor')) }, 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/admin/country-shares',
+      ...signedIn,
+      request: { body: body(schemas.newCountryShare) },
+      responses: { 201: one(schemas.idOnly), ...errors },
+    }),
+    async (c) => {
+      const input = c.req.valid('json');
+      const data = await admin.setCountryShare(db, c.get('actor'), input, requestMeta(c));
+      return c.json({ data }, 201);
     },
   );
 

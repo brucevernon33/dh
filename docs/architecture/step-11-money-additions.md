@@ -30,3 +30,19 @@
 - An administrator keeps the country, or moves the account. The new price applies at the next renewal. An automatic renewal then stops, because its currency is different.
 - To move to a new country, a person confirms a phone number of that country.
 - A new country needs a calling code. Without it, there is no phone check.
+
+## Payments of a partner (rule 24.4)
+
+- A licensed partner can collect the money of a yearly plan. An administrator then records the payment on the page of the partner.
+- The reference and the partner together are unique. The amount must be the plan price with tax.
+- The ledger has the amount in `partner_payable`, because the partner owes it to the platform.
+- The owner of the partner sends a list for each month. A new list replaces the old list.
+- The administrator page compares the list with the records, and shows each difference.
+- A refund stops the plan and reverses the ledger. The platform sends no money, because the partner gives it back.
+
+## Income of two countries (rule 25.9)
+
+- The commission of a referral between two countries goes to the country of the requester.
+- A global superadmin can save the share of a contract in `country_shares`. Old rows stay.
+- Each reward uses the share that was active when the person paid.
+- The page "Income shares" is a report. The platform moves no money between countries.

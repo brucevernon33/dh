@@ -1,13 +1,15 @@
 'use client';
 
 import { PARTNER_SCOPES } from '@dh/api/client';
-import { Checkbox, Field, Input, Select, Textarea } from '@dh/ui';
+import { Button, Checkbox, Field, Input, Notice, Select, Textarea, useToast } from '@dh/ui';
+import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormProblem } from '@/components/reason-dialog';
 import { SecretDialog } from '@/components/secret-dialog';
-import { api } from '@/lib/browser-api';
+import { api, apiMessage } from '@/lib/browser-api';
+import { parseMoney } from '@/lib/money';
 import { scopeNames } from '@/lib/text';
-import { text } from '@/lib/use-form';
+import { text, useForm } from '@/lib/use-form';
 
 export function AddApplication({ partnerId }: { partnerId: string }) {
   return (
@@ -128,5 +130,48 @@ export function StopItem({
         isClient ? api.partners.stopClient(partnerId, id) : api.partners.stopWebhook(partnerId, id)
       }
     />
+  );
+}
+
+/** One payment in each line, for example "INV-104: 5.90". */
+export function SendReport({ partnerId, currency }: { partnerId: string; currency: string }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { formProps, formError, pending } = useForm({
+    validate: () => ({}),
+    submit: async (data) => {
+      const lines = [];
+      for (const line of text(data, 'lines').split('\n')) {
+        if (!line.trim()) continue;
+        const [reference = '', value = ''] = line.split(':');
+        const amount = parseMoney(value.trim(), currency);
+        if (amount === null) return `Write "${line.trim()}" as the reference and the amount.`;
+        lines.push({ reference: reference.trim(), amount });
+      }
+      try {
+        await api.partners.sendReport(partnerId, { month: text(data, 'month'), lines });
+      } catch (error) {
+        return apiMessage(error);
+      }
+      toast({ title: 'Report sent' });
+      router.refresh();
+    },
+  });
+  return (
+    <form {...formProps} className="grid gap-4">
+      {formError ? <Notice tone="danger">{formError}</Notice> : null}
+      <Field label="Month" hint="For example 2027-01. A new report replaces the old one.">
+        <Input name="month" inputMode="numeric" maxLength={7} placeholder="2027-01" />
+      </Field>
+      <Field
+        label="Payments"
+        hint={`One line for each payment: your reference, a colon, and the amount in ${currency}.`}
+      >
+        <Textarea name="lines" rows={5} placeholder="INV-104: 5.90" />
+      </Field>
+      <Button type="submit" pending={pending} className="justify-self-start">
+        {pending ? 'Sending…' : 'Send report'}
+      </Button>
+    </form>
   );
 }

@@ -741,6 +741,41 @@ export type AdminOverview = {
   countries: { total: number; active: number } | null;
 };
 
+/** A report of a partner about the payments that it collected in one month. */
+export type PartnerReport = {
+  id: string;
+  month: string;
+  currency: string;
+  payments: number;
+  total: number;
+  createdAt: IsoDateTime;
+};
+export type PartnerComparison = {
+  partnerName: string;
+  currency: string;
+  month: string;
+  /** `null`: the partner sent no report for this month. */
+  reportedAt: IsoDateTime | null;
+  recorded: number;
+  reported: number;
+  /** The number of payments that agree. */
+  equal: number;
+  differences: { reference: string; recorded: number | null; reported: number | null }[];
+};
+export type PartnerPaymentInput = {
+  email: string;
+  reference: string;
+  amount: number;
+  /** For example "2027-01-15". */
+  paidOn: string;
+};
+/** The income of referrals between two countries. The share is the part of the requester country. */
+export type CountryShare = {
+  requesterCountry: string;
+  referrerCountry: string;
+  shareBps: number;
+  totals: { currency: string; income: number; requesterPart: number }[];
+};
 export type AdminCountryCheck = {
   id: string;
   userId: string;
@@ -818,6 +853,8 @@ export const AUDIT_ACTIONS = [
   'review.created',
   'review.appealed',
   'payment.refunded',
+  'payment.recorded',
+  'country.share_changed',
   'payment.reversed',
   'plan.renewal_accepted',
   'plan.renewal_stopped',
@@ -1382,6 +1419,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<WebhookDelivery[]>('GET', `/partners/${id(partnerId)}/deliveries`, { query }),
       calls: (partnerId: string, query: PageQuery = {}) =>
         request<PartnerCall[]>('GET', `/partners/${id(partnerId)}/calls`, { query }),
+      reports: (partnerId: string) =>
+        request<PartnerReport[]>('GET', `/partners/${id(partnerId)}/reports`),
+      sendReport: (
+        partnerId: string,
+        body: { month: string; lines: { reference: string; amount: number }[] },
+      ) => request<{ id: string }>('POST', `/partners/${id(partnerId)}/reports`, { body }),
       addTestUser: (partnerId: string) =>
         request<TestUser>('POST', `/partners/${id(partnerId)}/test-users`),
     },
@@ -1731,6 +1774,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
           request<AdminPartner[]>('GET', '/admin/partners', { query }),
         decide: (partnerId: string, body: { decision: PartnerDecision; reason: string }) =>
           request<{ id: string }>('POST', `/admin/partners/${id(partnerId)}/decide`, { body }),
+        recordPayment: (partnerId: string, body: PartnerPaymentInput) =>
+          request<{ id: string }>('POST', `/admin/partners/${id(partnerId)}/payments`, { body }),
+        compare: (partnerId: string, month: string) =>
+          request<PartnerComparison>('GET', `/admin/partners/${id(partnerId)}/comparison`, {
+            query: { month },
+          }),
         decideClient: (clientId: string, decision: PartnerDecision) =>
           request<{ id: string }>('POST', `/admin/partner-clients/${id(clientId)}/decide`, {
             body: { decision },
@@ -1856,6 +1905,15 @@ export function createApiClient(options: ApiClientOptions = {}) {
       audit: {
         list: (query: ListAuditQuery = {}) =>
           request<AuditEvent[]>('GET', '/admin/audit', { query }),
+      },
+      countryShares: {
+        list: () => request<CountryShare[]>('GET', '/admin/country-shares'),
+        set: (body: {
+          requesterCountry: string;
+          referrerCountry: string;
+          shareBps: number;
+          reason: string;
+        }) => request<{ id: string }>('POST', '/admin/country-shares', { body }),
       },
       countryChecks: {
         list: (query: PageQuery & { status?: 'open' | 'resolved' | undefined } = {}) =>

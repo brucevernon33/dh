@@ -239,6 +239,13 @@
       "when": 1798448740716,
       "tag": "0033_country_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1798449242684,
+      "tag": "0034_partner_reports_shares",
+      "breakpoints": true
     }
   ]
 }

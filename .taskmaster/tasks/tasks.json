@@ -1032,10 +1032,11 @@
         "description": "Rule 2.3: a referrer sends an opportunity before a requester asks for it. Rules 5.4 to 5.6 for a named person.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T09:27:55.573Z"
       },
       {
         "id": "24",
@@ -1067,11 +1068,11 @@
         "description": "Rule 24.4: record payments that a partner collects and compare them with its reports. Rule 25.9: income share between two countries.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [],
-        "updatedAt": "2026-12-28T09:11:02.303Z"
+        "updatedAt": "2026-12-28T09:27:48.832Z"
       },
       {
         "id": "27",
@@ -1099,9 +1100,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T09:11:02.303Z",
+      "lastModified": "2026-12-28T09:27:55.578Z",
       "taskCount": 28,
-      "completedCount": 23,
+      "completedCount": 24,
       "tags": [
         "master"
       ]

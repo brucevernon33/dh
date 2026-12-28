@@ -27,6 +27,11 @@ export {
   resolveCountryCheck,
 } from './country-checks.ts';
 export {
+  type CountryShare,
+  listCountryShares,
+  setCountryShare,
+} from './country-shares.ts';
+export {
   type AdminDispute,
   type ListDisputesInput,
   listDisputes,

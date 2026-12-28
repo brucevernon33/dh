@@ -42,6 +42,8 @@ const METADATA_KEYS = {
   'dispute.resolved': ['decidedFor', 'reason'],
   'review.created': [],
   'review.appealed': [],
+  'payment.recorded': [],
+  'country.share_changed': ['referrerCountry', 'shareBps', 'reason'],
   'payment.refunded': ['reason'],
   'payment.reversed': [],
   'plan.renewal_accepted': [],

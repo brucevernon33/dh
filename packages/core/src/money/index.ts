@@ -1,5 +1,12 @@
 export { type CreditEntry, listCredits } from './credits.ts';
 export {
+  comparePartnerReport,
+  listPartnerReports,
+  type PartnerComparison,
+  recordPartnerPayment,
+  sendPartnerReport,
+} from './partner-payments.ts';
+export {
   acceptTest,
   type Checkout,
   completeTestCheckout,

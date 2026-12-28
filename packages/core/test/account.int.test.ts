@@ -27,6 +27,7 @@ it('gives the user, the roles and the permissions of the actor only', async () =
     phoneNumberVerified: false,
     countryCode: 'IN',
     status: 'active',
+    timeZone: 'Asia/Kolkata',
     twoFactorEnabled: false,
     createdAt: expect.any(Date),
   });

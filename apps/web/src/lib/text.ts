@@ -127,6 +127,8 @@ export const auditNames: Record<AuditAction, string> = {
   'dispute.resolved': 'Decided a dispute',
   'review.created': 'Wrote a review',
   'review.appealed': 'Appealed against a review',
+  'payment.recorded': 'Recorded a payment of a partner',
+  'country.share_changed': 'Changed the income share of two countries',
   'payment.refunded': 'Refunded a payment',
   'payment.reversed': 'Recorded a payment reversal',
   'plan.renewal_accepted': 'Permitted automatic renewal',

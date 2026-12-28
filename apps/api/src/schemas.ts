@@ -35,6 +35,7 @@ import {
   type ConsentView,
   type Country,
   type CountryPriceOverview,
+  type CountryShare,
   type CreditEntry,
   type Dispute,
   type DraftProposal,
@@ -64,8 +65,10 @@ import {
   PAYMENT_STATUSES,
   type Partner,
   type PartnerCall,
+  type PartnerComparison,
   type PartnerCredentials,
   type PartnerDetails,
+  type PartnerReport,
   type Payment,
   type Payout,
   type PayoutAccount,
@@ -1350,3 +1353,58 @@ export const adminAgentSale = z
     canHold: z.boolean(),
   })
   .openapi('AdminAgentSale') satisfies z.ZodType<AdminAgentSale>;
+
+const month = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
+export const monthQuery = z.strictObject({ month: month.optional() });
+export const newPartnerReport = z.strictObject({
+  month,
+  lines: z.array(z.strictObject({ reference: z.string().max(60), amount: z.int() })).max(1500),
+});
+export const newPartnerPayment = z.strictObject({
+  email: z.string().max(254),
+  reference: z.string().max(60),
+  amount: z.int(),
+  paidOn: z.iso.date(),
+});
+export const partnerReport = z
+  .object({
+    id,
+    month: z.string(),
+    currency: z.string(),
+    payments: z.int(),
+    total: money,
+    createdAt: time,
+  })
+  .openapi('PartnerReport') satisfies z.ZodType<PartnerReport>;
+export const partnerComparison = z
+  .object({
+    partnerName: z.string(),
+    currency: z.string(),
+    month: z.string(),
+    reportedAt: time.nullable(),
+    recorded: money,
+    reported: money,
+    equal: z.int(),
+    differences: z.array(
+      z.object({
+        reference: z.string(),
+        recorded: money.nullable(),
+        reported: money.nullable(),
+      }),
+    ),
+  })
+  .openapi('PartnerComparison') satisfies z.ZodType<PartnerComparison>;
+export const countryShare = z
+  .object({
+    requesterCountry: countryCode,
+    referrerCountry: countryCode,
+    shareBps: z.int(),
+    totals: z.array(z.object({ currency: z.string(), income: money, requesterPart: money })),
+  })
+  .openapi('CountryShare') satisfies z.ZodType<CountryShare>;
+export const newCountryShare = z.strictObject({
+  requesterCountry: countryCode,
+  referrerCountry: countryCode,
+  shareBps: z.int().min(0).max(10_000),
+  reason,
+});

@@ -71,7 +71,13 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
 
   await open(page, '/admin/audit');
   await expect(page.getByText('Repeated spam')).toBeVisible();
-  for (const path of ['/admin', '/admin/roles', '/admin/countries']) {
+  for (const path of [
+    '/admin',
+    '/admin/roles',
+    '/admin/country-checks',
+    '/admin/country-shares',
+    '/admin/countries',
+  ]) {
     await open(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('Something went wrong')).toHaveCount(0);

@@ -1631,6 +1631,55 @@ export const partnerShares = pgTable(
   ],
 );
 
+/** The payments that a partner collected in one month, as the partner reports them (rule 24.4). */
+export const partnerReports = pgTable(
+  'partner_reports',
+  {
+    id: id(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id),
+    countryCode: countryCode(),
+    /** For example "2027-01". The newest report of a month is the valid one. */
+    month: text('month').notNull(),
+    currency: text('currency').notNull(),
+    lines: jsonb('lines').$type<{ reference: string; amount: number }[]>().notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('partner_reports_month_idx').on(t.partnerId, t.month, t.id),
+    check('partner_reports_month', sql`${t.month} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`),
+  ],
+);
+
+/** The part of the income that the country of the requester gets (rule 25.9). The newest row is active. */
+export const countryShares = pgTable(
+  'country_shares',
+  {
+    id: id(),
+    requesterCountry: text('requester_country')
+      .notNull()
+      .references(() => countries.code),
+    referrerCountry: text('referrer_country')
+      .notNull()
+      .references(() => countries.code),
+    shareBps: integer('share_bps').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('country_shares_pair_idx').on(t.requesterCountry, t.referrerCountry, t.createdAt),
+    check('country_shares_value', sql`${t.shareBps} between 0 and 10000`),
+    check('country_shares_pair', sql`${t.requesterCountry} <> ${t.referrerCountry}`),
+  ],
+);
+
 /** An OAuth client of a partner. An administrator approves it (rule 10.7). */
 export const partnerClients = pgTable(
   'partner_clients',

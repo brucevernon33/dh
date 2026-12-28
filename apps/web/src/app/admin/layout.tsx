@@ -34,6 +34,7 @@ const sections: {
   { href: '/admin/rewards', label: 'Rewards', permission: 'payments.read' },
   { href: '/admin/payouts', label: 'Payouts', permission: 'payments.read' },
   { href: '/admin/prices', label: 'Prices', permission: 'prices.read' },
+  { href: '/admin/country-shares', label: 'Income shares', permission: 'prices.read' },
   { href: '/admin/promotions', label: 'Promotions', permission: 'moderation.read' },
   { href: '/admin/agents', label: 'Agents', permission: 'moderation.read' },
   { href: '/admin/partners', label: 'Partners', permission: 'partners.manage' },

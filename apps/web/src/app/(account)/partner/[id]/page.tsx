@@ -5,16 +5,28 @@ import Link from 'next/link';
 import { BackLink, PageHead, Panel, Section } from '@/components/page-head';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { formatMoney, formatPercent } from '@/lib/money';
-import { partnerModeNames, partnerStatusNames, scopeText, statusTone } from '@/lib/text';
-import { AddApplication, AddTestUser, AddWebhook, StopItem } from './partner-actions';
+import {
+  formatDate,
+  partnerModeNames,
+  partnerStatusNames,
+  scopeText,
+  statusTone,
+} from '@/lib/text';
+import { AddApplication, AddTestUser, AddWebhook, SendReport, StopItem } from './partner-actions';
 
 export const metadata: Metadata = { title: 'Partner' };
 
 export default async function PartnerPage({ params }: PageProps<'/partner/[id]'>) {
   await requireMe();
   const { id } = await params;
-  const partner = await orNotFound((await serverApi()).partners.get(id));
+  const api = await serverApi();
+  const partner = await orNotFound(api.partners.get(id));
   const isActive = partner.status === 'active';
+  const [{ data: reports }, { data: countries }] = await Promise.all([
+    api.partners.reports(id),
+    api.countries(),
+  ]);
+  const currency = countries.find(({ code }) => code === partner.countryCode)?.currency;
   const requestHeaders = await headers();
   const host = requestHeaders.get('x-forwarded-host') ?? requestHeaders.get('host') ?? '';
   const isLocal = /^(localhost|127\.)/.test(host);
@@ -145,6 +157,27 @@ export default async function PartnerPage({ params }: PageProps<'/partner/[id]'>
             ) : null}
           </Section>
         )}
+        {partner.mode === 'live' && isActive ? (
+          <Section
+            id="reports"
+            title="Payment reports"
+            intro="If you collect plan payments for us, send the list of each month. We compare it with our records."
+          >
+            {reports.length > 0 ? (
+              <ul className="mb-5">
+                {reports.map((report) => (
+                  <li key={report.id} className="border-line border-b py-3 last:border-0">
+                    {report.month}: {report.payments}{' '}
+                    {report.payments === 1 ? 'payment' : 'payments'},{' '}
+                    {formatMoney(report.total, report.currency)}
+                    <span className="block text-muted">Sent on {formatDate(report.createdAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {currency ? <SendReport partnerId={id} currency={currency} /> : null}
+          </Section>
+        ) : null}
         <Section
           id="connect"
           title="Connection data"
