@@ -12,21 +12,38 @@ All services operate on one Linux server with Docker. The images are also usable
 ## First start
 
 1. Get the code: `git clone <repository>`.
-2. Copy `docker/production.env.example` to `.env.production`. Give each empty password and key a new value.
-3. Run `chmod 600 .env.production` and `mkdir -p backups`.
-4. Save a copy of `CONTACT_DATA_KEY` in a different safe place. Without it, nobody can sign in and nobody can read the contact data.
-5. Build and start:
+2. Run `bash docker/setup-production.sh <domain>`. It makes `.env.production` with a new value for each secret.
+3. Save a copy of `CONTACT_DATA_KEY` and `BACKUP_KEY` in a different safe place. Without the first key, nobody can sign in and nobody can read the contact data.
+4. Put `SMTP_URL`, `MAIL_FROM` and the other keys that you have in `.env.production`.
+5. Build, test the keys, and start:
 
    ```sh
    alias dhc='docker compose -f docker-compose.production.yml --env-file .env.production'
    dhc build
+   dhc run --rm --no-deps api node dist/cli/check-keys.js
    dhc up -d --wait
    ```
 
 6. Open the domain and sign up.
 7. Make the first superadmin: `dhc exec api node dist/cli/bootstrap.js --email <email>`.
+8. Do the steps of "Settings of each country".
 
 The migrations operate before each start of the API. Caddy gets the TLS certificate automatically.
+
+## Test the keys
+
+`dhc run --rm --no-deps api node dist/cli/check-keys.js` tests the keys of `.env.production`. It sends no message and moves no money.
+
+- `ERROR`: the app cannot use this service. Correct the value or the webhook, then do the test again.
+- `WARNING`: the service is off, uses a test key, or needs an examination by you.
+- The test cannot compare `STRIPE_WEBHOOK_SECRET` and `RAZORPAY_WEBHOOK_SECRET` with the provider. Make one payment to test them.
+- Run `dhc up -d --wait` after each change of `.env.production`.
+
+## Legal texts
+
+1. Let a lawyer examine the pages `/terms`, `/privacy` and `/rules`. The text is in `apps/web/src/app/(public)`.
+2. Set the `LEGAL_*` values in `.env.production`. They replace the text in [BRACKETS].
+3. Set `LEGAL_APPROVED=yes` after the approval. Then the pages do not show "Draft".
 
 ## Update
 
@@ -86,7 +103,8 @@ Without a provider, a person sees that payments are not available. To turn payme
 | Stripe | `https://<domain>/api/v1/webhooks/payments/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.dispute.funds_withdrawn`, `payment_intent.succeeded`, `payment_intent.payment_failed` |
 | Razorpay | `https://<domain>/api/v1/webhooks/payments/razorpay` | `payment_link.paid`, `payment.dispute.lost` |
 
-- Use test keys first. Do not remove a provider while it has refunds that are not sent.
+- Use test keys first. After each change of the keys, test them (see "Test the keys").
+- Do not remove a provider while it has refunds that are not sent.
 - For payouts with Stripe, turn on Connect in its dashboard. Payouts in India and with Razorpay do not operate yet. The money stays in the account of the person.
 - A dispute about a part of a payment causes an error in the log. An administrator must examine it.
 - If a bank gives money back after a dispute, no message changes the payment. An administrator must examine it.

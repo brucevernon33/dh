@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/legal-page';
 
-export const metadata: Metadata = { title: 'Privacy policy (draft)' };
+export const metadata: Metadata = { title: 'Privacy policy' };
 
 // This text is a copy of section 29 of mvp.txt.
 const items: [string, string][] = [
@@ -38,7 +38,8 @@ export default function PrivacyPage() {
   return (
     <LegalPage
       title="Privacy policy"
-      intro="This draft explains which data the platform uses and why. Text in [BRACKETS] is not complete."
+      intro="This text explains which data the platform uses and why."
+      draftIntro="This draft explains which data the platform uses and why. Text in [BRACKETS] is not complete."
       items={items}
     />
   );

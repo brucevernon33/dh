@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/legal-page';
 
-export const metadata: Metadata = { title: 'Terms of use (draft)' };
+export const metadata: Metadata = { title: 'Terms of use' };
 
 // This text is a copy of section 28 of mvp.txt.
 const items: [string, string][] = [
@@ -39,7 +39,8 @@ export default function TermsPage() {
   return (
     <LegalPage
       title="Terms of use"
-      intro="This draft explains the agreement between you and the platform. Text in [BRACKETS] is not complete."
+      intro="This text is the agreement between you and the platform."
+      draftIntro="This draft explains the agreement between you and the platform. Text in [BRACKETS] is not complete."
       items={items}
     />
   );
