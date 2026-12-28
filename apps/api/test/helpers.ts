@@ -8,7 +8,17 @@ import { createApiClient } from '../src/client/index.ts';
 export { ORIGIN, PASSWORD };
 export type LogLine = { level: string; data: Record<string, unknown>; message: string };
 
-export function startApi(database: TestDatabase, { rateLimit = false } = {}) {
+type StartOptions = {
+  rateLimit?: boolean;
+  cacheSeconds?: number;
+  maxActiveRequests?: number;
+  metricsToken?: string;
+};
+
+export function startApi(
+  database: TestDatabase,
+  { rateLimit = false, cacheSeconds = 0, ...load }: StartOptions = {},
+) {
   const outbox = new Outbox();
   const lines: LogLine[] = [];
   const write = (level: string) => (data: object, message: string) =>
@@ -26,6 +36,8 @@ export function startApi(database: TestDatabase, { rateLimit = false } = {}) {
     log: (level, message, error) => write(level)({ error }, message),
   });
   const app = createApp({
+    ...load,
+    cacheSeconds,
     appName: 'DH',
     baseUrl: ORIGIN,
     allowLocal: false,

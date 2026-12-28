@@ -22,7 +22,7 @@ export default async function AdminAssistantPage() {
         <div className="py-5">
           <p className="mb-5 text-muted">
             {current
-              ? `${current.updatedByName ?? 'A superadmin'} changed the setting. ${formatTime(current.createdAt)} UTC`
+              ? `${current.updatedByName ?? 'A superadmin'} changed the setting. ${formatTime(current.createdAt)}`
               : 'The assistant has no setting. Thus, it is off.'}
           </p>
           <AssistantForm settings={settings} />

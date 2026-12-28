@@ -5,12 +5,13 @@ import { NavLink } from '@/components/nav-link';
 import { ThemeControl } from '@/components/theme-control';
 import { has } from '@/lib/access';
 import { requireMe } from '@/lib/api';
+import { imageAddress } from '@/lib/text';
 
 export default async function AccountLayout({ children }: { children: ReactNode }) {
   const me = await requireMe();
   return (
     <div className="atmosphere flex min-h-dvh flex-col overflow-x-clip pb-20">
-      <header className="shell flex flex-wrap items-center gap-x-2 gap-y-1 py-4">
+      <header className="shell print:hidden flex flex-wrap items-center gap-x-2 gap-y-1 py-4">
         <div className="mr-auto">
           <Brand href="/home" />
         </div>
@@ -24,7 +25,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
           {has(me, 'admin.panel.view') ? <NavLink href="/admin" label="Admin" /> : null}
         </nav>
         <ThemeControl />
-        <AccountMenu name={me.user.name} email={me.user.email} />
+        <AccountMenu name={me.user.name} email={me.user.email} image={imageAddress(me.imageId)} />
       </header>
       <main id="main" tabIndex={-1} className="shell outline-none">
         {children}

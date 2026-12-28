@@ -67,6 +67,9 @@ const app = createApp({
   trustedOrigins: env.trustedOrigins,
   trustedProxies: env.TRUSTED_PROXIES,
   log,
+  cacheSeconds: env.CACHE_SECONDS,
+  maxActiveRequests: env.MAX_ACTIVE_REQUESTS,
+  metricsToken: env.METRICS_TOKEN,
 });
 
 const server = serve({ fetch: app.fetch, port: env.API_PORT }, ({ port }) =>

@@ -133,7 +133,7 @@ export default async function AgentPage({ params }: PageProps<'/agents/[id]'>) {
                     </p>
                     <p className="text-[0.9375rem] text-muted">
                       {key.lastUsedAt
-                        ? `Last use: ${formatTime(key.lastUsedAt)} UTC`
+                        ? `Last use: ${formatTime(key.lastUsedAt)}`
                         : 'The agent did not use it.'}
                     </p>
                   </div>
@@ -205,7 +205,7 @@ function Rule({ rule }: { rule: AgentRule }) {
           ? `You approve each order above ${amount(rule.approvalAbove)}. `
           : ''}
         {rule.reserved > 0 ? `Open orders: ${amount(rule.reserved)}. ` : ''}
-        {rule.status === 'ended' ? '' : `Ends: ${formatTime(rule.endsAt)} UTC`}
+        {rule.status === 'ended' ? '' : `Ends: ${formatTime(rule.endsAt)}`}
       </p>
       {rule.status === 'ended' ? null : (
         <div className="mt-3 flex flex-wrap items-start gap-2">

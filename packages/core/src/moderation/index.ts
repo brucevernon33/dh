@@ -12,7 +12,7 @@ import { type Item, itemLabel } from './shared.ts';
 export { eraseDue } from './erase.ts';
 export type { Item, ItemType } from './shared.ts';
 
-const { appeals, removals, reports } = schema;
+const { appeals, removals, reports, warnings } = schema;
 
 export type ReportReason = (typeof schema.reportReason.enumValues)[number];
 
@@ -128,3 +128,19 @@ export async function appeal(
     throw error;
   });
 }
+
+export const listOwnWarnings = (db: Db, identity: ActorIdentity) =>
+  withActor(db, identity, (tx) =>
+    tx
+      .select({
+        id: warnings.id,
+        reason: warnings.reason,
+        isSerious: warnings.isSerious,
+        createdAt: warnings.createdAt,
+      })
+      .from(warnings)
+      .where(eq(warnings.userId, identity.userId))
+      .orderBy(desc(warnings.id))
+      .limit(50),
+  );
+export type OwnWarning = Awaited<ReturnType<typeof listOwnWarnings>>[number];

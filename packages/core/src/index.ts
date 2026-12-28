@@ -24,11 +24,13 @@ export {
   type SmsSender,
   type TextMessage,
 } from './identity/index.ts';
+export * as images from './images/index.ts';
 export type { RequestMeta } from './meta.ts';
 export * as moderation from './moderation/index.ts';
 export * as money from './money/index.ts';
 export * as needs from './needs/index.ts';
 export * as notifications from './notifications/index.ts';
+export * as opportunities from './opportunities/index.ts';
 export * as organisations from './organisations/index.ts';
 export * as outbox from './outbox/index.ts';
 export { MAX_LIMIT, type Page } from './page.ts';
@@ -39,4 +41,5 @@ export * as referrals from './referrals/index.ts';
 export * as reviews from './reviews/index.ts';
 export { type SafeError, safeError } from './safe-error.ts';
 export * as search from './search/index.ts';
+export * as trades from './trades/index.ts';
 export { uuidv7 } from './uuid.ts';

@@ -112,6 +112,7 @@ export const moderationTarget = pgEnum('moderation_target', [
   'review',
   'user',
   'organisation',
+  'opportunity',
 ]);
 export const removalKind = pgEnum('removal_kind', ['hidden', 'deleted']);
 export const reportReason = pgEnum('report_reason', [
@@ -197,6 +198,8 @@ export const countries = pgTable(
     currency: text('currency').notNull(),
     defaultLocale: text('default_locale').notNull(),
     timeZone: text('time_zone').notNull(),
+    /** The start of a phone number, for example 91. Two countries can have the same code. */
+    callingCode: text('calling_code'),
     status: countryStatus('status').notNull().default('draft'),
     /** Limits of the plan price, in the smallest unit of the currency (rule 22.6). */
     minPlanPrice: bigint('min_plan_price', { mode: 'number' }).notNull().default(500),
@@ -204,6 +207,10 @@ export const countries = pgTable(
     /** The smallest payment that the provider accepts (rule 21.3.3). */
     providerMinimum: bigint('provider_minimum', { mode: 'number' }).notNull().default(100),
     freeActionEnabled: boolean('free_action_enabled').notNull().default(true),
+    /** The public refund rules of this country (rule 24.5). */
+    refundRules: text('refund_rules'),
+    /** The name, the address and the tax number of the company that sells in this country (rule 25.3). */
+    invoiceSeller: text('invoice_seller'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -211,6 +218,8 @@ export const countries = pgTable(
       'countries_price_limits',
       sql`${t.minPlanPrice} > 0 and ${t.maxPlanPrice} >= ${t.minPlanPrice} and ${t.providerMinimum} > 0`,
     ),
+    check('countries_invoice_seller', sql`length(${t.invoiceSeller}) between 10 and 1000`),
+    check('countries_refund_rules', sql`length(${t.refundRules}) between 20 and 4000`),
     check('countries_code_format', sql`${t.code} ~ '^[A-Z]{2}$'`),
     check('countries_currency_format', sql`${t.currency} ~ '^[A-Z]{3}$'`),
   ],
@@ -258,6 +267,8 @@ export const users = pgTable(
     ageConfirmed: boolean('age_confirmed').notNull().default(false),
     status: userStatus('status').notNull().default('active'),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
+    /** The choice of the user. `null`: the time zone of the country (rule 6.7). */
+    timeZone: text('time_zone'),
     /** Only for a test user. This person sees only the test data of this partner (rule 10.17). */
     testPartnerId: uuid('test_partner_id').references((): AnyPgColumn => partners.id),
     createdAt: createdAt(),
@@ -717,6 +728,100 @@ export const consentCodes = pgTable('consent_codes', {
   createdAt: createdAt(),
 });
 
+export const opportunityStatus = pgEnum('opportunity_status', ['waiting', 'public', 'stopped']);
+export const opportunityRequestStatus = pgEnum('opportunity_request_status', [
+  'waiting',
+  'accepted',
+  'refused',
+]);
+
+/** A referrer offers an opportunity before a requester asks for it (rules 2.3 and 5.4 to 5.6). */
+export const opportunities = pgTable(
+  'opportunities',
+  {
+    id: id(),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    category: text('category').notNull(),
+    city: text('city'),
+    /** The opportunity is about a person. It is hidden until this person gives consent. */
+    namesPerson: boolean('names_person').notNull(),
+    status: opportunityStatus('status').notNull(),
+    /** The hash of the consent link. */
+    consentKey: text('consent_key').unique(),
+    consentedAt: time('consented_at'),
+    endsAt: time('ends_at').notNull(),
+    stoppedAt: time('stopped_at'),
+    /** The party that stopped it: `author`, `candidate` or `system`. */
+    stoppedBy: text('stopped_by'),
+    /** Only the trigger of `removals` changes this value. */
+    hiddenAt: time('hidden_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('opportunities_status_idx').on(t.status, t.id),
+    index('opportunities_author_idx').on(t.authorId, t.id),
+    check(
+      'opportunities_consent',
+      sql`not ${t.namesPerson} or ${t.status} <> 'public' or ${t.consentedAt} is not null`,
+    ),
+    check('opportunities_stopped', sql`(${t.status} = 'stopped') = (${t.stoppedAt} is not null)`),
+  ],
+);
+
+/** The person of an opportunity, and the code of the consent page. The row goes away at the stop. */
+export const opportunityCandidates = pgTable(
+  'opportunity_candidates',
+  {
+    opportunityId: uuid('opportunity_id')
+      .primaryKey()
+      .references(() => opportunities.id),
+    name: encryptedValue('name', 'opportunity_candidates.name').notNull(),
+    email: encryptedValue('email', 'opportunity_candidates.email').notNull(),
+    codeHash: text('code_hash'),
+    codeExpiresAt: time('code_expires_at'),
+    codeAttempts: integer('code_attempts').notNull().default(0),
+    codesSent: integer('codes_sent').notNull().default(0),
+    codesUntil: time('codes_until'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('opportunity_candidates_encrypted', sql`${t.name} ~ '^v1[.]' and ${t.email} ~ '^v1[.]'`),
+  ],
+);
+
+/** A requester asks for an opportunity with one of the published needs. */
+export const opportunityRequests = pgTable(
+  'opportunity_requests',
+  {
+    id: id(),
+    opportunityId: uuid('opportunity_id')
+      .notNull()
+      .references(() => opportunities.id),
+    needId: uuid('need_id')
+      .notNull()
+      .references(() => needs.id),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    status: opportunityRequestStatus('status').notNull().default('waiting'),
+    /** The referral that the accepted request made. */
+    referralId: uuid('referral_id').references(() => referrals.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('opportunity_requests_need_idx').on(t.opportunityId, t.needId),
+    index('opportunity_requests_person_idx').on(t.createdBy, t.createdAt),
+  ],
+);
+
 export const disputes = pgTable(
   'disputes',
   {
@@ -802,6 +907,22 @@ export const countryPrices = pgTable(
       'country_prices_second_person',
       sql`${t.status} <> 'approved' or ${t.approvedBy} is distinct from ${t.proposedBy} or ${t.proposedBy} is null`,
     ),
+  ],
+);
+
+/** The price of a country grows with its number of active paid users (rules 23.1 to 23.3). */
+export const priceLevels = pgTable(
+  'price_levels',
+  {
+    countryCode: countryCode(),
+    minPaidUsers: integer('min_paid_users').notNull(),
+    planPrice: amount('plan_price').notNull(),
+    /** The worker proposes the price of a level one time. */
+    proposedAt: time('proposed_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.countryCode, t.minPaidUsers] }),
+    check('price_levels_values', sql`${t.minPaidUsers} > 0 and ${t.planPrice} > 0`),
   ],
 );
 
@@ -905,6 +1026,45 @@ export const subscriptions = pgTable(
   ],
 );
 
+/** The number of each payment (rule 7.6). A trigger adds the row. The numbers have no gap. */
+export const invoices = pgTable(
+  'invoices',
+  {
+    paymentId: uuid('payment_id')
+      .primaryKey()
+      .references(() => payments.id),
+    countryCode: countryCode(),
+    year: integer('year').notNull(),
+    number: integer('number').notNull(),
+    /** The seller at the time of the payment. */
+    seller: text('seller'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('invoices_number_idx').on(t.countryCode, t.year, t.number)],
+);
+
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/** A profile photo or a logo (section 26). It is a small WebP copy without hidden data. */
+export const images = pgTable(
+  'images',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .unique()
+      .references(() => users.id),
+    organisationId: uuid('organisation_id')
+      .unique()
+      .references(() => organisations.id),
+    content: bytea('content').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('images_owner', sql`num_nonnulls(${t.userId}, ${t.organisationId}) = 1`),
+    check('images_size', sql`length(${t.content}) between 1 and 200000`),
+  ],
+);
+
 /** The consent of a person to an automatic renewal (rule 24.2). No value here is card data. */
 export const planRenewals = pgTable(
   'plan_renewals',
@@ -947,22 +1107,124 @@ export const payoutAccounts = pgTable(
 );
 
 /** One free post for each person, phone number and organisation (rule 21.6). */
-export const freeActions = pgTable('free_actions', {
-  userId: uuid('user_id')
-    .primaryKey()
-    .references(() => users.id),
-  needId: uuid('need_id')
-    .notNull()
-    .unique()
-    .references(() => needs.id),
-  organisationId: uuid('organisation_id')
-    .unique()
-    .references(() => organisations.id),
-  /** Keyed hashes. They stay when the account is deleted. */
-  emailKey: text('email_key').notNull().unique(),
-  phoneKey: text('phone_key').unique(),
-  createdAt: createdAt(),
-});
+/** One free need or one free referral for each new user (rule 21.6). */
+export const freeActions = pgTable(
+  'free_actions',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id),
+    needId: uuid('need_id')
+      .unique()
+      .references(() => needs.id),
+    /** The need that got the free referral. */
+    bidNeedId: uuid('bid_need_id').references(() => needs.id),
+    organisationId: uuid('organisation_id')
+      .unique()
+      .references(() => organisations.id),
+    /** Keyed hashes. They stay when the account is deleted. */
+    emailKey: text('email_key').notNull().unique(),
+    phoneKey: text('phone_key').unique(),
+    /** A serious violation removed the free action (rule 21.6.7). */
+    revokedAt: time('revoked_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('free_actions_bid_need_idx').on(t.bidNeedId),
+    check(
+      'free_actions_use',
+      sql`num_nonnulls(${t.needId}, ${t.bidNeedId}) = 1
+        or (${t.revokedAt} is not null and num_nonnulls(${t.needId}, ${t.bidNeedId}) = 0)`,
+    ),
+  ],
+);
+
+/** Platform credits (rule 14.1). One credit is one need or one referral without a plan. */
+export const creditEntries = pgTable(
+  'credit_entries',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    change: integer('change').notNull(),
+    /** An administrator gives or removes credits, and writes the reason. */
+    createdBy: uuid('created_by').references(() => users.id),
+    reason: text('reason'),
+    needId: uuid('need_id')
+      .unique()
+      .references(() => needs.id),
+    bidNeedId: uuid('bid_need_id').references(() => needs.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('credit_entries_user_idx').on(t.userId, t.id),
+    index('credit_entries_bid_need_idx').on(t.bidNeedId),
+    check(
+      'credit_entries_source',
+      sql`(${t.change} = -1 and ${t.createdBy} is null
+          and num_nonnulls(${t.needId}, ${t.bidNeedId}) = 1)
+        or (${t.change} between -1000 and 1000 and ${t.change} <> 0
+          and ${t.createdBy} is not null and ${t.reason} is not null
+          and num_nonnulls(${t.needId}, ${t.bidNeedId}) = 0)`,
+    ),
+  ],
+);
+
+/** The phone number or the payment method is from a different country (rule 21.3.6). */
+export const countryChecks = pgTable(
+  'country_checks',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** The country of the account at the time of the check. */
+    countryCode: countryCode(),
+    source: text('source').$type<'phone' | 'payment'>().notNull(),
+    /** `ZZ`: a different country that the platform does not know. */
+    foundCountry: text('found_country').notNull(),
+    decision: text('decision').$type<'keep' | 'move'>(),
+    reason: text('reason'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('country_checks_open_idx')
+      .on(t.userId, t.source)
+      .where(sql`${t.decidedAt} is null`),
+    index('country_checks_country_idx').on(t.countryCode, t.id),
+    check('country_checks_source', sql`${t.source} in ('phone', 'payment')`),
+    check('country_checks_found', sql`${t.foundCountry} ~ '^[A-Z]{2}$'`),
+    check(
+      'country_checks_decision',
+      sql`(${t.decision} is null) = (${t.decidedAt} is null)
+        and (${t.decision} is null or ${t.decision} in ('keep', 'move'))`,
+    ),
+  ],
+);
+
+/** A moderator warns a user (rule 3.4). */
+export const warnings = pgTable(
+  'warnings',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    reason: text('reason').notNull(),
+    /** The violation is serious, and the user loses the free action (rule 21.6.7). */
+    isSerious: boolean('is_serious').notNull().default(false),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('warnings_user_idx').on(t.userId, t.id)],
+);
 
 export const payouts = pgTable(
   'payouts',
@@ -1312,7 +1574,10 @@ export const removals = pgTable(
     index('removals_erasure_idx')
       .on(t.createdAt)
       .where(sql`${t.erasureApprovedBy} is not null and ${t.erasedAt} is null`),
-    check('removals_kind', sql`${t.kind} = 'deleted' or ${t.targetType} in ('need', 'review')`),
+    check(
+      'removals_kind',
+      sql`${t.kind} = 'deleted' or ${t.targetType}::text in ('need', 'review', 'opportunity')`,
+    ),
     check(
       'removals_erasure',
       sql`(${t.erasureReason} is null) = (${t.erasureRequestedBy} is null)
@@ -1461,6 +1726,55 @@ export const partnerShares = pgTable(
       sql`(${t.status} = 'approved') = (${t.approvedBy} is not null and ${t.approvedAt} is not null)
         and ${t.approvedBy} is distinct from ${t.proposedBy}`,
     ),
+  ],
+);
+
+/** The payments that a partner collected in one month, as the partner reports them (rule 24.4). */
+export const partnerReports = pgTable(
+  'partner_reports',
+  {
+    id: id(),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => partners.id),
+    countryCode: countryCode(),
+    /** For example "2027-01". The newest report of a month is the valid one. */
+    month: text('month').notNull(),
+    currency: text('currency').notNull(),
+    lines: jsonb('lines').$type<{ reference: string; amount: number }[]>().notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('partner_reports_month_idx').on(t.partnerId, t.month, t.id),
+    check('partner_reports_month', sql`${t.month} ~ '^20[0-9]{2}-(0[1-9]|1[0-2])$'`),
+  ],
+);
+
+/** The part of the income that the country of the requester gets (rule 25.9). The newest row is active. */
+export const countryShares = pgTable(
+  'country_shares',
+  {
+    id: id(),
+    requesterCountry: text('requester_country')
+      .notNull()
+      .references(() => countries.code),
+    referrerCountry: text('referrer_country')
+      .notNull()
+      .references(() => countries.code),
+    shareBps: integer('share_bps').notNull(),
+    reason: text('reason').notNull(),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('country_shares_pair_idx').on(t.requesterCountry, t.referrerCountry, t.createdAt),
+    check('country_shares_value', sql`${t.shareBps} between 0 and 10000`),
+    check('country_shares_pair', sql`${t.requesterCountry} <> ${t.referrerCountry}`),
   ],
 );
 

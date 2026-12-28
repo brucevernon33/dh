@@ -31,7 +31,7 @@ export default async function SecurityPage() {
           title="Passkeys"
           intro="Sign in with your fingerprint, face or device PIN. This is the safest method."
         >
-          <PasskeyList />
+          <PasskeyList timeZone={me.user.timeZone} />
         </Section>
         <Section
           id="authenticator"
@@ -59,14 +59,14 @@ export default async function SecurityPage() {
           title="Sessions"
           intro="These devices are signed in now. End a session that you do not know."
         >
-          <SessionList sessions={sessions} />
+          <SessionList timeZone={me.user.timeZone} sessions={sessions} />
         </Section>
         <Section
           id="connections"
           title="Connected applications"
           intro="These applications can act for you. Remove one that you do not use."
         >
-          <ConnectionList connections={connections} />
+          <ConnectionList timeZone={me.user.timeZone} connections={connections} />
         </Section>
       </Panel>
     </>

@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { buyPlan, emailCode, emailLink, join, newPerson, open, publishNeed } from './helpers';
+import {
+  buyPlan,
+  emailCode,
+  emailLink,
+  examine,
+  join,
+  newPerson,
+  open,
+  publishNeed,
+} from './helpers';
 
 test('a referral goes from the need to a confirmed success', async ({ browser, page: author }) => {
   test.setTimeout(120_000);
@@ -34,7 +43,8 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   await open(referrer, '/needs?type=service&country=IN');
   await referrer.getByRole('link', { name: title }).click();
   await referrer.getByRole('link', { name: 'Refer a person' }).click();
-  await referrer.getByRole('link', { name: 'See the plan' }).click();
+  await expect(referrer.getByText('This referral uses your one free action.')).toBeVisible();
+  await open(referrer, '/plan');
   await referrer.getByRole('button', { name: 'Buy plan' }).click();
   await referrer.getByRole('button', { name: 'Make the payment fail' }).click();
   await expect(referrer.getByText('The payment failed. You can try again.')).toBeVisible();
@@ -82,6 +92,9 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   await expect(referrer.getByText('less ₹6,000 commission')).toBeVisible();
   await open(author, '/payments');
   await expect(author.getByRole('link', { name: title })).toBeVisible();
+  await author.getByRole('link', { name: /^Invoice/ }).click();
+  await expect(author.getByRole('heading', { name: /^Invoice IN-/ })).toBeVisible();
+  await examine(author, new URL(author.url()).pathname);
 
   // Each party can write one review, and the subject can reply and appeal.
   await open(author, reviewPage);

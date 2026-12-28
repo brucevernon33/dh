@@ -26,7 +26,7 @@ const paid = z.object({
   payment_link: entity(
     z.object({ reference_id: z.uuid(), amount_paid: z.int(), currency: z.string() }),
   ),
-  payment: entity(reference),
+  payment: entity(reference.extend({ international: z.boolean().nullish() })),
 });
 const lost = z.object({
   dispute: entity(
@@ -96,7 +96,10 @@ export function createRazorpay(
       if (event === 'payment_link.paid') {
         const { payment_link, payment } = paid.parse(payload);
         const { reference_id: paymentId, amount_paid: amount, currency } = payment_link.entity;
-        return { id, type: 'paid', paymentId, chargeRef: payment.entity.id, amount, currency };
+        const { id: chargeRef, international } = payment.entity;
+        // Razorpay does not name the country of an international card.
+        const country = international ? 'ZZ' : 'IN';
+        return { id, type: 'paid', paymentId, chargeRef, amount, currency, country };
       }
       if (event === 'payment.dispute.lost') {
         const { payment_id, amount_deducted, currency } = lost.parse(payload).dispute.entity;

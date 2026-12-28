@@ -7,6 +7,9 @@ const METADATA_KEYS = {
   'user.signed_up': [],
   'user.signed_in_strong': ['authStrength'],
   'user.suspended': ['reason'],
+  'user.country_checked': ['from', 'to', 'reason'],
+  'user.warned': ['reason', 'isSerious'],
+  'user.credits_changed': ['reason', 'change'],
   'user.restored': ['reason'],
   'role.granted': ['role', 'reason'],
   'role.revoked': ['role', 'reason'],
@@ -18,6 +21,7 @@ const METADATA_KEYS = {
   'organisation.role_changed': ['from', 'to'],
   'organisation.member_removed': [],
   'organisation.budget_changed': ['monthlyBudget'],
+  'organisation.logo_changed': [],
   'organisation.check_requested': [],
   'organisation.verified': ['reason'],
   'organisation.rejected': ['reason'],
@@ -38,6 +42,8 @@ const METADATA_KEYS = {
   'dispute.resolved': ['decidedFor', 'reason'],
   'review.created': [],
   'review.appealed': [],
+  'payment.recorded': [],
+  'country.share_changed': ['referrerCountry', 'shareBps', 'reason'],
   'payment.refunded': ['reason'],
   'payment.reversed': [],
   'plan.renewal_accepted': [],
@@ -48,6 +54,8 @@ const METADATA_KEYS = {
   'payout.released': ['reason'],
   'reward.held': ['reason'],
   'reward.released': ['reason'],
+  'country.settings_changed': ['reason'],
+  'price.levels_changed': ['reason'],
   'price.proposed': ['planPrice', 'promotionPrice', 'reason'],
   'price.approved': ['planPrice', 'promotionPrice'],
   'price.cancelled': ['reason'],
@@ -133,6 +141,7 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'partner'
     | 'promotion'
     | 'agent'
+    | 'opportunity'
     | 'place';
   targetId: string;
   countryCode: string | null;

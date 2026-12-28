@@ -71,6 +71,16 @@ export const exportData = (db: Db, identity: ActorIdentity, meta: RequestMeta) =
         })
         .from(needs)
         .where(eq(needs.authorId, userId)),
+      opportunities: await tx
+        .select({
+          id: schema.opportunities.id,
+          title: schema.opportunities.title,
+          description: schema.opportunities.description,
+          status: schema.opportunities.status,
+          createdAt: schema.opportunities.createdAt,
+        })
+        .from(schema.opportunities)
+        .where(eq(schema.opportunities.authorId, userId)),
       referrals: await tx
         .select({
           id: referrals.id,

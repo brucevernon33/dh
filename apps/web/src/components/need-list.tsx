@@ -18,6 +18,7 @@ export function NeedTabs() {
       <NavLink href="/needs" label="Open needs" exact />
       <NavLink href="/needs/mine" label="Your needs" />
       <NavLink href="/searches" label="Saved searches" />
+      <NavLink href="/trades" label="Completed trades" />
     </nav>
   );
 }

@@ -99,7 +99,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/audi
           <Table label="Audit records">
             <TableHead>
               <TableRow>
-                <TableHeader>Time (UTC)</TableHeader>
+                <TableHeader>Time</TableHeader>
                 <TableHeader>Person</TableHeader>
                 <TableHeader>Action</TableHeader>
                 <TableHeader>Country</TableHeader>
@@ -112,7 +112,7 @@ export default async function AuditPage({ searchParams }: PageProps<'/admin/audi
                 return (
                   <TableRow key={event.id} className="align-top">
                     <TableCell
-                      label="Time (UTC)"
+                      label="Time"
                       className="whitespace-nowrap align-top min-[900px]:py-3"
                     >
                       <time dateTime={event.occurredAt}>{formatTime(event.occurredAt)}</time>

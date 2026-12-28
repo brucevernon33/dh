@@ -3,8 +3,10 @@ import {
   CLIENT_IP_HEADER,
   DomainError,
   type Identity,
+  images,
   type Mailer,
   type money,
+  outbox,
   partners,
   safeError,
   type search,
@@ -22,7 +24,10 @@ import { addAgentRoutes } from './agent-routes.ts';
 import { createClientIp } from './client-ip.ts';
 import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
+import { addImageRoutes } from './image-routes.ts';
+import { createMeter, createPublicCache, hasToken } from './load.ts';
 import { addMoneyRoutes } from './money-routes.ts';
+import { addOpportunityRoutes } from './opportunity-routes.ts';
 import { addOrganisationRoutes } from './organisation-routes.ts';
 import { addPartnerAccess, isPartnerPath, missingScopeHeader } from './partner-access.ts';
 import { addPartnerRoutes } from './partner-routes.ts';
@@ -53,9 +58,16 @@ export type AppOptions = {
   /** IP ranges of the proxies that can send `X-Forwarded-For`. */
   trustedProxies: string[];
   log: Log;
+  /** The time that public lists stay in the cache. 0 turns the cache off. */
+  cacheSeconds?: number;
+  /** The number of requests at one time before the API refuses less important ones. */
+  maxActiveRequests?: number;
+  /** The secret of the monitoring tool. Without it, there are no measures. */
+  metricsToken?: string | undefined;
 };
 
 const MAX_BODY_BYTES = 100 * 1024;
+const IMAGE_PATH = /^\/api\/v1\/(me\/photo|organisations\/[^/]+\/logo)$/;
 /** A provider sends no origin. Its signature proves the message. */
 const WEBHOOKS = '/api/v1/webhooks/';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -64,7 +76,10 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const logPath = (path: string) =>
   path
     .replace(/^(\/api\/auth\/reset-password)\/.+/, '$1/[token]')
-    .replace(/^(\/api\/v1\/(?:consent|links|test-checkout))\/[^/]+/, '$1/[token]')
+    .replace(
+      /^(\/api\/v1\/(?:consent|opportunity-consent|links|test-checkout))\/[^/]+/,
+      '$1/[token]',
+    )
     .slice(0, 200);
 
 export function createApp(options: AppOptions) {
@@ -88,7 +103,7 @@ export function createApp(options: AppOptions) {
     c.set('requestId', requestId);
     await next();
     c.header('x-request-id', requestId);
-    c.header('cache-control', 'no-store');
+    if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
     log.info(
       {
         requestId,
@@ -100,6 +115,8 @@ export function createApp(options: AppOptions) {
       'request',
     );
   });
+  const meter = createMeter(options.maxActiveRequests ?? 100);
+  app.use(meter.protect);
   app.use(
     secureHeaders({
       contentSecurityPolicy: { defaultSrc: ["'none'"], frameAncestors: ["'none'"] },
@@ -120,11 +137,14 @@ export function createApp(options: AppOptions) {
     }
     return next();
   });
-  app.use(
+  const limitBody = (maxSize: number) =>
     bodyLimit({
-      maxSize: MAX_BODY_BYTES,
+      maxSize,
       onError: (c) => fail(c, 'PAYLOAD_TOO_LARGE', 'The request is too large.'),
-    }),
+    });
+  const [small, forImage] = [limitBody(MAX_BODY_BYTES), limitBody(images.MAX_IMAGE_BYTES)];
+  app.use((c, next) =>
+    (c.req.method === 'PUT' && IMAGE_PATH.test(c.req.path) ? forImage : small)(c, next),
   );
 
   app.all(`${AUTH_PATH}*`, async (c) => {
@@ -137,6 +157,16 @@ export function createApp(options: AppOptions) {
     if (!SAFE_METHODS.has(c.req.method)) init.body = await c.req.arrayBuffer();
     return identity.handle(new Request(c.req.url, init));
   });
+
+  app.get('/api/metrics', async (c) => {
+    const token = options.metricsToken;
+    // The answer does not tell if the endpoint is on.
+    if (!token || !hasToken(c.req.header('authorization'), token)) {
+      return fail(c, 'NOT_FOUND', 'This endpoint does not exist.');
+    }
+    return c.text(meter.write(await outbox.readQueues(db)));
+  });
+  app.use('/api/v1/*', createPublicCache(options.cacheSeconds ?? 30));
 
   const requireSession = createMiddleware<AppEnv>(async (c, next) => {
     const session = await identity.authenticate(c.req.raw.headers);
@@ -157,6 +187,9 @@ export function createApp(options: AppOptions) {
     'partners',
     'promotions',
     'agent-offers',
+    'trades',
+    'opportunities',
+    'images',
   ];
   for (const path of [...closed, 'assistant', 'reports', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);
@@ -164,7 +197,9 @@ export function createApp(options: AppOptions) {
 
   addRoutes(app, db, identity);
   addOrganisationRoutes(app, db);
+  addImageRoutes(app, db, identity, { allowLocal: options.allowLocal });
   addReferralRoutes(app, db, options);
+  addOpportunityRoutes(app, db, options);
   addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);
   addSafetyRoutes(app, db, identity);

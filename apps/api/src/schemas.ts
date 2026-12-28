@@ -4,6 +4,7 @@ import {
   type AdminAgentSale,
   type AdminAppeal,
   type AdminCountry,
+  type AdminCountryCheck,
   type AdminDispute,
   type AdminOrganisation,
   type AdminOverview,
@@ -33,13 +34,19 @@ import {
   type Connection,
   type ConsentView,
   type Country,
+  type CountryPriceOverview,
+  type CountryShare,
+  type CreditEntry,
   type Dispute,
   type DraftProposal,
   type Earnings,
   ERASURE_REASONS,
+  type FoundLogo,
   type FundableAgent,
   type HeldReward,
+  type ImageChange,
   type Invitation,
+  type Invoice,
   ITEM_TYPES,
   type Me,
   type Member,
@@ -49,16 +56,22 @@ import {
   type NetworkException,
   type OAuthClient,
   type OpenedLink,
+  type Opportunity,
+  type OpportunityConsentView,
+  type OpportunityDetails,
   type Organisation,
   type OwnPromotions,
   type OwnRemoval,
+  type OwnWarning,
   PARTNER_SCOPES,
   PARTNER_STATUSES,
   PAYMENT_STATUSES,
   type Partner,
   type PartnerCall,
+  type PartnerComparison,
   type PartnerCredentials,
   type PartnerDetails,
+  type PartnerReport,
   type Payment,
   type Payout,
   type PayoutAccount,
@@ -87,6 +100,7 @@ import {
   type SponsoredNeed,
   type TestCheckout,
   type TestUser,
+  type Trade,
   type WebhookDelivery,
 } from './client/index.ts';
 
@@ -132,7 +146,9 @@ export const me = z
       status: userStatus,
       twoFactorEnabled: z.boolean(),
       createdAt: time,
+      timeZone: z.string(),
     }),
+    imageId: id.nullable(),
     roles: z.array(roleGrant),
     permissions: z.array(
       z.object({ permission: z.enum(PERMISSIONS), countryCode: countryCode.nullable() }),
@@ -202,6 +218,7 @@ export const organisation = z
     verificationReason: z.string().nullable(),
     status: z.enum(['active', 'suspended', 'deleted']),
     memberRole,
+    imageId: id.nullable(),
     createdAt: time,
   })
   .openapi('Organisation') satisfies z.ZodType<Organisation>;
@@ -270,8 +287,20 @@ const score = z
   .openapi('Score') satisfies z.ZodType<Score>;
 const subject = z.object({ kind: z.enum(['person', 'organisation']), id });
 export const profile = subject
-  .extend({ name: z.string(), score })
+  .extend({ name: z.string(), score, imageId: id.nullable() })
   .openapi('Profile') satisfies z.ZodType<Profile>;
+export const imageChange = z.object({ imageId: id.nullable() }) satisfies z.ZodType<ImageChange>;
+const address = z.string().min(1).max(500);
+export const websiteInput = z.strictObject({ website: address });
+export const logoCopy = z.strictObject({ kind: z.enum(['image', 'website']), address });
+export const foundLogo = z
+  .object({
+    website: z.string(),
+    preview: z.string(),
+    record: z.object({ name: z.string(), value: z.string() }),
+    isProved: z.boolean(),
+  })
+  .openapi('FoundLogo') satisfies z.ZodType<FoundLogo>;
 const fee = z.int().positive().nullable();
 export const need = z
   .object({
@@ -481,6 +510,7 @@ export const price = z
     total: money,
     taxBps: bps,
     commissionBps: bps,
+    refundRules: z.string().nullable(),
   })
   .openapi('Price') satisfies z.ZodType<Price>;
 export const plan = z
@@ -489,11 +519,26 @@ export const plan = z
     endsAt: time.nullable(),
     canPay: z.boolean(),
     freeAction: z.enum(['available', 'used', 'off']),
+    credits: z.int(),
     price: price.nullable(),
     renewal: z.object({ maxAmount: money, currency: z.string() }).nullable(),
+    higherPrice: z.object({ total: money, from: time }).nullable(),
     canRenew: z.boolean(),
   })
   .openapi('Plan') satisfies z.ZodType<Plan>;
+export const creditEntry = z
+  .object({
+    id,
+    change: z.int(),
+    reason: z.string().nullable(),
+    needTitle: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('CreditEntry') satisfies z.ZodType<CreditEntry>;
+export const ownWarning = z
+  .object({ id, reason: z.string(), isSerious: z.boolean(), createdAt: time })
+  .openapi('OwnWarning') satisfies z.ZodType<OwnWarning>;
+export const creditTotal = z.object({ credits: z.int() });
 export const checkout = z
   .object({ paymentId: id, url: z.string() })
   .openapi('Checkout') satisfies z.ZodType<Checkout>;
@@ -517,6 +562,17 @@ const paymentRow = testCheckout.extend({
 export const payment = paymentRow
   .extend({ needTitle: z.string().nullable() })
   .openapi('Payment') satisfies z.ZodType<Payment>;
+export const invoice = payment
+  .extend({
+    number: z.string(),
+    countryName: z.string(),
+    seller: z.string().nullable(),
+    buyerName: z.string(),
+    organisationName: z.string().nullable(),
+    organisationTaxNumber: z.string().nullable(),
+  })
+  .openapi('Invoice') satisfies z.ZodType<Invoice>;
+export const timeZoneChoice = z.strictObject({ timeZone: z.string().max(60).nullable() });
 export const adminPayment = paymentRow
   .extend({ userName: z.string().nullable() })
   .openapi('AdminPayment') satisfies z.ZodType<AdminPayment>;
@@ -663,6 +719,20 @@ export const privacyRequest = z
 export const adminPrivacyRequest = privacyRequest
   .extend({ userId: id, userName: z.string().nullable(), countryCode })
   .openapi('AdminPrivacyRequest') satisfies z.ZodType<AdminPrivacyRequest>;
+export const adminCountryCheck = z
+  .object({
+    id,
+    userId: id,
+    userName: z.string().nullable(),
+    countryCode,
+    source: z.enum(['phone', 'payment']),
+    foundCountry: z.string(),
+    canMove: z.boolean(),
+    decision: z.enum(['keep', 'move']).nullable(),
+    reason: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('AdminCountryCheck') satisfies z.ZodType<AdminCountryCheck>;
 export const adminSignUp = z
   .object({
     id,
@@ -957,6 +1027,49 @@ export const disputeDecision = z.strictObject({
 
 export const providerParam = z.object({ provider: z.string().max(30) });
 export const testOutcome = z.strictObject({ outcome: z.enum(['paid', 'failed']) });
+const priceLevel = z.strictObject({ minPaidUsers: z.int(), planPrice: z.int() });
+export const priceLevels = z.strictObject({ levels: z.array(priceLevel).max(20), reason });
+export const newWarning = z.strictObject({ reason, isSerious: z.boolean() });
+export const creditChange = z.strictObject({ reason, change: z.int() });
+export const countrySettings = z.strictObject({
+  minPlanPrice: z.int().optional(),
+  maxPlanPrice: z.int().optional(),
+  providerMinimum: z.int().optional(),
+  freeAction: z.boolean().optional(),
+  refundRules: z.string().max(4000).optional(),
+  invoiceSeller: z.string().max(1000).optional(),
+  reason,
+});
+export const countryPriceOverview = z
+  .object({
+    countryCode,
+    countryName: z.string(),
+    currency: z.string(),
+    status: countryStatus,
+    provider: z.string(),
+    planPrice: money.nullable(),
+    paidUsers: z.int(),
+    income: money,
+    minPlanPrice: money,
+    maxPlanPrice: money,
+    providerMinimum: money,
+    freeAction: z.boolean(),
+    refundRules: z.string().nullable(),
+    invoiceSeller: z.string().nullable(),
+    levels: z.array(z.object({ minPaidUsers: z.int(), planPrice: money, isProposed: z.boolean() })),
+  })
+  .openapi('CountryPriceOverview') satisfies z.ZodType<CountryPriceOverview>;
+export const trade = z
+  .object({
+    kind: z.enum(['referral', 'agent_sale']),
+    category: z.string(),
+    countryCode,
+    currency: z.string(),
+    lowest: money,
+    highest: money,
+    completedOn: z.string(),
+  })
+  .openapi('Trade') satisfies z.ZodType<Trade>;
 export const planCheckout = z.strictObject({ renews: z.boolean().optional() });
 export const payoutAccount = z
   .object({
@@ -1243,3 +1356,131 @@ export const adminAgentSale = z
     canHold: z.boolean(),
   })
   .openapi('AdminAgentSale') satisfies z.ZodType<AdminAgentSale>;
+
+const month = z.string().regex(/^20\d{2}-(0[1-9]|1[0-2])$/);
+export const monthQuery = z.strictObject({ month: month.optional() });
+export const newPartnerReport = z.strictObject({
+  month,
+  lines: z.array(z.strictObject({ reference: z.string().max(60), amount: z.int() })).max(1500),
+});
+export const newPartnerPayment = z.strictObject({
+  email: z.string().max(254),
+  reference: z.string().max(60),
+  amount: z.int(),
+  paidOn: z.iso.date(),
+});
+export const partnerReport = z
+  .object({
+    id,
+    month: z.string(),
+    currency: z.string(),
+    payments: z.int(),
+    total: money,
+    createdAt: time,
+  })
+  .openapi('PartnerReport') satisfies z.ZodType<PartnerReport>;
+export const partnerComparison = z
+  .object({
+    partnerName: z.string(),
+    currency: z.string(),
+    month: z.string(),
+    reportedAt: time.nullable(),
+    recorded: money,
+    reported: money,
+    equal: z.int(),
+    differences: z.array(
+      z.object({
+        reference: z.string(),
+        recorded: money.nullable(),
+        reported: money.nullable(),
+      }),
+    ),
+  })
+  .openapi('PartnerComparison') satisfies z.ZodType<PartnerComparison>;
+export const countryShare = z
+  .object({
+    requesterCountry: countryCode,
+    referrerCountry: countryCode,
+    shareBps: z.int(),
+    totals: z.array(z.object({ currency: z.string(), income: money, requesterPart: money })),
+  })
+  .openapi('CountryShare') satisfies z.ZodType<CountryShare>;
+export const newCountryShare = z.strictObject({
+  requesterCountry: countryCode,
+  referrerCountry: countryCode,
+  shareBps: z.int().min(0).max(10_000),
+  reason,
+});
+
+const opportunityStatus = z.enum(['waiting', 'public', 'stopped']);
+const opportunityFields = {
+  id,
+  author: z.object({ id, name: z.string() }),
+  countryCode,
+  title: z.string(),
+  description: z.string(),
+  category: z.string(),
+  city: z.string().nullable(),
+  namesPerson: z.boolean(),
+  status: opportunityStatus,
+  stoppedBy: z.string().nullable(),
+  endsAt: time,
+  createdAt: time,
+  isAuthor: z.boolean(),
+  isHidden: z.boolean(),
+  permissions: z.object({ stop: z.boolean(), request: z.boolean() }),
+};
+export const opportunity = z
+  .object(opportunityFields)
+  .openapi('Opportunity') satisfies z.ZodType<Opportunity>;
+export const opportunityDetails = z
+  .object({
+    ...opportunityFields,
+    requests: z.array(
+      z.object({
+        id,
+        needId: id,
+        needTitle: z.string().nullable(),
+        status: z.enum(['waiting', 'accepted', 'refused']),
+        referralId: id.nullable(),
+        createdAt: time,
+      }),
+    ),
+  })
+  .openapi('OpportunityDetails') satisfies z.ZodType<OpportunityDetails>;
+export const opportunitiesQuery = pageQuery.extend({ countryCode: countryCode.optional() });
+export const openNeed = z.object({ id, title: z.string() });
+const opportunityPerson = z
+  .strictObject({ name: z.string().max(200), email: z.string().max(254) })
+  .nullable()
+  .optional();
+export const newOpportunity = z.strictObject({
+  title: text,
+  description: text,
+  category: text,
+  city: text.nullable().optional(),
+  endsAt: z.iso.datetime(),
+  person: opportunityPerson,
+  permissionConfirmed: z.boolean().optional(),
+});
+export const opportunityRequest = z.strictObject({ needId: z.string() });
+export const requestParams = z.object({ id: z.string(), requestId: z.string() });
+export const opportunityAnswer = z.strictObject({
+  accept: z.boolean(),
+  person: opportunityPerson,
+  note: text.nullable().optional(),
+  permissionConfirmed: z.boolean().optional(),
+});
+export const answeredRequest = z.object({ referralId: id.nullable() });
+export const opportunityConsentView = z
+  .object({
+    status: opportunityStatus,
+    title: z.string(),
+    description: z.string(),
+    authorName: z.string(),
+    maskedEmail: z.string(),
+    consentRemoved: z.boolean(),
+    endsAt: time,
+    actions: z.array(consentDecision),
+  })
+  .openapi('OpportunityConsentView') satisfies z.ZodType<OpportunityConsentView>;

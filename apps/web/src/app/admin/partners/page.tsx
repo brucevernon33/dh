@@ -1,6 +1,7 @@
 import { PARTNER_STATUSES } from '@dh/api/client';
 import { Badge, EmptyState } from '@dh/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { adminGate } from '@/components/admin-gate';
 import { AdminHead, DataPanel } from '@/components/admin-parts';
 import { NavLink } from '@/components/nav-link';
@@ -66,9 +67,14 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<'/ad
                     </p>
                     <p className="text-muted">
                       {partner.ownerName ? `Owner: ${partner.ownerName}. ` : ''}
-                      Asked {formatTime(partner.createdAt)} UTC. Share:{' '}
+                      Asked {formatTime(partner.createdAt)}. Share:{' '}
                       {formatPercent(partner.shareBps)} of the commission
                     </p>
+                    {partner.mode === 'live' && partner.status === 'active' ? (
+                      <Link href={`/admin/partners/${partner.id}`} className="text-link">
+                        Payments of {partner.name}
+                      </Link>
+                    ) : null}
                     {partner.decision ? (
                       <p className="mt-1 [overflow-wrap:anywhere]">{partner.decision}</p>
                     ) : null}

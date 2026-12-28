@@ -6,18 +6,42 @@ import { requireMe, serverApi } from '@/lib/api';
 import { formatDate, itemTypeNames, removalKindNames } from '@/lib/text';
 import { AppealAction } from './appeal-action';
 
-export const metadata: Metadata = { title: 'Removed items' };
+export const metadata: Metadata = { title: 'Moderation' };
 
 export default async function ModerationPage({ searchParams }: PageProps<'/moderation'>) {
   await requireMe();
   const cursor = one((await searchParams).cursor);
-  const { data, nextCursor } = await (await serverApi()).removals.list({ cursor });
+  const api = await serverApi();
+  const [{ data, nextCursor }, { data: warnings }] = await Promise.all([
+    api.removals.list({ cursor }),
+    api.warnings(),
+  ]);
   return (
     <>
       <PageHead
-        title="Removed items"
-        intro="These are your items that a moderator hid or deleted. You can appeal one time for each item."
+        title="Moderation"
+        intro="These are your warnings, and your items that a moderator hid or deleted. You can appeal one time for each item."
       />
+      {warnings.length > 0 ? (
+        <section aria-labelledby="warnings" className="mb-10">
+          <h2 id="warnings" className="mb-4 text-3xl">
+            Warnings
+          </h2>
+          <Panel>
+            <ul className="px-5 sm:px-8">
+              {warnings.map((warning) => (
+                <li key={warning.id} className="border-line border-t py-5 first:border-0">
+                  <p className="[overflow-wrap:anywhere]">{warning.reason}</p>
+                  <p className="mt-1 text-muted">
+                    {formatDate(warning.createdAt)}
+                    {warning.isSerious ? '. You also lost the free action.' : ''}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          </Panel>
+        </section>
+      ) : null}
       <Panel>
         {data.length === 0 ? (
           <EmptyState title="No removed items">

@@ -38,6 +38,7 @@ it('sells a plan through the checkout, and an administrator refunds it', async (
     status: 'none',
     canPay: true,
     freeAction: 'available',
+    credits: 0,
   });
   const { data: checkout } = await buyer.client.plan.checkout();
   const visitor = api.person().client;
@@ -74,6 +75,24 @@ it('accepts a webhook without an origin, but not without a correct signature', a
   expect((await webhook(signed.body, signed.headers)).status).toBe(200);
   expect((await webhook(signed.body, signed.headers)).status).toBe(200);
   expect((await buyer.client.plan.get()).data.status).toBe('active');
+});
+
+it('saves a photo of less than 2 MB, and lets the browser ask for changes', async () => {
+  const { client } = await api.member();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const { data } = await client.photo.set(new Blob([png], { type: 'image/png' }));
+  expect((await client.me()).data.imageId).toBe(data.imageId);
+  await expect(
+    client.photo.set(new Blob([Buffer.alloc(2 * 1024 * 1024 + 1)], { type: 'image/png' })),
+  ).rejects.toMatchObject({ status: 413 });
+  await expect(client.photo.set(new Blob(['text'], { type: 'image/png' }))).rejects.toMatchObject({
+    code: 'VALIDATION_FAILED',
+  });
+  await client.photo.remove();
+  expect((await client.me()).data.imageId).toBeNull();
 });
 
 it('renews a plan only with the consent of the person', async () => {

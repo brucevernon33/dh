@@ -1,5 +1,6 @@
 import { Badge, EmptyState } from '@dh/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { MoneyList } from '@/components/money-list';
 import { PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
@@ -49,9 +50,18 @@ export default async function PaymentsPage({ searchParams }: PageProps<'/payment
                 .join(', '),
               amount: formatMoney(payment.amount, payment.currency),
               badge: (
-                <Badge tone={statusTone[payment.status]}>
-                  {paymentStatusNames[payment.status]}
-                </Badge>
+                <>
+                  <Badge tone={statusTone[payment.status]}>
+                    {paymentStatusNames[payment.status]}
+                  </Badge>
+                  <Link href={`/payments/${payment.id}`} className="text-link">
+                    Invoice
+                    <span className="sr-only">
+                      {' '}
+                      of {formatDate(payment.paidAt ?? payment.createdAt)}
+                    </span>
+                  </Link>
+                </>
               ),
             }))}
           />

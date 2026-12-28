@@ -5,11 +5,12 @@ import { endRule } from '../agents/shared.ts';
 import { record } from '../audit/index.ts';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
+import { PARTNER_PROVIDER } from '../money/partner-payments.ts';
 import { lockPayment, paymentColumns } from '../money/payments.ts';
 import { payoutColumns } from '../money/payouts.ts';
 import { stopPlan } from '../money/plans.ts';
 import { refundReward } from '../money/rewards.ts';
-import { addRefund, becomeSystem } from '../money/shared.ts';
+import { addRefund, becomeSystem, post } from '../money/shared.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { lockPosition, refundPromotion } from '../promotions/shared.ts';
 import { isUuid } from '../uuid.ts';
@@ -74,6 +75,17 @@ export function refundPayment(
       const { amount, tax } = payment;
       await tx.update(payments).set({ status: 'refunded' }).where(eq(payments.id, payment.id));
       await stopPlan(tx, payment.id);
+      if (payment.provider === PARTNER_PROVIDER) {
+        // The partner has the money and gives it back. The platform sends nothing (rule 24.4).
+        const { countryCode, currency, providerRef } = payment;
+        const partnerId = (providerRef as string).slice(0, 36);
+        await post(tx, { countryCode, currency, paymentId: payment.id, partnerId }, [
+          ['partner_payable', -amount],
+          ['plan_income', amount - tax],
+          ['tax_payable', tax],
+        ]);
+        return { id: payment.id };
+      }
       await addRefund(tx, {
         payment,
         amount,

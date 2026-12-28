@@ -1,10 +1,17 @@
 import type { FundableAgent, Member } from '@dh/api/client';
-import { Badge, Notice } from '@dh/ui';
+import { Avatar, Badge, Notice } from '@dh/ui';
 import type { Metadata } from 'next';
+import { LogoForm } from '@/components/image-form';
 import { BackLink, Facts, PageHead, Panel, Section } from '@/components/page-head';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
-import { formatDate, memberRoleNames, statusTone, verificationNames } from '@/lib/text';
+import {
+  formatDate,
+  imageAddress,
+  memberRoleNames,
+  statusTone,
+  verificationNames,
+} from '@/lib/text';
 import { PayRule, StartRule, StopItem } from '../../agents/[id]/agent-actions';
 import {
   CancelInvitation,
@@ -24,6 +31,7 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
   const me = await requireMe();
   const api = await serverApi();
   const organisation = await orNotFound(api.organisations.get((await params).id));
+  const logo = imageAddress(organisation.imageId);
   const isOwner = organisation.memberRole === 'owner';
   const isBuyer = organisation.memberRole === 'buyer';
   const [{ data: members }, invitations, agents, { data: countries }] = await Promise.all([
@@ -45,7 +53,12 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
       <BackLink href="/organisations">All organisations</BackLink>
       <div className="-mt-6">
         <PageHead
-          title={organisation.name}
+          title={
+            <span className="flex flex-wrap items-center gap-4">
+              <Avatar name={organisation.name} src={logo} className="size-16 text-xl" />
+              {organisation.name}
+            </span>
+          }
           action={
             <Badge tone={statusTone[organisation.verificationStatus]}>
               {verificationNames[organisation.verificationStatus]}
@@ -67,6 +80,11 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
               </Notice>
             ) : null}
             <RequestCheck organisation={organisation} />
+          </Section>
+        ) : null}
+        {isOwner || organisation.memberRole === 'admin' ? (
+          <Section id="logo" title="Logo" intro="Signed-in people see it with your organisation.">
+            <LogoForm organisationId={organisation.id} name={organisation.name} src={logo} />
           </Section>
         ) : null}
         <Section

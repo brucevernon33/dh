@@ -40,6 +40,12 @@ export default async function NeedsPage({ searchParams }: PageProps<'/needs'>) {
         }
       />
       <NeedTabs />
+      <p className="mb-5 text-muted">
+        Do you know a person or a lead without a need?{' '}
+        <Link href="/opportunities" className="text-link">
+          See the opportunities
+        </Link>
+      </p>
       {assistant.data.available ? <AskForm data={search} /> : null}
       <FilterForm {...search} query={query} />
       {isFiltered ? (

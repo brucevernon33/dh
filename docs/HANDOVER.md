@@ -4,8 +4,8 @@ Last update: 2026-12-28
 
 ## Status
 
-Steps 1 to 9 are merged into `main`. The CI job `production` passed (images, start, backup, key change, address header).
-The branch `step-10-payouts-renewal` has the payout accounts, the automatic renewal and the SMS adapter.
+Steps 1 to 10 are merged into `main`. The CI job `production` passed (images, start, backup, key change, address header).
+Step 10 has the payout accounts, the automatic renewal and the SMS adapter. The next branch is `step-11-release`.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -20,20 +20,20 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Last run
 
-- 13.3: payout accounts with Stripe Connect. Payouts in India and with Razorpay do not operate yet.
-- 13.4: automatic renewal with consent. Stripe only, and not in India (a mandate of the bank is necessary).
-- Passed: 255 unit tests, 750 integration tests and all 25 browser tests (three of them in a second run with one worker).
-- The adapters have only simulated tests. No call to a true provider occurred.
-- `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` (Payments) describe them.
+- The rules of `mvp.txt` were compared with the code on 2026-12-28. Tasks 18 to 28 contain the rules that had no code.
+- 18 to 28 are complete on `step-11-release` (PR 11). `docs/architecture/step-11-*.md` describe them.
+- The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
+- `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` describe the money rules.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 
 ## Next steps
 
-1. Merge the pull request of `step-10-payouts-renewal` when the user asks. Do not add `a.py` and `a.sh`.
-2. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
-3. 13.6: test with the true test accounts. The user must supply the keys.
-4. The user selects a host, an SMS provider and an SMTP service before release.
+1. Read the CI of PR 11, then ask the user about the merge into `main`. Do not add `a.py` and `a.sh`.
+2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
+3. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
+4. 13.6: test with the true test accounts. The user must supply the keys.
+5. The user supplies a host, a domain, an SMTP service, and the legal, tax and invoice texts. Then do the load test on that server.
 
 ## Known problems
 
@@ -58,14 +58,13 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T07:18Z, event Stop
+- Saved: 2026-12-28T09:11Z, event PreCompact (auto)
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 14 of 15 done. In progress:
+- Tasks: 23 of 28 done. In progress:
   - 13 Stripe and Razorpay adapters
-  - 13.3 Payout accounts (in-progress)
-  - 13.4 Automatic renewal with consent and saved payment methods (rules 21.5.3, 24.2, 24.3) (in-progress)
   - 13.5 Rewards longer than the hold limit of the provider (pending)
   - 13.6 Test with the true test accounts (pending)
+  - 26 Partner payment reports
 - Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0

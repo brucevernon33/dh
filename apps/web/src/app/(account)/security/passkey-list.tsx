@@ -9,7 +9,7 @@ import { ChangeError } from './change-error';
 
 type Passkey = { id: string; name?: string | undefined; createdAt: Date | string };
 
-export function PasskeyList() {
+export function PasskeyList({ timeZone }: { timeZone: string }) {
   const toast = useToast();
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [failed, setFailed] = useState(false);
@@ -60,7 +60,7 @@ export function PasskeyList() {
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{passkey.name || 'Passkey'}</p>
                 <p className="text-[0.9375rem] text-muted">
-                  Added {formatDate(new Date(passkey.createdAt).toISOString())}
+                  Added {formatDate(new Date(passkey.createdAt).toISOString(), timeZone)}
                 </p>
               </div>
               <Button

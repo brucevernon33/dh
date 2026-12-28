@@ -53,6 +53,14 @@ export default async function PricesPage() {
                   {formatMoney(price.tax, price.currency)} tax. The commission on a reward is{' '}
                   {formatPercent(price.commissionBps)}.
                 </p>
+                {price.refundRules ? (
+                  <details className="mt-4">
+                    <summary className="cursor-pointer py-2 font-medium">Refund rules</summary>
+                    <p className="mt-1 whitespace-pre-line [overflow-wrap:anywhere]">
+                      {price.refundRules}
+                    </p>
+                  </details>
+                ) : null}
               </li>
             ))}
           </ul>

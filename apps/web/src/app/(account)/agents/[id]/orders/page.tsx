@@ -23,7 +23,7 @@ export default async function AgentOrdersPage({
     <>
       <BackLink href={`/agents/${id}`}>{agent.name}</BackLink>
       <div className="-mt-6">
-        <PageHead title="Orders" intro="The purchases and sales of this agent. Times are in UTC." />
+        <PageHead title="Orders" intro="The purchases and sales of this agent." />
       </div>
       <Panel>
         {data.length === 0 ? (

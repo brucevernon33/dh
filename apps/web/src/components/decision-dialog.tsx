@@ -11,6 +11,7 @@ const actions = {
   reviewAppeal: (id: string, body: DecisionInput) => api.admin.reviewAppeals.resolve(id, body),
   privacy: (id: string, body: DecisionInput) => api.admin.privacyRequests.resolve(id, body),
   organisation: (id: string, body: DecisionInput) => api.admin.organisations.resolve(id, body),
+  countryCheck: (id: string, body: DecisionInput) => api.admin.countryChecks.resolve(id, body),
   signUp: (id: string, body: DecisionInput) => api.admin.signUps.resolve(id, body),
 };
 
@@ -29,7 +30,8 @@ export function DecisionDialog({
   /** Names the item for a screen reader. */
   label: string;
   description: string;
-  accept: string;
+  /** Without it, the person can only refuse. */
+  accept: string | null;
   refuse: string;
 }) {
   return (
@@ -49,7 +51,7 @@ export function DecisionDialog({
       <Field label="Decision">
         <Select name="decision" defaultValue="refuse">
           <option value="refuse">{refuse}</option>
-          <option value="accept">{accept}</option>
+          {accept ? <option value="accept">{accept}</option> : null}
         </Select>
       </Field>
     </ReasonDialog>

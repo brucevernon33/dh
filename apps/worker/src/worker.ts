@@ -1,8 +1,10 @@
 import {
+  admin,
   agents,
   moderation,
   money,
   notifications,
+  opportunities,
   outbox,
   partners,
   promotions,
@@ -155,6 +157,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   /** Each task finds its own rows. Thus, a task that failed continues at the next time. */
   const chores: [name: string, work: () => Promise<number>][] = [
     ['close old referrals', () => referrals.expireOverdue(db)],
+    ['close old opportunities', () => opportunities.closeOld(db)],
     ['close old checkouts', () => money.expirePayments(db)],
     // The close comes first. Thus, a winner gets the full time to pay.
     ['close promotion bids', () => promotions.closePeriods(db, onMoneyError)],
@@ -162,6 +165,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     ['close agent orders and rules', () => agents.closeDue(db, onMoneyError)],
     ['settle rewards', () => money.settleRewards(db, onMoneyError)],
     ['send refunds and payouts', () => money.sendTransfers(db, options.provider, onMoneyError)],
+    ['propose prices of levels', () => admin.proposeLevelPrices(db)],
     ['renew plans', () => money.renewPlans(db, options.provider, onMoneyError)],
     ['send plan reminders', () => money.remindPlans(db)],
     ['erase deleted items', () => moderation.eraseDue(db)],

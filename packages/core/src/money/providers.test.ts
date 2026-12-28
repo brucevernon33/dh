@@ -96,6 +96,9 @@ describe('Stripe', () => {
     const read = (event: object) => provider.readEvent(...signed(event));
     expect(read(session('checkout.session.completed'))).toEqual({ ...paid, type: 'paid' });
     expect(read(session('checkout.session.completed', 'unpaid'))).toBeNull();
+    const foreign = session('checkout.session.completed');
+    Object.assign(foreign.data.object, { customer_details: { address: { country: 'US' } } });
+    expect(read(foreign)).toMatchObject({ country: 'US' });
     expect(read(session('checkout.session.async_payment_succeeded'))).toMatchObject({
       type: 'paid',
     });
@@ -292,7 +295,11 @@ describe('Razorpay', () => {
       chargeRef: 'pay_1',
       amount: 118_000,
       currency: 'INR',
+      country: 'IN',
     });
+    const foreign = structuredClone(paid);
+    Object.assign(foreign.payload.payment.entity, { international: true });
+    expect(provider.readEvent(...signed(foreign))).toMatchObject({ country: 'ZZ' });
     const entity = { payment_id: 'pay_1', amount: 1, amount_deducted: 118_000, currency: 'INR' };
     const lost = { event: 'payment.dispute.lost', payload: { dispute: { entity } } };
     expect(provider.readEvent(...signed(lost))).toMatchObject({

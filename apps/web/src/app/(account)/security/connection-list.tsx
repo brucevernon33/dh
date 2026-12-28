@@ -5,7 +5,9 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { api } from '@/lib/browser-api';
 import { formatDate, scopeText } from '@/lib/text';
 
-export function ConnectionList({ connections }: { connections: Connection[] }) {
+type ConnectionListProps = { connections: Connection[]; timeZone: string };
+
+export function ConnectionList({ connections, timeZone }: ConnectionListProps) {
   if (connections.length === 0) {
     return <p className="text-muted">No application can act for you.</p>;
   }
@@ -20,7 +22,9 @@ export function ConnectionList({ connections }: { connections: Connection[] }) {
             <p className="font-medium [overflow-wrap:anywhere]">
               {clientName} by {partnerName}
             </p>
-            <p className="text-[0.9375rem] text-muted">Connected on {formatDate(createdAt)}</p>
+            <p className="text-[0.9375rem] text-muted">
+              Connected on {formatDate(createdAt, timeZone)}
+            </p>
             <ul className="mt-1 list-disc pl-5 text-[0.9375rem] text-muted">
               {scopeText(scopes).map((item) => (
                 <li key={item}>{item}</li>

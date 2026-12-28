@@ -54,6 +54,19 @@ test('a partner connects an application, and the person removes it', async ({ br
   await expect(boss.getByRole('button', { name: 'Approve application' })).toHaveCount(0);
   await examine(boss, '/admin/partners');
 
+  // The partner reports a payment that the platform does not have.
+  await open(page, partnerPath);
+  await page.getByLabel('Month').fill(new Date().toISOString().slice(0, 7));
+  await page.getByLabel('Payments', { exact: true }).fill('INV-104: 5.90');
+  await page.getByRole('button', { name: 'Send report' }).click();
+  await expect(page.getByText('1 payment, ₹5.90')).toBeVisible();
+  await open(boss, '/admin/partners');
+  await boss.getByRole('link', { name: 'Payments of Jobs Desk' }).click();
+  await expect(boss.getByText('1 differences')).toBeVisible();
+  await expect(boss.getByText('INV-104')).toBeVisible();
+  await examine(boss, new URL(boss.url()).pathname);
+  await examine(boss, '/admin/country-shares');
+
   // The application opens the browser of a person who is not signed in.
   const person = newPerson('Pia Person');
   const visitor = await (await browser.newContext()).newPage();

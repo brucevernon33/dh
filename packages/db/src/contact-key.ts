@@ -54,6 +54,18 @@ export const ENCRYPTED: readonly {
     name: 'referral_candidates.phone_number',
     isLookup: false,
   },
+  {
+    table: 'opportunity_candidates',
+    column: 'name',
+    name: 'opportunity_candidates.name',
+    isLookup: false,
+  },
+  {
+    table: 'opportunity_candidates',
+    column: 'email',
+    name: 'opportunity_candidates.email',
+    isLookup: false,
+  },
   { table: 'webhooks', column: 'secret', name: 'webhooks.secret', isLookup: false },
   { table: 'agents', column: 'secret', name: 'agents.secret', isLookup: false },
 ];

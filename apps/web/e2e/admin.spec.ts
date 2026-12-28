@@ -6,6 +6,7 @@ import {
   buyPlan,
   emailCode,
   emailLink,
+  examine,
   fillSignIn,
   join,
   newPerson,
@@ -40,6 +41,20 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
 
   await setUpAuthenticator(page, admin);
   await open(page, `/admin/users?query=${encodeURIComponent(target.email)}`);
+  await page.getByRole('button', { name: `Warn ${target.name}` }).click();
+  await page.getByLabel('The violation is serious').check();
+  await page.getByLabel('Reason').fill('The posts are not true');
+  await page.getByRole('button', { name: 'Send warning' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: `Credits of ${target.name}` }).click();
+  await page.getByLabel('Number of credits').fill('2');
+  await page.getByLabel('Reason').fill('A gift for a new user');
+  await page.getByRole('button', { name: 'Change credits' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await open(other, '/moderation');
+  await expect(other.getByText('You also lost the free action.')).toBeVisible();
+  await examine(other, '/plan');
+  await expect(other.getByText('You have 2 credits.')).toBeVisible();
   await page.getByRole('button', { name: `Suspend ${target.name}` }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Suspend user' }).click();
@@ -56,7 +71,13 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
 
   await open(page, '/admin/audit');
   await expect(page.getByText('Repeated spam')).toBeVisible();
-  for (const path of ['/admin', '/admin/roles', '/admin/countries']) {
+  for (const path of [
+    '/admin',
+    '/admin/roles',
+    '/admin/country-checks',
+    '/admin/country-shares',
+    '/admin/countries',
+  ]) {
     await open(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByText('Something went wrong')).toHaveCount(0);
@@ -125,6 +146,20 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await page.getByRole('button', { name: 'Save proposal' }).click();
   await expect(page.getByText('Waits for approval')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Price levels of India' }).click();
+  await page.getByRole('textbox', { name: 'Levels' }).fill('1000: 20\n10000: 30');
+  await page.getByLabel('Reason').fill('The first levels');
+  await page.getByRole('button', { name: 'Save levels' }).click();
+  await expect(page.getByText('The levels are saved').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Settings of India' }).click();
+  await page
+    .getByRole('textbox', { name: 'Refund rules' })
+    .fill('We give the money back in the first 14 days.');
+  await page.getByLabel('Reason').fill('The first refund rules');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('The settings are saved').first()).toBeVisible();
+  await open(author, '/plan');
+  await expect(author.getByText('We give the money back in the first 14 days.')).toBeVisible();
   await open(page, '/admin/payouts');
   await expect(page.getByRole('heading', { name: 'Payouts', exact: true })).toBeVisible();
 

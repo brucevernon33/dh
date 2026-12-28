@@ -32,10 +32,11 @@ export function rank(roles: RoleGrant[]): number {
 export function canChangeUser(
   me: Me,
   user: { id: string; countryCode: string; roles: RoleGrant[] },
+  permission: Permission = 'users.suspend',
 ): boolean {
   return (
     user.id !== me.user.id &&
-    hasIn(me, 'users.suspend', user.countryCode) &&
+    hasIn(me, permission, user.countryCode) &&
     rank(user.roles) < rank(me.roles)
   );
 }

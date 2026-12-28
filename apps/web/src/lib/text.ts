@@ -34,6 +34,7 @@ import type {
   VerificationStatus,
 } from '@dh/api/client';
 import { PARTNER_SCOPES } from '@dh/api/client';
+import { cache } from 'react';
 
 export const roleNames: Record<PlatformRole, string> = {
   global_superadmin: 'Global superadmin',
@@ -91,6 +92,9 @@ export const auditNames: Record<AuditAction, string> = {
   'user.signed_up': 'Created an account',
   'user.signed_in_strong': 'Signed in with a strong factor',
   'user.suspended': 'Suspended a user',
+  'user.warned': 'Warned a user',
+  'user.country_checked': 'Examined the country of a user',
+  'user.credits_changed': 'Changed the credits of a user',
   'user.restored': 'Restored a user',
   'role.granted': 'Granted a role',
   'role.revoked': 'Revoked a role',
@@ -102,6 +106,7 @@ export const auditNames: Record<AuditAction, string> = {
   'organisation.role_changed': 'Changed the role of a member',
   'organisation.member_removed': 'Removed a member',
   'organisation.budget_changed': 'Changed the budget of a buyer',
+  'organisation.logo_changed': 'Changed the logo of an organisation',
   'organisation.check_requested': 'Asked for a check of an organisation',
   'organisation.verified': 'Verified an organisation',
   'organisation.rejected': 'Refused the check of an organisation',
@@ -122,6 +127,8 @@ export const auditNames: Record<AuditAction, string> = {
   'dispute.resolved': 'Decided a dispute',
   'review.created': 'Wrote a review',
   'review.appealed': 'Appealed against a review',
+  'payment.recorded': 'Recorded a payment of a partner',
+  'country.share_changed': 'Changed the income share of two countries',
   'payment.refunded': 'Refunded a payment',
   'payment.reversed': 'Recorded a payment reversal',
   'plan.renewal_accepted': 'Permitted automatic renewal',
@@ -132,6 +139,8 @@ export const auditNames: Record<AuditAction, string> = {
   'payout.released': 'Released a payout',
   'reward.held': 'Put a reward on hold',
   'reward.released': 'Released a reward',
+  'country.settings_changed': 'Changed the price settings of a country',
+  'price.levels_changed': 'Changed the price levels',
   'price.proposed': 'Proposed a price',
   'price.approved': 'Approved a price',
   'price.cancelled': 'Cancelled a price',
@@ -290,7 +299,13 @@ export const itemTypeNames: Record<ItemType, string> = {
   review: 'Review',
   user: 'Person',
   organisation: 'Organisation',
+  opportunity: 'Opportunity',
 };
+export const opportunityStatusNames = {
+  waiting: 'Waiting for consent',
+  public: 'Public',
+  stopped: 'Stopped',
+} as const;
 export const reportReasonNames: Record<ReportReason, string> = {
   spam: 'Spam or advertising',
   false_information: 'False information',
@@ -396,19 +411,36 @@ export const statusTone = {
   cancelled: 'neutral',
 } as const;
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'UTC',
-});
+/**
+ * The time zone of the signed-in user (rule 6.7). `cache` keeps one value for each request on the
+ * server. Client components do not have this value: give them the zone as a property.
+ */
+const requestZone = cache(() => ({ value: 'UTC' }));
+export const setRequestZone = (timeZone: string) => {
+  requestZone().value = timeZone;
+};
+const formats = new Map<string, Intl.DateTimeFormat>();
+function format(iso: string, kind: 'date' | 'time', zone: string): string {
+  const key = `${kind} ${zone}`;
+  let found = formats.get(key);
+  if (!found) {
+    found = new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      ...(kind === 'time' && { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }),
+      timeZone: zone,
+    });
+    formats.set(key, found);
+  }
+  return found.format(new Date(iso));
+}
 
-export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
-/** The time is in UTC. Show "UTC" near it. */
-export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
+/** A value without a time, for example "2026-12-28", is the same day in each zone. */
+export const formatDate = (iso: string, zone = requestZone().value) =>
+  format(iso, 'date', iso.length === 10 ? 'UTC' : zone);
+/** The text contains the name of the zone. */
+export const formatTime = (iso: string, zone = requestZone().value) => format(iso, 'time', zone);
 
 /** The time of a period in the time zone of its market, for example "Mon 4 Jan, 14:30". */
 export const formatPeriod = (iso: string, timeZone: string) =>
@@ -545,3 +577,6 @@ export function deviceName(userAgent: string | null): string {
   if (!browser && !system) return 'Unknown device';
   return [browser ?? 'Browser', system].filter(Boolean).join(' on ');
 }
+
+/** The address of a photo or a logo. */
+export const imageAddress = (id: string | null) => (id ? `/api/v1/images/${id}` : null);

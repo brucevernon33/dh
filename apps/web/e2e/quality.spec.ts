@@ -27,6 +27,7 @@ const SIGNED_IN = [
   '/agents/new',
   '/agents/offers',
   '/searches',
+  '/trades',
   '/my-data',
   '/moderation',
   '/partner',

@@ -22,6 +22,16 @@ export {
   updateCountry,
 } from './countries.ts';
 export {
+  type AdminCountryCheck,
+  listCountryChecks,
+  resolveCountryCheck,
+} from './country-checks.ts';
+export {
+  type CountryShare,
+  listCountryShares,
+  setCountryShare,
+} from './country-shares.ts';
+export {
   type AdminDispute,
   type ListDisputesInput,
   listDisputes,
@@ -62,10 +72,16 @@ export {
 } from './payments.ts';
 export {
   approvePrice,
+  type CountryPriceOverview,
+  type CountrySettingsInput,
   cancelPrice,
   listPrices,
   type ProposePriceInput,
+  priceOverview,
+  proposeLevelPrices,
   proposePrice,
+  setCountrySettings,
+  setPriceLevels,
 } from './prices.ts';
 export {
   type AdminPromotion,
@@ -90,9 +106,11 @@ export {
 } from './safety.ts';
 export {
   type AdminUser,
+  changeCredits,
   type ListUsersInput,
   listUsers,
   restoreUser,
   suspendUser,
   type UserStatus,
+  warnUser,
 } from './users.ts';

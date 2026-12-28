@@ -80,7 +80,11 @@ export type Me = {
     status: UserStatus;
     twoFactorEnabled: boolean;
     createdAt: IsoDateTime;
+    /** The choice of the user, or the time zone of the country. */
+    timeZone: string;
   };
+  /** The profile photo. Its address is `/api/v1/images/<id>`. */
+  imageId: string | null;
   roles: RoleGrant[];
   permissions: PermissionGrant[];
   authStrength: AuthStrength;
@@ -115,6 +119,8 @@ export type Organisation = {
   status: OrganisationStatus;
   /** The role of the signed-in user in this organisation. */
   memberRole: OrganisationRole;
+  /** The logo. */
+  imageId: string | null;
   createdAt: IsoDateTime;
 };
 
@@ -181,7 +187,17 @@ export type Score = {
 };
 /** One person or one organisation. */
 export type Subject = { kind: 'person' | 'organisation'; id: string };
-export type Profile = Subject & { name: string; score: Score };
+export type Profile = Subject & { name: string; score: Score; imageId: string | null };
+export type ImageChange = { imageId: string | null };
+/** The logo of a website, before the organisation uses it. */
+export type FoundLogo = {
+  website: string;
+  /** The image as a `data:` address. */
+  preview: string;
+  /** The DNS record (TXT) that proves the control of the domain. */
+  record: { name: string; value: string };
+  isProved: boolean;
+};
 
 export type Need = {
   id: string;
@@ -302,6 +318,60 @@ export type ConsentView = {
   actions: ConsentDecision[];
 };
 
+/** A referrer offers an opportunity before a requester asks for it. */
+export type Opportunity = {
+  id: string;
+  author: { id: string; name: string };
+  countryCode: string;
+  title: string;
+  description: string;
+  category: string;
+  city: string | null;
+  /** It is about a person. The person gives consent before it is public. */
+  namesPerson: boolean;
+  status: 'waiting' | 'public' | 'stopped';
+  stoppedBy: string | null;
+  endsAt: IsoDateTime;
+  createdAt: IsoDateTime;
+  isAuthor: boolean;
+  isHidden: boolean;
+  permissions: { stop: boolean; request: boolean };
+};
+export type OpportunityRequest = {
+  id: string;
+  needId: string;
+  needTitle: string | null;
+  status: 'waiting' | 'accepted' | 'refused';
+  referralId: string | null;
+  createdAt: IsoDateTime;
+};
+export type OpportunityDetails = Opportunity & { requests: OpportunityRequest[] };
+export type OpportunityInput = {
+  title: string;
+  description: string;
+  category: string;
+  city?: string | null;
+  endsAt: IsoDateTime;
+  person?: { name: string; email: string } | null;
+  permissionConfirmed?: boolean;
+};
+export type OpportunityAnswer = {
+  accept: boolean;
+  person?: { name: string; email: string } | null;
+  note?: string | null;
+  permissionConfirmed?: boolean;
+};
+export type OpportunityConsentView = {
+  status: 'waiting' | 'public' | 'stopped';
+  title: string;
+  description: string;
+  authorName: string;
+  maskedEmail: string;
+  consentRemoved: boolean;
+  endsAt: IsoDateTime;
+  actions: ConsentDecision[];
+};
+
 export type AdminDispute = Dispute & {
   referralId: string;
   referralStatus: ReferralStatus;
@@ -323,6 +393,8 @@ export type Price = {
   total: number;
   taxBps: number;
   commissionBps: number;
+  /** The refund rules of the country (rule 24.5). */
+  refundRules: string | null;
 };
 
 export type Plan = {
@@ -330,13 +402,33 @@ export type Plan = {
   status: 'none' | 'active' | 'grace';
   endsAt: IsoDateTime | null;
   canPay: boolean;
-  /** One need without a plan. `off`: the country does not offer it. */
+  /** One need or one referral without a plan. `off`: the country does not offer it. */
   freeAction: 'available' | 'used' | 'off';
+  /** One credit is one need or one referral without a plan. */
+  credits: number;
   price: Price | null;
   /** The automatic renewal that the person permitted. We never charge more than `maxAmount`. */
   renewal: { maxAmount: number; currency: string } | null;
+  /** A renewal from this time costs more (rule 23.6). */
+  higherPrice: { total: number; from: IsoDateTime } | null;
   /** The provider of the country can renew a plan automatically. */
   canRenew: boolean;
+};
+
+export type CreditEntry = {
+  id: string;
+  change: number;
+  /** The text of the administrator. `null`: the person used a credit. */
+  reason: string | null;
+  needTitle: string | null;
+  createdAt: IsoDateTime;
+};
+export type OwnWarning = {
+  id: string;
+  reason: string;
+  /** The person also lost the free action. */
+  isSerious: boolean;
+  createdAt: IsoDateTime;
 };
 
 /** The browser must open `url` to pay. */
@@ -373,6 +465,15 @@ type PaymentRow = TestCheckout & {
   createdAt: IsoDateTime;
 };
 export type Payment = PaymentRow & { needTitle: string | null };
+export type Invoice = Payment & {
+  /** The country, the year and the number, for example "IN-2027-000012". */
+  number: string;
+  countryName: string;
+  seller: string | null;
+  buyerName: string;
+  organisationName: string | null;
+  organisationTaxNumber: string | null;
+};
 export type AdminPayment = PaymentRow & { userName: string | null };
 
 /** The totals of a referrer in one currency, less the commission. */
@@ -429,6 +530,47 @@ export type AdminPrice = {
   createdAt: IsoDateTime;
   canApprove: boolean;
   canCancel: boolean;
+};
+export type PriceLevel = { minPaidUsers: number; planPrice: number };
+export type CountryPriceOverview = {
+  countryCode: string;
+  countryName: string;
+  currency: string;
+  status: CountryStatus;
+  provider: string;
+  /** The current price without tax. `null`: there is no approved price. */
+  planPrice: number | null;
+  paidUsers: number;
+  /** Plans, promotions and commission of the last 365 days, without tax. */
+  income: number;
+  minPlanPrice: number;
+  maxPlanPrice: number;
+  providerMinimum: number;
+  freeAction: boolean;
+  refundRules: string | null;
+  /** The company on the invoices: its name, address and tax number. */
+  invoiceSeller: string | null;
+  levels: (PriceLevel & { isProposed: boolean })[];
+};
+export type CountrySettingsInput = {
+  /** Only a global superadmin can change the three limits. */
+  minPlanPrice?: number | undefined;
+  maxPlanPrice?: number | undefined;
+  providerMinimum?: number | undefined;
+  freeAction?: boolean | undefined;
+  refundRules?: string | undefined;
+  invoiceSeller?: string | undefined;
+  reason: string;
+};
+/** A completed trade without personal data. The amount is a range (rule 21.1.9). */
+export type Trade = {
+  kind: 'referral' | 'agent_sale';
+  category: string;
+  countryCode: string;
+  currency: string;
+  lowest: number;
+  highest: number;
+  completedOn: string;
 };
 export type ProposePriceInput = {
   countryCode: string;
@@ -653,6 +795,54 @@ export type AdminOverview = {
   countries: { total: number; active: number } | null;
 };
 
+/** A report of a partner about the payments that it collected in one month. */
+export type PartnerReport = {
+  id: string;
+  month: string;
+  currency: string;
+  payments: number;
+  total: number;
+  createdAt: IsoDateTime;
+};
+export type PartnerComparison = {
+  partnerName: string;
+  currency: string;
+  month: string;
+  /** `null`: the partner sent no report for this month. */
+  reportedAt: IsoDateTime | null;
+  recorded: number;
+  reported: number;
+  /** The number of payments that agree. */
+  equal: number;
+  differences: { reference: string; recorded: number | null; reported: number | null }[];
+};
+export type PartnerPaymentInput = {
+  email: string;
+  reference: string;
+  amount: number;
+  /** For example "2027-01-15". */
+  paidOn: string;
+};
+/** The income of referrals between two countries. The share is the part of the requester country. */
+export type CountryShare = {
+  requesterCountry: string;
+  referrerCountry: string;
+  shareBps: number;
+  totals: { currency: string; income: number; requesterPart: number }[];
+};
+export type AdminCountryCheck = {
+  id: string;
+  userId: string;
+  userName: string | null;
+  countryCode: string;
+  source: 'phone' | 'payment';
+  /** `ZZ`: a different country that the platform does not know. */
+  foundCountry: string;
+  canMove: boolean;
+  decision: 'keep' | 'move' | null;
+  reason: string | null;
+  createdAt: IsoDateTime;
+};
 export type AdminUser = {
   id: string;
   name: string;
@@ -681,6 +871,9 @@ export const AUDIT_ACTIONS = [
   'user.signed_up',
   'user.signed_in_strong',
   'user.suspended',
+  'user.warned',
+  'user.country_checked',
+  'user.credits_changed',
   'user.restored',
   'role.granted',
   'role.revoked',
@@ -692,6 +885,7 @@ export const AUDIT_ACTIONS = [
   'organisation.role_changed',
   'organisation.member_removed',
   'organisation.budget_changed',
+  'organisation.logo_changed',
   'organisation.check_requested',
   'organisation.verified',
   'organisation.rejected',
@@ -713,6 +907,8 @@ export const AUDIT_ACTIONS = [
   'review.created',
   'review.appealed',
   'payment.refunded',
+  'payment.recorded',
+  'country.share_changed',
   'payment.reversed',
   'plan.renewal_accepted',
   'plan.renewal_stopped',
@@ -720,6 +916,8 @@ export const AUDIT_ACTIONS = [
   'payout.requested',
   'payout.held',
   'payout.released',
+  'country.settings_changed',
+  'price.levels_changed',
   'price.proposed',
   'price.approved',
   'price.cancelled',
@@ -805,6 +1003,7 @@ export type ApiErrorCode =
   | 'PAYLOAD_TOO_LARGE'
   | 'TOO_MANY_REQUESTS'
   | 'INTERNAL_ERROR'
+  | 'OVERLOADED'
   | 'NETWORK_ERROR';
 
 export type ApiSuccess<T> = { data: T; nextCursor?: string };
@@ -894,7 +1093,7 @@ export type AssistantSettings = {
   providers: AiProvider[];
   current: (AssistantInput & { updatedByName: string | null; createdAt: IsoDateTime }) | null;
 };
-export const ITEM_TYPES = ['need', 'review', 'user', 'organisation'] as const;
+export const ITEM_TYPES = ['need', 'review', 'user', 'organisation', 'opportunity'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 export const REPORT_REASONS = [
   'spam',
@@ -1181,6 +1380,8 @@ export type ApiClientOptions = {
 type RequestOptions = {
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
+  /** The content of an image. */
+  file?: Blob;
   signal?: AbortSignal | undefined;
 };
 
@@ -1190,7 +1391,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
   async function request<T>(
     method: string,
     path: string,
-    { query, body, signal }: RequestOptions = {},
+    { query, body, file, signal }: RequestOptions = {},
   ): Promise<ApiSuccess<T>> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query ?? {})) {
@@ -1204,6 +1405,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     if (body !== undefined) {
       headers['content-type'] = 'application/json';
       init.body = JSON.stringify(body);
+    }
+    if (file) {
+      headers['content-type'] = file.type || 'application/octet-stream';
+      init.body = file;
     }
     if (signal) init.signal = signal;
 
@@ -1233,6 +1438,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
   return {
     countries: () => request<Country[]>('GET', '/countries'),
     me: () => request<Me>('GET', '/me'),
+    /** `null` selects the time zone of the country. */
+    setTimeZone: (timeZone: string | null) =>
+      request<{ timeZone: string | null }>('PUT', '/me/time-zone', { body: { timeZone } }),
     sessions: {
       list: () => request<SessionSummary[]>('GET', '/me/sessions'),
       revoke: (sessionId: string) =>
@@ -1266,6 +1474,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<WebhookDelivery[]>('GET', `/partners/${id(partnerId)}/deliveries`, { query }),
       calls: (partnerId: string, query: PageQuery = {}) =>
         request<PartnerCall[]>('GET', `/partners/${id(partnerId)}/calls`, { query }),
+      reports: (partnerId: string) =>
+        request<PartnerReport[]>('GET', `/partners/${id(partnerId)}/reports`),
+      sendReport: (
+        partnerId: string,
+        body: { month: string; lines: { reference: string; amount: number }[] },
+      ) => request<{ id: string }>('POST', `/partners/${id(partnerId)}/reports`, { body }),
       addTestUser: (partnerId: string) =>
         request<TestUser>('POST', `/partners/${id(partnerId)}/test-users`),
     },
@@ -1273,6 +1487,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
       list: (query: PageQuery = {}) => request<Organisation[]>('GET', '/organisations', { query }),
       get: (organisationId: string) =>
         request<Organisation>('GET', `/organisations/${id(organisationId)}`),
+      setLogo: (organisationId: string, file: Blob) =>
+        request<ImageChange>('PUT', `/organisations/${id(organisationId)}/logo`, { file }),
+      removeLogo: (organisationId: string) =>
+        request<ImageChange>('DELETE', `/organisations/${id(organisationId)}/logo`),
+      findLogo: (organisationId: string, website: string) =>
+        request<FoundLogo>('POST', `/organisations/${id(organisationId)}/logo/find`, {
+          body: { website },
+        }),
+      /** `website` needs the DNS record of `findLogo`. */
+      copyLogo: (organisationId: string, kind: 'image' | 'website', address: string) =>
+        request<ImageChange>('POST', `/organisations/${id(organisationId)}/logo/copy`, {
+          body: { kind, address },
+        }),
       create: (body: CreateOrganisationInput) =>
         request<Organisation>('POST', '/organisations', { body }),
       requestVerification: (
@@ -1342,6 +1569,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       appeal: (reviewId: string, reason: string) =>
         request<Review>('POST', `/reviews/${id(reviewId)}/appeal`, { body: { reason } }),
     },
+    photo: {
+      set: (file: Blob) => request<ImageChange>('PUT', '/me/photo', { file }),
+      remove: () => request<ImageChange>('DELETE', '/me/photo'),
+    },
     profiles: {
       get: (subject: Subject) =>
         request<Profile>('GET', `/profiles/${subject.kind}/${id(subject.id)}`),
@@ -1351,6 +1582,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
     reports: {
       create: (body: ReportInput) => request<{ id: string }>('POST', '/reports', { body }),
     },
+    warnings: () => request<OwnWarning[]>('GET', '/me/warnings'),
+    credits: (query: PageQuery = {}) => request<CreditEntry[]>('GET', '/me/credits', { query }),
     removals: {
       list: (query: PageQuery = {}) => request<OwnRemoval[]>('GET', '/me/removals', { query }),
       appeal: (removalId: string, reason: string) =>
@@ -1427,6 +1660,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<Checkout>('POST', '/me/plan/checkout', { body: { renews } }),
       stopRenewal: () => request<{ id: string }>('POST', '/me/plan/stop-renewal'),
     },
+    trades: (query: PageQuery & { countryCode?: string | undefined } = {}) =>
+      request<Trade[]>('GET', '/trades', { query }),
     promotions: {
       /** The sponsored needs of this hour in the country of the user, or in one city. */
       current: (query: { placeId?: string | undefined } = {}) =>
@@ -1484,6 +1719,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     },
     payments: {
       list: (query: PageQuery = {}) => request<Payment[]>('GET', '/me/payments', { query }),
+      invoice: (paymentId: string) => request<Invoice>('GET', `/me/payments/${id(paymentId)}`),
     },
     earnings: {
       get: () => request<Earnings[]>('GET', '/me/earnings'),
@@ -1509,6 +1745,36 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<Referral>('POST', `/links/${id(code)}/respond`, { body }),
     },
     /** These calls need no session. The token comes from the email. */
+    opportunities: {
+      list: (query: PageQuery & { countryCode?: string | undefined } = {}) =>
+        request<Opportunity[]>('GET', '/opportunities', { query }),
+      mine: (query: PageQuery = {}) =>
+        request<Opportunity[]>('GET', '/me/opportunities', { query }),
+      openNeeds: () => request<{ id: string; title: string }[]>('GET', '/me/open-needs'),
+      get: (opportunityId: string) =>
+        request<OpportunityDetails>('GET', `/opportunities/${id(opportunityId)}`),
+      create: (body: OpportunityInput) => request<Opportunity>('POST', '/opportunities', { body }),
+      stop: (opportunityId: string) =>
+        request<{ id: string }>('POST', `/opportunities/${id(opportunityId)}/stop`),
+      request: (opportunityId: string, needId: string) =>
+        request<{ id: string }>('POST', `/opportunities/${id(opportunityId)}/requests`, {
+          body: { needId },
+        }),
+      answer: (opportunityId: string, requestId: string, body: OpportunityAnswer) =>
+        request<{ referralId: string | null }>(
+          'POST',
+          `/opportunities/${id(opportunityId)}/requests/${id(requestId)}/answer`,
+          { body },
+        ),
+    },
+    opportunityConsent: {
+      get: (token: string) =>
+        request<OpportunityConsentView>('GET', `/opportunity-consent/${id(token)}`),
+      requestCode: (token: string) =>
+        request<{ maskedEmail: string }>('POST', `/opportunity-consent/${id(token)}/code`),
+      decide: (token: string, body: { code: string; decision: ConsentDecision }) =>
+        request<OpportunityConsentView>('POST', `/opportunity-consent/${id(token)}`, { body }),
+    },
     consent: {
       get: (token: string) => request<ConsentView>('GET', `/consent/${id(token)}`),
       requestCode: (token: string) =>
@@ -1593,6 +1859,12 @@ export function createApiClient(options: ApiClientOptions = {}) {
           request<AdminPartner[]>('GET', '/admin/partners', { query }),
         decide: (partnerId: string, body: { decision: PartnerDecision; reason: string }) =>
           request<{ id: string }>('POST', `/admin/partners/${id(partnerId)}/decide`, { body }),
+        recordPayment: (partnerId: string, body: PartnerPaymentInput) =>
+          request<{ id: string }>('POST', `/admin/partners/${id(partnerId)}/payments`, { body }),
+        compare: (partnerId: string, month: string) =>
+          request<PartnerComparison>('GET', `/admin/partners/${id(partnerId)}/comparison`, {
+            query: { month },
+          }),
         decideClient: (clientId: string, decision: PartnerDecision) =>
           request<{ id: string }>('POST', `/admin/partner-clients/${id(clientId)}/decide`, {
             body: { decision },
@@ -1645,6 +1917,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       prices: {
         list: (query: PageQuery & { countryCode?: string | undefined } = {}) =>
           request<AdminPrice[]>('GET', '/admin/prices', { query }),
+        overview: () => request<CountryPriceOverview[]>('GET', '/admin/prices/overview'),
+        setLevels: (code: string, levels: PriceLevel[], reason: string) =>
+          request<{ code: string }>('PUT', `/admin/countries/${id(code)}/price-levels`, {
+            body: { levels, reason },
+          }),
+        setCountry: (code: string, body: CountrySettingsInput) =>
+          request<{ code: string }>('PUT', `/admin/countries/${id(code)}/settings`, { body }),
         propose: (body: ProposePriceInput) =>
           request<{ id: string }>('POST', '/admin/prices', { body }),
         approve: (priceId: string) =>
@@ -1688,6 +1967,15 @@ export function createApiClient(options: ApiClientOptions = {}) {
       users: {
         list: (query: ListUsersQuery = {}, signal?: AbortSignal) =>
           request<AdminUser[]>('GET', '/admin/users', { query, signal }),
+        warn: (userId: string, reason: string, isSerious: boolean) =>
+          request<{ id: string }>('POST', `/admin/users/${id(userId)}/warn`, {
+            body: { reason, isSerious },
+          }),
+        /** A negative number removes credits. */
+        changeCredits: (userId: string, change: number, reason: string) =>
+          request<{ credits: number }>('POST', `/admin/users/${id(userId)}/credits`, {
+            body: { reason, change },
+          }),
         suspend: (userId: string, reason: string) =>
           request<AdminUser>('POST', `/admin/users/${id(userId)}/suspend`, { body: { reason } }),
         restore: (userId: string, reason: string) =>
@@ -1702,6 +1990,22 @@ export function createApiClient(options: ApiClientOptions = {}) {
       audit: {
         list: (query: ListAuditQuery = {}) =>
           request<AuditEvent[]>('GET', '/admin/audit', { query }),
+      },
+      countryShares: {
+        list: () => request<CountryShare[]>('GET', '/admin/country-shares'),
+        set: (body: {
+          requesterCountry: string;
+          referrerCountry: string;
+          shareBps: number;
+          reason: string;
+        }) => request<{ id: string }>('POST', '/admin/country-shares', { body }),
+      },
+      countryChecks: {
+        list: (query: PageQuery & { status?: 'open' | 'resolved' | undefined } = {}) =>
+          request<AdminCountryCheck[]>('GET', '/admin/country-checks', { query }),
+        /** `isAccepted`: the account moves to the country that the check found. */
+        resolve: (checkId: string, body: DecisionInput) =>
+          request<{ id: string }>('POST', `/admin/country-checks/${id(checkId)}/resolve`, { body }),
       },
       countries: {
         list: () => request<AdminCountry[]>('GET', '/admin/countries'),

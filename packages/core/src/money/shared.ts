@@ -1,5 +1,5 @@
 import { type Db, schema, type Tx, withContext } from '@dh/db';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, lte, sql } from 'drizzle-orm';
 import { uuidv7 } from '../uuid.ts';
 
 const { countries, countryPrices, ledgerEntries, payments, refunds, rewards } = schema;
@@ -91,7 +91,7 @@ export async function addRefund(tx: Tx, input: RefundInput): Promise<void> {
 }
 
 /** The newest approved price that started. */
-export async function readPrices(tx: Tx | Db, countryCode?: string) {
+export async function readPrices(tx: Tx | Db, countryCode?: string, before?: Date) {
   const rows = await tx
     .selectDistinctOn([countries.name, countries.code], {
       id: countryPrices.id,
@@ -103,13 +103,14 @@ export async function readPrices(tx: Tx | Db, countryCode?: string) {
       taxBps: countryPrices.taxBps,
       promotionPrice: countryPrices.promotionPrice,
       freeAction: countries.freeActionEnabled,
+      refundRules: countries.refundRules,
     })
     .from(countryPrices)
     .innerJoin(countries, eq(countries.code, countryPrices.countryCode))
     .where(
       and(
         eq(countryPrices.status, 'approved'),
-        sql`${countryPrices.startsAt} <= now()`,
+        before ? lte(countryPrices.startsAt, before) : sql`${countryPrices.startsAt} <= now()`,
         countryCode ? eq(countries.code, countryCode) : eq(countries.status, 'active'),
       ),
     )
