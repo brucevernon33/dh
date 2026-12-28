@@ -57,6 +57,18 @@ test('a person sets a new password, and the old one stops', async ({ page }) => 
   await page.waitForURL('**/home');
 });
 
+test('a person selects a time zone', async ({ page }) => {
+  await join(page, newPerson('Tom Time'));
+  await open(page, '/security');
+  await expect(page.getByText(/started .* GMT\+5:30/)).toBeVisible();
+  await open(page, '/profile');
+  await page.getByLabel('Time zone').selectOption('Asia/Tokyo');
+  await page.getByRole('button', { name: 'Save time zone' }).click();
+  await expect(page.getByText('Time zone saved').first()).toBeVisible();
+  await open(page, '/security');
+  await expect(page.getByText(/started .* GMT\+9/)).toBeVisible();
+});
+
 test('a person adds a photo and removes it', async ({ page }) => {
   await join(page, newPerson('Fay Photo'));
   await open(page, '/profile');

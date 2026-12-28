@@ -29,7 +29,7 @@ export default async function AdminPayoutsPage({ searchParams }: PageProps<'/adm
     <>
       <AdminHead
         title="Payouts"
-        intro="Hold a payout if you must examine it before the money goes out. Times are in UTC."
+        intro="Hold a payout if you must examine it before the money goes out."
       />
       <DataPanel>
         {data.length === 0 ? (

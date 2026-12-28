@@ -52,7 +52,7 @@ export default async function SignUpsPage({ searchParams }: PageProps<'/admin/si
               <Case
                 key={signUp.id}
                 title={signUp.userName}
-                intro={`${countryName(signUp.countryCode)}, ${formatTime(signUp.createdAt)} UTC`}
+                intro={`${countryName(signUp.countryCode)}, ${formatTime(signUp.createdAt)}`}
                 state={{
                   name: signUpStatusNames[signUp.status],
                   tone: statusTone[signUp.status],

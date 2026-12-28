@@ -27,7 +27,7 @@ export default async function AdminPaymentsPage({ searchParams }: PageProps<'/ad
   const { data, nextCursor } = await (await serverApi()).admin.payments.list({ cursor });
   return (
     <>
-      <AdminHead title="Payments" intro="Plans and rewards that people paid. Times are in UTC." />
+      <AdminHead title="Payments" intro="Plans and rewards that people paid." />
       <DataPanel>
         {data.length === 0 ? (
           <EmptyState title="No payments">

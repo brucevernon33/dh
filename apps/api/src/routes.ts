@@ -71,6 +71,20 @@ export function addRoutes(app: OpenAPIHono<AppEnv>, db: Db, identity: Identity):
   );
   app.openapi(
     createRoute({
+      method: 'put',
+      path: '/api/v1/me/time-zone',
+      ...signedIn,
+      request: { body: body(schemas.timeZoneChoice) },
+      responses: { 200: one(schemas.timeZoneChoice), ...errors },
+    }),
+    async (c) => {
+      const input = c.req.valid('json');
+      await account.setTimeZone(db, c.get('actor'), input.timeZone);
+      return c.json({ data: input }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
       method: 'get',
       path: '/api/v1/me/sessions',
       ...signedIn,

@@ -26,8 +26,20 @@ import {
   share,
 } from './shared.ts';
 
-const { needs, partnerShares, payments, payouts, providerEvents, referrals, refunds, rewards } =
-  schema;
+const {
+  countries,
+  invoices,
+  needs,
+  organisations,
+  partnerShares,
+  payments,
+  users,
+  payouts,
+  providerEvents,
+  referrals,
+  refunds,
+  rewards,
+} = schema;
 
 const CHECKOUT_MINUTES = 60;
 type Kind = Payment['kind'];
@@ -549,6 +561,36 @@ export function listPayments(db: Db, identity: ActorIdentity, page: PageInput) {
     return toPage(rows, limit);
   });
 }
+/** One payment with its number and its parties (rule 7.6). A person can print it. */
+export function getInvoice(db: Db, identity: ActorIdentity, id: string) {
+  return withActor(db, identity, async (tx) => {
+    if (!isUuid(id)) throw new NotFoundError();
+    const [row] = await tx
+      .select({
+        ...paymentColumns,
+        needTitle: needs.title,
+        countryName: countries.name,
+        year: invoices.year,
+        number: invoices.number,
+        seller: invoices.seller,
+        buyerName: users.name,
+        organisationName: organisations.name,
+        organisationTaxNumber: organisations.taxNumber,
+      })
+      .from(payments)
+      .innerJoin(invoices, eq(invoices.paymentId, payments.id))
+      .innerJoin(countries, eq(countries.code, payments.countryCode))
+      .innerJoin(users, eq(users.id, payments.userId))
+      .leftJoin(organisations, eq(organisations.id, payments.organisationId))
+      .leftJoin(referrals, eq(referrals.id, payments.referralId))
+      .leftJoin(needs, eq(needs.id, referrals.needId))
+      .where(and(eq(payments.id, id), eq(payments.userId, identity.userId)));
+    if (!row) throw new NotFoundError();
+    const { year, number, ...rest } = row;
+    return { ...rest, number: `${row.countryCode}-${year}-${String(number).padStart(6, '0')}` };
+  });
+}
+
 export type PaymentView =
   Awaited<ReturnType<typeof listPayments>> extends Page<infer Row> ? Row : never;
 

@@ -301,6 +301,7 @@ export function priceOverview(
         providerMinimum: country.providerMinimum,
         freeAction: country.freeActionEnabled,
         refundRules: country.refundRules,
+        invoiceSeller: country.invoiceSeller,
         levels: levels
           .filter((level) => level.countryCode === code)
           .map(({ minPaidUsers, planPrice, proposedAt }) => ({
@@ -380,6 +381,7 @@ export type CountrySettingsInput = {
   providerMinimum?: number | undefined;
   freeAction?: boolean | undefined;
   refundRules?: string | undefined;
+  invoiceSeller?: string | undefined;
   reason: string;
 };
 
@@ -419,12 +421,17 @@ export function setCountrySettings(
     if (refundRules !== undefined && (refundRules.length < 20 || refundRules.length > 4000)) {
       throw new ValidationError('The refund rules must have 20 to 4,000 characters.');
     }
+    const invoiceSeller = input.invoiceSeller?.trim();
+    if (invoiceSeller !== undefined && (invoiceSeller.length < 10 || invoiceSeller.length > 1000)) {
+      throw new ValidationError('The seller must have 10 to 1,000 characters.');
+    }
     const values = {
       ...(minPlanPrice !== undefined && { minPlanPrice }),
       ...(maxPlanPrice !== undefined && { maxPlanPrice }),
       ...(providerMinimum !== undefined && { providerMinimum }),
       ...(freeAction !== undefined && { freeActionEnabled: freeAction }),
       ...(refundRules !== undefined && { refundRules }),
+      ...(invoiceSeller !== undefined && { invoiceSeller }),
     };
     if (Object.keys(values).length === 0) throw new ValidationError('Change one value or more.');
     await tx.update(countries).set(values).where(eq(countries.code, code));

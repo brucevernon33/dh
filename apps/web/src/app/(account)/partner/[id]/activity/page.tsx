@@ -29,10 +29,7 @@ export default async function PartnerActivityPage({
     <>
       <BackLink href={`/partner/${id}`}>{partner.name}</BackLink>
       <div className="-mt-6">
-        <PageHead
-          title="Calls and messages"
-          intro="We keep these records for 90 days. All times are in UTC."
-        />
+        <PageHead title="Calls and messages" intro="We keep these records for 90 days." />
       </div>
       <h2 className="mb-3 text-2xl">Messages to your webhooks</h2>
       <Panel>

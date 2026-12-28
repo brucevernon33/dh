@@ -1,8 +1,9 @@
 'use client';
 
-import { Button, Field, Input, Notice, useToast } from '@dh/ui';
+import { Button, Field, Input, Notice, Select, useToast } from '@dh/ui';
 import { useRouter } from 'next/navigation';
 import { authClient, authMessage } from '@/lib/auth-client';
+import { api, apiMessage } from '@/lib/browser-api';
 import { text, useForm } from '@/lib/use-form';
 
 export function ProfileForm({ name }: { name: string }) {
@@ -25,6 +26,41 @@ export function ProfileForm({ name }: { name: string }) {
       </Field>
       <Button type="submit" pending={pending} className="justify-self-start">
         {pending ? 'Saving…' : 'Save name'}
+      </Button>
+    </form>
+  );
+}
+
+/** `zones` comes from the server, because the list of a browser can be different. */
+export function TimeZoneForm({ value, zones }: { value: string; zones: string[] }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { formProps, formError, pending } = useForm({
+    validate: () => ({}),
+    submit: async (data) => {
+      try {
+        await api.setTimeZone(text(data, 'timeZone'));
+      } catch (error) {
+        return apiMessage(error);
+      }
+      toast({ title: 'Time zone saved' });
+      router.refresh();
+    },
+  });
+  return (
+    <form {...formProps} className="grid gap-4">
+      {formError ? <Notice tone="danger">{formError}</Notice> : null}
+      <Field label="Time zone" hint="All dates and times use it.">
+        <Select name="timeZone" defaultValue={value}>
+          {zones.map((zone) => (
+            <option key={zone} value={zone}>
+              {zone.replaceAll('_', ' ')}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      <Button type="submit" pending={pending} className="justify-self-start">
+        {pending ? 'Saving…' : 'Save time zone'}
       </Button>
     </form>
   );

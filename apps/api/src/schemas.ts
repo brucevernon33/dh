@@ -43,6 +43,7 @@ import {
   type HeldReward,
   type ImageChange,
   type Invitation,
+  type Invoice,
   ITEM_TYPES,
   type Me,
   type Member,
@@ -136,6 +137,7 @@ export const me = z
       status: userStatus,
       twoFactorEnabled: z.boolean(),
       createdAt: time,
+      timeZone: z.string(),
     }),
     imageId: id.nullable(),
     roles: z.array(roleGrant),
@@ -537,6 +539,17 @@ const paymentRow = testCheckout.extend({
 export const payment = paymentRow
   .extend({ needTitle: z.string().nullable() })
   .openapi('Payment') satisfies z.ZodType<Payment>;
+export const invoice = payment
+  .extend({
+    number: z.string(),
+    countryName: z.string(),
+    seller: z.string().nullable(),
+    buyerName: z.string(),
+    organisationName: z.string().nullable(),
+    organisationTaxNumber: z.string().nullable(),
+  })
+  .openapi('Invoice') satisfies z.ZodType<Invoice>;
+export const timeZoneChoice = z.strictObject({ timeZone: z.string().max(60).nullable() });
 export const adminPayment = paymentRow
   .extend({ userName: z.string().nullable() })
   .openapi('AdminPayment') satisfies z.ZodType<AdminPayment>;
@@ -985,6 +998,7 @@ export const countrySettings = z.strictObject({
   providerMinimum: z.int().optional(),
   freeAction: z.boolean().optional(),
   refundRules: z.string().max(4000).optional(),
+  invoiceSeller: z.string().max(1000).optional(),
   reason,
 });
 export const countryPriceOverview = z
@@ -1002,6 +1016,7 @@ export const countryPriceOverview = z
     providerMinimum: money,
     freeAction: z.boolean(),
     refundRules: z.string().nullable(),
+    invoiceSeller: z.string().nullable(),
     levels: z.array(z.object({ minPaidUsers: z.int(), planPrice: money, isProposed: z.boolean() })),
   })
   .openapi('CountryPriceOverview') satisfies z.ZodType<CountryPriceOverview>;

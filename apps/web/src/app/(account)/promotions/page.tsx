@@ -96,7 +96,7 @@ export default async function PromotionsPage({ searchParams }: PageProps<'/promo
                         {formatPeriod(item.startsAt, zone(item.countryCode))}, {place(item)}
                       </p>
                       {canPay ? (
-                        <p className="text-muted">Pay before {formatTime(item.payBefore)} UTC</p>
+                        <p className="text-muted">Pay before {formatTime(item.payBefore)}</p>
                       ) : null}
                     </div>
                     <span className="font-medium">

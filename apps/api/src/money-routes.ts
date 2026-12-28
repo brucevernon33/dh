@@ -110,6 +110,19 @@ export function addMoneyRoutes(
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/api/v1/me/payments/{id}',
+      ...signedIn,
+      request: { params: schemas.idParam },
+      responses: { 200: one(schemas.invoice), ...errors },
+    }),
+    async (c) => {
+      const data = await money.getInvoice(db, c.get('actor'), c.req.valid('param').id);
+      return c.json({ data: wire(data) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/api/v1/me/rewards',
       ...signedIn,
       request: { query: schemas.pageQuery },

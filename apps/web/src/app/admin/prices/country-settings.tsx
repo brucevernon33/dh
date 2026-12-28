@@ -64,6 +64,7 @@ export function CountrySettings({ country, canLimit }: Props & { canLimit: boole
       return value;
     };
     const rules = text(data, 'rules').trim();
+    const seller = text(data, 'seller').trim();
     return api.admin.prices.setCountry(countryCode, {
       ...(canLimit && {
         minPlanPrice: amount('lowest'),
@@ -72,6 +73,7 @@ export function CountrySettings({ country, canLimit }: Props & { canLimit: boole
       }),
       freeAction: data.has('free'),
       ...(rules && { refundRules: rules }),
+      ...(seller && { invoiceSeller: seller }),
       reason,
     });
   };
@@ -118,6 +120,17 @@ export function CountrySettings({ country, canLimit }: Props & { canLimit: boole
       />
       <Field label="Refund rules" hint="Use 20 to 4,000 characters.">
         <Textarea name="rules" rows={5} maxLength={4000} defaultValue={country.refundRules ?? ''} />
+      </Field>
+      <Field
+        label="Seller on the invoices"
+        hint="The legal name, the address and the tax number of the company in this country."
+      >
+        <Textarea
+          name="seller"
+          rows={3}
+          maxLength={1000}
+          defaultValue={country.invoiceSeller ?? ''}
+        />
       </Field>
     </ReasonDialog>
   );

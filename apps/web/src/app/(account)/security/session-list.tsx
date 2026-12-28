@@ -7,7 +7,9 @@ import { useState } from 'react';
 import { api, apiMessage } from '@/lib/browser-api';
 import { deviceName, formatTime, strengthNames } from '@/lib/text';
 
-export function SessionList({ sessions }: { sessions: SessionSummary[] }) {
+type SessionListProps = { sessions: SessionSummary[]; timeZone: string };
+
+export function SessionList({ sessions, timeZone }: SessionListProps) {
   const router = useRouter();
   const toast = useToast();
   const [ending, setEnding] = useState<string | null>(null);
@@ -40,7 +42,8 @@ export function SessionList({ sessions }: { sessions: SessionSummary[] }) {
                 {session.current ? <Badge tone="ok">This device</Badge> : null}
               </p>
               <p className="text-[0.9375rem] text-muted">
-                {strengthNames[session.authStrength]}, started {formatTime(session.createdAt)} UTC
+                {strengthNames[session.authStrength]}, started{' '}
+                {formatTime(session.createdAt, timeZone)}
                 {session.ipAddress ? `, from ${session.ipAddress}` : ''}
               </p>
             </div>

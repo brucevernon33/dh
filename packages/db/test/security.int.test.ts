@@ -66,6 +66,7 @@ const PROTECTED = [
   'subscriptions',
   'plan_renewals',
   'images',
+  'invoices',
   'price_levels',
   'payout_accounts',
   'free_actions',

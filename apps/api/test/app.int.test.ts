@@ -227,6 +227,8 @@ describe('public endpoints', () => {
         'get /api/v1/test-checkout/{id}',
         'post /api/v1/test-checkout/{id}',
         'get /api/v1/images/{id}',
+        'get /api/v1/me/payments/{id}',
+        'put /api/v1/me/time-zone',
         'put /api/v1/me/photo',
         'delete /api/v1/me/photo',
         'put /api/v1/organisations/{id}/logo',

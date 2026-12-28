@@ -11,7 +11,7 @@ export default async function AccountLayout({ children }: { children: ReactNode 
   const me = await requireMe();
   return (
     <div className="atmosphere flex min-h-dvh flex-col overflow-x-clip pb-20">
-      <header className="shell flex flex-wrap items-center gap-x-2 gap-y-1 py-4">
+      <header className="shell print:hidden flex flex-wrap items-center gap-x-2 gap-y-1 py-4">
         <div className="mr-auto">
           <Brand href="/home" />
         </div>

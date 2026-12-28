@@ -3,7 +3,7 @@ import { PhotoForm } from '@/components/image-form';
 import { PageHead, Panel, Section } from '@/components/page-head';
 import { requireMe, serverApi } from '@/lib/api';
 import { formatDate, imageAddress } from '@/lib/text';
-import { ProfileForm } from './profile-form';
+import { ProfileForm, TimeZoneForm } from './profile-form';
 import { ThemeSetting } from './theme-choice';
 
 export const metadata: Metadata = { title: 'Profile' };
@@ -16,6 +16,8 @@ export default async function ProfilePage() {
     .catch(() => []);
   const country =
     countries.find((item) => item.code === me.user.countryCode)?.name ?? me.user.countryCode;
+
+  const zones = [...new Set([me.user.timeZone, ...Intl.supportedValuesOf('timeZone')])].sort();
 
   return (
     <>
@@ -30,6 +32,9 @@ export default async function ProfilePage() {
         </Section>
         <Section id="name-title" title="Your name">
           <ProfileForm name={me.user.name} />
+        </Section>
+        <Section id="zone-title" title="Dates and times">
+          <TimeZoneForm value={me.user.timeZone} zones={zones} />
         </Section>
         <Section
           id="account-title"

@@ -80,6 +80,8 @@ export type Me = {
     status: UserStatus;
     twoFactorEnabled: boolean;
     createdAt: IsoDateTime;
+    /** The choice of the user, or the time zone of the country. */
+    timeZone: string;
   };
   /** The profile photo. Its address is `/api/v1/images/<id>`. */
   imageId: string | null;
@@ -391,6 +393,15 @@ type PaymentRow = TestCheckout & {
   createdAt: IsoDateTime;
 };
 export type Payment = PaymentRow & { needTitle: string | null };
+export type Invoice = Payment & {
+  /** The country, the year and the number, for example "IN-2027-000012". */
+  number: string;
+  countryName: string;
+  seller: string | null;
+  buyerName: string;
+  organisationName: string | null;
+  organisationTaxNumber: string | null;
+};
 export type AdminPayment = PaymentRow & { userName: string | null };
 
 /** The totals of a referrer in one currency, less the commission. */
@@ -465,6 +476,8 @@ export type CountryPriceOverview = {
   providerMinimum: number;
   freeAction: boolean;
   refundRules: string | null;
+  /** The company on the invoices: its name, address and tax number. */
+  invoiceSeller: string | null;
   levels: (PriceLevel & { isProposed: boolean })[];
 };
 export type CountrySettingsInput = {
@@ -474,6 +487,7 @@ export type CountrySettingsInput = {
   providerMinimum?: number | undefined;
   freeAction?: boolean | undefined;
   refundRules?: string | undefined;
+  invoiceSeller?: string | undefined;
   reason: string;
 };
 /** A completed trade without personal data. The amount is a range (rule 21.1.9). */
@@ -1298,6 +1312,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
   return {
     countries: () => request<Country[]>('GET', '/countries'),
     me: () => request<Me>('GET', '/me'),
+    /** `null` selects the time zone of the country. */
+    setTimeZone: (timeZone: string | null) =>
+      request<{ timeZone: string | null }>('PUT', '/me/time-zone', { body: { timeZone } }),
     sessions: {
       list: () => request<SessionSummary[]>('GET', '/me/sessions'),
       revoke: (sessionId: string) =>
@@ -1568,6 +1585,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     },
     payments: {
       list: (query: PageQuery = {}) => request<Payment[]>('GET', '/me/payments', { query }),
+      invoice: (paymentId: string) => request<Invoice>('GET', `/me/payments/${id(paymentId)}`),
     },
     earnings: {
       get: () => request<Earnings[]>('GET', '/me/earnings'),

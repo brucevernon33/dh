@@ -206,6 +206,8 @@ export const countries = pgTable(
     freeActionEnabled: boolean('free_action_enabled').notNull().default(true),
     /** The public refund rules of this country (rule 24.5). */
     refundRules: text('refund_rules'),
+    /** The name, the address and the tax number of the company that sells in this country (rule 25.3). */
+    invoiceSeller: text('invoice_seller'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -213,6 +215,7 @@ export const countries = pgTable(
       'countries_price_limits',
       sql`${t.minPlanPrice} > 0 and ${t.maxPlanPrice} >= ${t.minPlanPrice} and ${t.providerMinimum} > 0`,
     ),
+    check('countries_invoice_seller', sql`length(${t.invoiceSeller}) between 10 and 1000`),
     check('countries_refund_rules', sql`length(${t.refundRules}) between 20 and 4000`),
     check('countries_code_format', sql`${t.code} ~ '^[A-Z]{2}$'`),
     check('countries_currency_format', sql`${t.currency} ~ '^[A-Z]{3}$'`),
@@ -261,6 +264,8 @@ export const users = pgTable(
     ageConfirmed: boolean('age_confirmed').notNull().default(false),
     status: userStatus('status').notNull().default('active'),
     twoFactorEnabled: boolean('two_factor_enabled').notNull().default(false),
+    /** The choice of the user. `null`: the time zone of the country (rule 6.7). */
+    timeZone: text('time_zone'),
     /** Only for a test user. This person sees only the test data of this partner (rule 10.17). */
     testPartnerId: uuid('test_partner_id').references((): AnyPgColumn => partners.id),
     createdAt: createdAt(),
@@ -922,6 +927,23 @@ export const subscriptions = pgTable(
     index('subscriptions_country_idx').on(t.countryCode, t.endsAt),
     check('subscriptions_period', sql`${t.endsAt} > ${t.startsAt}`),
   ],
+);
+
+/** The number of each payment (rule 7.6). A trigger adds the row. The numbers have no gap. */
+export const invoices = pgTable(
+  'invoices',
+  {
+    paymentId: uuid('payment_id')
+      .primaryKey()
+      .references(() => payments.id),
+    countryCode: countryCode(),
+    year: integer('year').notNull(),
+    number: integer('number').notNull(),
+    /** The seller at the time of the payment. */
+    seller: text('seller'),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex('invoices_number_idx').on(t.countryCode, t.year, t.number)],
 );
 
 const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });

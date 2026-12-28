@@ -3,6 +3,7 @@ export {
   type Checkout,
   completeTestCheckout,
   expirePayments,
+  getInvoice,
   listPayments,
   type PaymentView,
   readTestCheckout,

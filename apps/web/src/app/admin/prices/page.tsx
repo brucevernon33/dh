@@ -127,7 +127,7 @@ export default async function AdminPricesPage({ searchParams }: PageProps<'/admi
                       Tax {formatPercent(price.taxBps)}, commission{' '}
                       {formatPercent(price.commissionBps)}, promotion{' '}
                       {formatMoney(price.promotionPrice, price.currency)} for one hour. Starts{' '}
-                      {formatTime(price.startsAt)} UTC
+                      {formatTime(price.startsAt)}
                     </p>
                     <Preview
                       price={price}

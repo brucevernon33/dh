@@ -21,7 +21,7 @@ export default async function AgentCallsPage({
     <>
       <BackLink href={`/agents/${id}`}>{agent.name}</BackLink>
       <div className="-mt-6">
-        <PageHead title="Calls" intro="We keep these records for 90 days. All times are in UTC." />
+        <PageHead title="Calls" intro="We keep these records for 90 days." />
       </div>
       <Panel>
         {data.length === 0 ? (

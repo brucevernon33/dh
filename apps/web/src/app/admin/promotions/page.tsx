@@ -33,10 +33,7 @@ export default async function AdminPromotionsPage({
   ]);
   return (
     <>
-      <AdminHead
-        title="Promotions"
-        intro="The sponsored positions that users won or bought. Times are in UTC."
-      />
+      <AdminHead title="Promotions" intro="The sponsored positions that users won or bought." />
       <DataPanel>
         {data.length === 0 ? (
           <EmptyState title="No promotions">

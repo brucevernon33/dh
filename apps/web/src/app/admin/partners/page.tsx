@@ -66,7 +66,7 @@ export default async function AdminPartnersPage({ searchParams }: PageProps<'/ad
                     </p>
                     <p className="text-muted">
                       {partner.ownerName ? `Owner: ${partner.ownerName}. ` : ''}
-                      Asked {formatTime(partner.createdAt)} UTC. Share:{' '}
+                      Asked {formatTime(partner.createdAt)}. Share:{' '}
                       {formatPercent(partner.shareBps)} of the commission
                     </p>
                     {partner.decision ? (

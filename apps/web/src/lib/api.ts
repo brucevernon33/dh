@@ -6,6 +6,7 @@ import { cache } from 'react';
 import { apiUrl } from './env';
 import { safeNextPath } from './next-path';
 import type { SearchData } from './search';
+import { setRequestZone } from './text';
 
 /** The API client for server components. It forwards the cookie of the user. */
 export async function serverApi(): Promise<ApiClient> {
@@ -26,7 +27,9 @@ export const getMe = cache(async (): Promise<Me | null> => {
   const jar = await cookies();
   if (jar.size === 0) return null;
   try {
-    return (await (await serverApi()).me()).data;
+    const me = (await (await serverApi()).me()).data;
+    setRequestZone(me.user.timeZone);
+    return me;
   } catch (error) {
     if (error instanceof ApiError && error.status === 401) return null;
     throw error;

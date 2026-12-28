@@ -34,6 +34,7 @@ import type {
   VerificationStatus,
 } from '@dh/api/client';
 import { PARTNER_SCOPES } from '@dh/api/client';
+import { cache } from 'react';
 
 export const roleNames: Record<PlatformRole, string> = {
   global_superadmin: 'Global superadmin',
@@ -399,19 +400,36 @@ export const statusTone = {
   cancelled: 'neutral',
 } as const;
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });
-const timeFormat = new Intl.DateTimeFormat('en-GB', {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-  timeZone: 'UTC',
-});
+/**
+ * The time zone of the signed-in user (rule 6.7). `cache` keeps one value for each request on the
+ * server. Client components do not have this value: give them the zone as a property.
+ */
+const requestZone = cache(() => ({ value: 'UTC' }));
+export const setRequestZone = (timeZone: string) => {
+  requestZone().value = timeZone;
+};
+const formats = new Map<string, Intl.DateTimeFormat>();
+function format(iso: string, kind: 'date' | 'time', zone: string): string {
+  const key = `${kind} ${zone}`;
+  let found = formats.get(key);
+  if (!found) {
+    found = new Intl.DateTimeFormat('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+      ...(kind === 'time' && { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' }),
+      timeZone: zone,
+    });
+    formats.set(key, found);
+  }
+  return found.format(new Date(iso));
+}
 
-export const formatDate = (iso: string) => dateFormat.format(new Date(iso));
-/** The time is in UTC. Show "UTC" near it. */
-export const formatTime = (iso: string) => timeFormat.format(new Date(iso));
+/** A value without a time, for example "2026-12-28", is the same day in each zone. */
+export const formatDate = (iso: string, zone = requestZone().value) =>
+  format(iso, 'date', iso.length === 10 ? 'UTC' : zone);
+/** The text contains the name of the zone. */
+export const formatTime = (iso: string, zone = requestZone().value) => format(iso, 'time', zone);
 
 /** The time of a period in the time zone of its market, for example "Mon 4 Jan, 14:30". */
 export const formatPeriod = (iso: string, timeZone: string) =>
