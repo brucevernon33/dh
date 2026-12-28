@@ -32,9 +32,10 @@ test('a person bids for an hour, buys a free position, and an administrator remo
   await buyPlan(page);
 
   await open(page, '/promotions/new');
+  // The first hour of each group can close while the test operates. The second cannot.
   await page
     .getByRole('button', { name: /^Bid for/ })
-    .first()
+    .nth(1)
     .click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel(/^Highest price/).fill('1');
@@ -47,7 +48,7 @@ test('a person bids for an hour, buys a free position, and an administrator remo
 
   await page
     .getByRole('button', { name: /^Buy for/ })
-    .first()
+    .nth(1)
     .click();
   await page.waitForURL('**/checkout/test/**');
   await expect(page.getByRole('heading', { name: 'Sponsored position' })).toBeVisible();
