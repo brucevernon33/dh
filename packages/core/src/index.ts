@@ -24,6 +24,7 @@ export {
   type SmsSender,
   type TextMessage,
 } from './identity/index.ts';
+export * as images from './images/index.ts';
 export type { RequestMeta } from './meta.ts';
 export * as moderation from './moderation/index.ts';
 export * as money from './money/index.ts';

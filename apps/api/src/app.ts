@@ -3,6 +3,7 @@ import {
   CLIENT_IP_HEADER,
   DomainError,
   type Identity,
+  images,
   type Mailer,
   type money,
   partners,
@@ -22,6 +23,7 @@ import { addAgentRoutes } from './agent-routes.ts';
 import { createClientIp } from './client-ip.ts';
 import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
+import { addImageRoutes } from './image-routes.ts';
 import { addMoneyRoutes } from './money-routes.ts';
 import { addOrganisationRoutes } from './organisation-routes.ts';
 import { addPartnerAccess, isPartnerPath, missingScopeHeader } from './partner-access.ts';
@@ -56,6 +58,7 @@ export type AppOptions = {
 };
 
 const MAX_BODY_BYTES = 100 * 1024;
+const IMAGE_PATH = /^\/api\/v1\/(me\/photo|organisations\/[^/]+\/logo)$/;
 /** A provider sends no origin. Its signature proves the message. */
 const WEBHOOKS = '/api/v1/webhooks/';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -88,7 +91,7 @@ export function createApp(options: AppOptions) {
     c.set('requestId', requestId);
     await next();
     c.header('x-request-id', requestId);
-    c.header('cache-control', 'no-store');
+    if (!c.res.headers.has('cache-control')) c.header('cache-control', 'no-store');
     log.info(
       {
         requestId,
@@ -120,11 +123,14 @@ export function createApp(options: AppOptions) {
     }
     return next();
   });
-  app.use(
+  const limitBody = (maxSize: number) =>
     bodyLimit({
-      maxSize: MAX_BODY_BYTES,
+      maxSize,
       onError: (c) => fail(c, 'PAYLOAD_TOO_LARGE', 'The request is too large.'),
-    }),
+    });
+  const [small, forImage] = [limitBody(MAX_BODY_BYTES), limitBody(images.MAX_IMAGE_BYTES)];
+  app.use((c, next) =>
+    (c.req.method === 'PUT' && IMAGE_PATH.test(c.req.path) ? forImage : small)(c, next),
   );
 
   app.all(`${AUTH_PATH}*`, async (c) => {
@@ -158,6 +164,7 @@ export function createApp(options: AppOptions) {
     'promotions',
     'agent-offers',
     'trades',
+    'images',
   ];
   for (const path of [...closed, 'assistant', 'reports', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);
@@ -165,6 +172,7 @@ export function createApp(options: AppOptions) {
 
   addRoutes(app, db, identity);
   addOrganisationRoutes(app, db);
+  addImageRoutes(app, db, identity, { allowLocal: options.allowLocal });
   addReferralRoutes(app, db, options);
   addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);

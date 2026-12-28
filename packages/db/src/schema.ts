@@ -924,6 +924,28 @@ export const subscriptions = pgTable(
   ],
 );
 
+const bytea = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
+
+/** A profile photo or a logo (section 26). It is a small WebP copy without hidden data. */
+export const images = pgTable(
+  'images',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .unique()
+      .references(() => users.id),
+    organisationId: uuid('organisation_id')
+      .unique()
+      .references(() => organisations.id),
+    content: bytea('content').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('images_owner', sql`num_nonnulls(${t.userId}, ${t.organisationId}) = 1`),
+    check('images_size', sql`length(${t.content}) between 1 and 200000`),
+  ],
+);
+
 /** The consent of a person to an automatic renewal (rule 24.2). No value here is card data. */
 export const planRenewals = pgTable(
   'plan_renewals',

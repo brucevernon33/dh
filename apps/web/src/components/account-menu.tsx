@@ -4,7 +4,9 @@ import { Avatar, Menu, MenuContent, MenuItem, MenuTrigger, useToast } from '@dh/
 import Link from 'next/link';
 import { authClient, authMessage } from '@/lib/auth-client';
 
-export function AccountMenu({ name, email }: { name: string; email: string }) {
+type AccountMenuProps = { name: string; email: string; image: string | null };
+
+export function AccountMenu({ name, email, image }: AccountMenuProps) {
   const toast = useToast();
   const signOut = async () => {
     const result = await authClient.signOut();
@@ -21,7 +23,7 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
   return (
     <Menu>
       <MenuTrigger className="rounded-full transition-transform hover:scale-105">
-        <Avatar name={name} />
+        <Avatar name={name} src={image} />
         <span className="sr-only">Account of {name}</span>
       </MenuTrigger>
       <MenuContent>

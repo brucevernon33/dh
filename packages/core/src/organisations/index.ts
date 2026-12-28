@@ -15,7 +15,7 @@ import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 
-const { countries, organisationInvitations, organisationMembers, organisations } = schema;
+const { countries, images, organisationInvitations, organisationMembers, organisations } = schema;
 
 export type MemberRole = (typeof schema.organisationRole.enumValues)[number];
 
@@ -42,6 +42,7 @@ function selectForMember(tx: Tx, userId: string) {
       verificationReason: organisations.verificationReason,
       status: organisations.status,
       memberRole: organisationMembers.role,
+      imageId: images.id,
       createdAt: organisations.createdAt,
     })
     .from(organisations)
@@ -53,6 +54,7 @@ function selectForMember(tx: Tx, userId: string) {
         isNull(organisationMembers.removedAt),
       ),
     )
+    .leftJoin(images, eq(images.organisationId, organisations.id))
     .$dynamic();
 }
 

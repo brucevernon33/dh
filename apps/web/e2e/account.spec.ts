@@ -57,6 +57,28 @@ test('a person sets a new password, and the old one stops', async ({ page }) => 
   await page.waitForURL('**/home');
 });
 
+test('a person adds a photo and removes it', async ({ page }) => {
+  await join(page, newPerson('Fay Photo'));
+  await open(page, '/profile');
+  const buffer = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+    'base64',
+  );
+  const field = page.getByLabel('Upload a photo');
+  await field.setInputFiles({ name: 'a.txt', mimeType: 'text/plain', buffer });
+  await expect(page.getByText('Use a PNG, JPEG or WebP image')).toBeVisible();
+  await field.setInputFiles({ name: 'a.png', mimeType: 'image/png', buffer });
+  await expect(page.getByRole('button', { name: 'Remove photo' })).toBeVisible();
+  const photos = page.locator('img[src^="/api/v1/images/"]');
+  await expect(photos).toHaveCount(2);
+  await expect
+    .poll(() => photos.first().evaluate((image) => (image as HTMLImageElement).naturalWidth))
+    .toBe(256);
+  await examine(page, '/profile');
+  await page.getByRole('button', { name: 'Remove photo' }).click();
+  await expect(photos).toHaveCount(0);
+});
+
 test('a person makes an organisation', async ({ page }) => {
   await join(page, newPerson('Priya Nair'));
   await open(page, '/organisations/new');

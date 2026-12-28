@@ -81,6 +81,8 @@ export type Me = {
     twoFactorEnabled: boolean;
     createdAt: IsoDateTime;
   };
+  /** The profile photo. Its address is `/api/v1/images/<id>`. */
+  imageId: string | null;
   roles: RoleGrant[];
   permissions: PermissionGrant[];
   authStrength: AuthStrength;
@@ -115,6 +117,8 @@ export type Organisation = {
   status: OrganisationStatus;
   /** The role of the signed-in user in this organisation. */
   memberRole: OrganisationRole;
+  /** The logo. */
+  imageId: string | null;
   createdAt: IsoDateTime;
 };
 
@@ -181,7 +185,17 @@ export type Score = {
 };
 /** One person or one organisation. */
 export type Subject = { kind: 'person' | 'organisation'; id: string };
-export type Profile = Subject & { name: string; score: Score };
+export type Profile = Subject & { name: string; score: Score; imageId: string | null };
+export type ImageChange = { imageId: string | null };
+/** The logo of a website, before the organisation uses it. */
+export type FoundLogo = {
+  website: string;
+  /** The image as a `data:` address. */
+  preview: string;
+  /** The DNS record (TXT) that proves the control of the domain. */
+  record: { name: string; value: string };
+  isProved: boolean;
+};
 
 export type Need = {
   id: string;
@@ -734,6 +748,7 @@ export const AUDIT_ACTIONS = [
   'organisation.role_changed',
   'organisation.member_removed',
   'organisation.budget_changed',
+  'organisation.logo_changed',
   'organisation.check_requested',
   'organisation.verified',
   'organisation.rejected',
@@ -1225,6 +1240,8 @@ export type ApiClientOptions = {
 type RequestOptions = {
   query?: Record<string, string | number | boolean | undefined>;
   body?: unknown;
+  /** The content of an image. */
+  file?: Blob;
   signal?: AbortSignal | undefined;
 };
 
@@ -1234,7 +1251,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
   async function request<T>(
     method: string,
     path: string,
-    { query, body, signal }: RequestOptions = {},
+    { query, body, file, signal }: RequestOptions = {},
   ): Promise<ApiSuccess<T>> {
     const params = new URLSearchParams();
     for (const [key, value] of Object.entries(query ?? {})) {
@@ -1248,6 +1265,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     if (body !== undefined) {
       headers['content-type'] = 'application/json';
       init.body = JSON.stringify(body);
+    }
+    if (file) {
+      headers['content-type'] = file.type || 'application/octet-stream';
+      init.body = file;
     }
     if (signal) init.signal = signal;
 
@@ -1317,6 +1338,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
       list: (query: PageQuery = {}) => request<Organisation[]>('GET', '/organisations', { query }),
       get: (organisationId: string) =>
         request<Organisation>('GET', `/organisations/${id(organisationId)}`),
+      setLogo: (organisationId: string, file: Blob) =>
+        request<ImageChange>('PUT', `/organisations/${id(organisationId)}/logo`, { file }),
+      removeLogo: (organisationId: string) =>
+        request<ImageChange>('DELETE', `/organisations/${id(organisationId)}/logo`),
+      findLogo: (organisationId: string, website: string) =>
+        request<FoundLogo>('POST', `/organisations/${id(organisationId)}/logo/find`, {
+          body: { website },
+        }),
+      /** `website` needs the DNS record of `findLogo`. */
+      copyLogo: (organisationId: string, kind: 'image' | 'website', address: string) =>
+        request<ImageChange>('POST', `/organisations/${id(organisationId)}/logo/copy`, {
+          body: { kind, address },
+        }),
       create: (body: CreateOrganisationInput) =>
         request<Organisation>('POST', '/organisations', { body }),
       requestVerification: (
@@ -1385,6 +1419,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       /** Asks an administrator to examine the review. */
       appeal: (reviewId: string, reason: string) =>
         request<Review>('POST', `/reviews/${id(reviewId)}/appeal`, { body: { reason } }),
+    },
+    photo: {
+      set: (file: Blob) => request<ImageChange>('PUT', '/me/photo', { file }),
+      remove: () => request<ImageChange>('DELETE', '/me/photo'),
     },
     profiles: {
       get: (subject: Subject) =>

@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
+import { PhotoForm } from '@/components/image-form';
 import { PageHead, Panel, Section } from '@/components/page-head';
 import { requireMe, serverApi } from '@/lib/api';
-import { formatDate } from '@/lib/text';
+import { formatDate, imageAddress } from '@/lib/text';
 import { ProfileForm } from './profile-form';
 import { ThemeSetting } from './theme-choice';
 
@@ -20,6 +21,13 @@ export default async function ProfilePage() {
     <>
       <PageHead title="Profile" />
       <Panel>
+        <Section
+          id="photo-title"
+          title="Photo"
+          intro="A photo is optional. Signed-in people see it on your profile."
+        >
+          <PhotoForm name={me.user.name} src={imageAddress(me.imageId)} />
+        </Section>
         <Section id="name-title" title="Your name">
           <ProfileForm name={me.user.name} />
         </Section>

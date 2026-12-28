@@ -1008,11 +1008,11 @@
         "description": "Section 26: upload, address of an image or website, domain proof, own copy, PNG/JPEG/WebP below 2 MB, no location data, safe fetch, report of misuse.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [],
-        "updatedAt": "2026-12-28T08:27:17.204Z"
+        "updatedAt": "2026-12-28T08:41:49.209Z"
       },
       {
         "id": "22",
@@ -1020,10 +1020,11 @@
         "description": "Rule 7.6: a person can open and print an invoice for each payment.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T08:41:55.187Z"
       },
       {
         "id": "23",
@@ -1094,9 +1095,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T08:27:17.204Z",
+      "lastModified": "2026-12-28T08:41:55.188Z",
       "taskCount": 28,
-      "completedCount": 18,
+      "completedCount": 19,
       "tags": [
         "master"
       ]

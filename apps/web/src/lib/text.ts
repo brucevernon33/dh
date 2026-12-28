@@ -102,6 +102,7 @@ export const auditNames: Record<AuditAction, string> = {
   'organisation.role_changed': 'Changed the role of a member',
   'organisation.member_removed': 'Removed a member',
   'organisation.budget_changed': 'Changed the budget of a buyer',
+  'organisation.logo_changed': 'Changed the logo of an organisation',
   'organisation.check_requested': 'Asked for a check of an organisation',
   'organisation.verified': 'Verified an organisation',
   'organisation.rejected': 'Refused the check of an organisation',
@@ -547,3 +548,6 @@ export function deviceName(userAgent: string | null): string {
   if (!browser && !system) return 'Unknown device';
   return [browser ?? 'Browser', system].filter(Boolean).join(' on ');
 }
+
+/** The address of a photo or a logo. */
+export const imageAddress = (id: string | null) => (id ? `/api/v1/images/${id}` : null);

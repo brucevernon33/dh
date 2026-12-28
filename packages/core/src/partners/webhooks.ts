@@ -105,7 +105,29 @@ export async function exchange(
   options: SendOptions = {},
   maxBytes = 0,
 ): Promise<{ code: string; answer: string }> {
-  const failure = (code: string) => ({ code, answer: '' });
+  const { code, content } = await fetchPublic(
+    target,
+    { method: 'POST', headers, body, maxBytes },
+    options,
+  );
+  return { code, answer: content.toString('utf8') };
+}
+
+type PublicRequest = {
+  method: 'GET' | 'POST';
+  headers: Record<string, string>;
+  body?: string;
+  maxBytes: number;
+};
+type PublicAnswer = { code: string; content: Buffer; type?: string; location?: string };
+
+/** Calls a public server. It never connects to the internal network, and follows no redirect. */
+export async function fetchPublic(
+  target: string,
+  { method, headers, body, maxBytes }: PublicRequest,
+  options: SendOptions = {},
+): Promise<PublicAnswer> {
+  const failure = (code: string): PublicAnswer => ({ code, content: Buffer.alloc(0) });
   const { allowLocal = false, ca } = options;
   const resolve: Resolve = options.resolve ?? ((hostname) => lookup(hostname, { all: true }));
   const signal = AbortSignal.timeout(MILLISECONDS);
@@ -124,47 +146,56 @@ export async function exchange(
       return failure('address_not_permitted');
     }
     const isSecure = url.protocol === 'https:';
-    const { status, answer } = await new Promise<{ status: number; answer: string }>(
-      (done, reject) => {
-        // Connect to the address that this function examined. A second DNS answer has no effect.
-        const request = (isSecure ? httpsRequest : httpRequest)(
-          {
-            host: first.address,
-            port: url.port || (isSecure ? 443 : 80),
-            path: `${url.pathname}${url.search}`,
-            method: 'POST',
-            headers: { ...headers, host: url.host, 'content-length': Buffer.byteLength(body) },
-            ...(isSecure && isIP(hostname) === 0 && { servername: hostname }),
-            ...(ca && { ca }),
-            agent: false,
-            signal,
+    const { status, ...answer } = await new Promise<
+      Omit<PublicAnswer, 'code'> & { status: number }
+    >((done, reject) => {
+      // Connect to the address that this function examined. A second DNS answer has no effect.
+      const request = (isSecure ? httpsRequest : httpRequest)(
+        {
+          host: first.address,
+          port: url.port || (isSecure ? 443 : 80),
+          path: `${url.pathname}${url.search}`,
+          method,
+          headers: {
+            ...headers,
+            host: url.host,
+            ...(body !== undefined && { 'content-length': Buffer.byteLength(body) }),
           },
-          (response) => {
-            // Node follows no redirect.
-            const status = response.statusCode ?? 0;
-            if (maxBytes === 0) {
-              done({ status, answer: '' });
-              response.destroy();
-              return;
-            }
-            const chunks: Buffer[] = [];
-            let size = 0;
-            response.on('data', (chunk: Buffer) => {
-              size += chunk.length;
-              if (size > maxBytes) response.destroy(new TooLargeError());
-              else chunks.push(chunk);
-            });
-            response.on('error', reject);
-            response.on('end', () =>
-              done({ status, answer: Buffer.concat(chunks).toString('utf8') }),
-            );
-          },
-        );
-        request.on('error', reject);
-        request.end(body);
-      },
-    );
-    return { code: status >= 200 && status < 300 ? 'ok' : `status_${status}`, answer };
+          ...(isSecure && isIP(hostname) === 0 && { servername: hostname }),
+          ...(ca && { ca }),
+          agent: false,
+          signal,
+        },
+        (response) => {
+          // Node follows no redirect.
+          const status = response.statusCode ?? 0;
+          if (maxBytes === 0) {
+            done({ status, content: Buffer.alloc(0) });
+            response.destroy();
+            return;
+          }
+          const chunks: Buffer[] = [];
+          let size = 0;
+          response.on('data', (chunk: Buffer) => {
+            size += chunk.length;
+            if (size > maxBytes) response.destroy(new TooLargeError());
+            else chunks.push(chunk);
+          });
+          response.on('error', reject);
+          response.on('end', () =>
+            done({
+              status,
+              content: Buffer.concat(chunks),
+              type: response.headers['content-type'] ?? '',
+              location: response.headers.location ?? '',
+            }),
+          );
+        },
+      );
+      request.on('error', reject);
+      request.end(body);
+    });
+    return { code: status >= 200 && status < 300 ? 'ok' : `status_${status}`, ...answer };
   } catch (error) {
     if (signal.aborted) return failure('timeout');
     if (error instanceof TooLargeError) return failure('answer_too_large');

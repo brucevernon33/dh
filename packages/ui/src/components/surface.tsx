@@ -53,8 +53,22 @@ export function initials(name: string): string {
   return letters.join('').toLocaleUpperCase() || '?';
 }
 
-/** A glass bead with initials. The name must be near it as text, thus the bead is hidden. */
-export function Avatar({ name, className }: { name: string; className?: string }) {
+type AvatarProps = { name: string; className?: string; src?: string | null | undefined };
+
+/** A photo, or a glass bead with initials. The name must be near it as text, thus it is hidden. */
+export function Avatar({ name, className, src }: AvatarProps) {
+  if (src) {
+    return (
+      // biome-ignore lint/performance/noImgElement: The API serves a small copy, and this package does not use Next.js.
+      <img
+        src={src}
+        alt=""
+        width={44}
+        height={44}
+        className={cn('size-11 shrink-0 rounded-full object-cover', className)}
+      />
+    );
+  }
   return (
     <span
       aria-hidden="true"

@@ -21,7 +21,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 ## Last run
 
 - The rules of `mvp.txt` were compared with the code on 2026-12-28. Tasks 18 to 28 contain the rules that had no code.
-- 18, 19 and 20 are complete on `step-11-release`: completed trades, price levels, country settings and refund rules.
+- 18 to 21 are complete on `step-11-release` (PR 11): completed trades, price levels, country settings, refund rules, photos and logos.
 - The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
 - `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` describe the money rules.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
@@ -29,7 +29,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Next steps
 
-1. Do tasks 21 to 28 in sequence. 21 is photos and logos (section 26). Do not add `a.py` and `a.sh`.
+1. Do tasks 22 to 28 in sequence. 22 is invoices. Do not add `a.py` and `a.sh`.
 2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
 3. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
 4. 13.6: test with the true test accounts. The user must supply the keys.
@@ -58,12 +58,13 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T07:43Z, event Stop
+- Saved: 2026-12-28T08:28Z, event PreCompact (auto)
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 15 of 17 done. In progress:
+- Tasks: 18 of 28 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.5 Rewards longer than the hold limit of the provider (pending)
   - 13.6 Test with the true test accounts (pending)
+  - 21 Profile photos and organisation logos
 - Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0

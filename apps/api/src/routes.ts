@@ -1,4 +1,4 @@
-import { account, admin, FRESH_SECONDS, type Identity, organisations } from '@dh/core';
+import { account, admin, FRESH_SECONDS, type Identity, images, organisations } from '@dh/core';
 import type { Db } from '@dh/db';
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { sql } from 'drizzle-orm';
@@ -59,10 +59,14 @@ export function addRoutes(app: OpenAPIHono<AppEnv>, db: Db, identity: Identity):
     }),
     async (c) => {
       const { sessionId: id, createdAt, expiresAt, authStrength } = c.get('session');
-      const profile = await account.getProfile(db, c.get('actor'));
+      const actor = c.get('actor');
+      const [profile, imageId] = await Promise.all([
+        account.getProfile(db, actor),
+        images.findId(db, actor, { kind: 'person', id: actor.userId }),
+      ]);
       const freshUntil = new Date(createdAt.getTime() + FRESH_SECONDS * 1000);
       const session = { id, createdAt, expiresAt, freshUntil };
-      return c.json({ data: wire({ ...profile, authStrength, session }) }, 200);
+      return c.json({ data: wire({ ...profile, imageId, authStrength, session }) }, 200);
     },
   );
   app.openapi(

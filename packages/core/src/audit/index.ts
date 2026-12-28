@@ -18,6 +18,7 @@ const METADATA_KEYS = {
   'organisation.role_changed': ['from', 'to'],
   'organisation.member_removed': [],
   'organisation.budget_changed': ['monthlyBudget'],
+  'organisation.logo_changed': [],
   'organisation.check_requested': [],
   'organisation.verified': ['reason'],
   'organisation.rejected': ['reason'],

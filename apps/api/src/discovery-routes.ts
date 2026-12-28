@@ -1,4 +1,4 @@
-import { admin, assistant, type Identity, reviews, safeError, search } from '@dh/core';
+import { admin, assistant, type Identity, images, reviews, safeError, search } from '@dh/core';
 import type { Db } from '@dh/db';
 import { createRoute, type OpenAPIHono } from '@hono/zod-openapi';
 import { createMiddleware } from 'hono/factory';
@@ -188,8 +188,12 @@ export function addDiscoveryRoutes(app: OpenAPIHono<AppEnv>, db: Db, options: Op
       request: { params: schemas.profileParam },
       responses: { 200: one(schemas.profile), ...errors },
     }),
-    async (c) =>
-      c.json({ data: await reviews.getProfile(db, c.get('actor'), c.req.valid('param')) }, 200),
+    async (c) => {
+      const [actor, subject] = [c.get('actor'), c.req.valid('param')];
+      const profile = await reviews.getProfile(db, actor, subject);
+      const imageId = await images.findId(db, actor, subject);
+      return c.json({ data: { ...profile, imageId } }, 200);
+    },
   );
   app.openapi(
     createRoute({

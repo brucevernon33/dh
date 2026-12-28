@@ -38,8 +38,10 @@ import {
   type DraftProposal,
   type Earnings,
   ERASURE_REASONS,
+  type FoundLogo,
   type FundableAgent,
   type HeldReward,
+  type ImageChange,
   type Invitation,
   ITEM_TYPES,
   type Me,
@@ -135,6 +137,7 @@ export const me = z
       twoFactorEnabled: z.boolean(),
       createdAt: time,
     }),
+    imageId: id.nullable(),
     roles: z.array(roleGrant),
     permissions: z.array(
       z.object({ permission: z.enum(PERMISSIONS), countryCode: countryCode.nullable() }),
@@ -204,6 +207,7 @@ export const organisation = z
     verificationReason: z.string().nullable(),
     status: z.enum(['active', 'suspended', 'deleted']),
     memberRole,
+    imageId: id.nullable(),
     createdAt: time,
   })
   .openapi('Organisation') satisfies z.ZodType<Organisation>;
@@ -272,8 +276,20 @@ const score = z
   .openapi('Score') satisfies z.ZodType<Score>;
 const subject = z.object({ kind: z.enum(['person', 'organisation']), id });
 export const profile = subject
-  .extend({ name: z.string(), score })
+  .extend({ name: z.string(), score, imageId: id.nullable() })
   .openapi('Profile') satisfies z.ZodType<Profile>;
+export const imageChange = z.object({ imageId: id.nullable() }) satisfies z.ZodType<ImageChange>;
+const address = z.string().min(1).max(500);
+export const websiteInput = z.strictObject({ website: address });
+export const logoCopy = z.strictObject({ kind: z.enum(['image', 'website']), address });
+export const foundLogo = z
+  .object({
+    website: z.string(),
+    preview: z.string(),
+    record: z.object({ name: z.string(), value: z.string() }),
+    isProved: z.boolean(),
+  })
+  .openapi('FoundLogo') satisfies z.ZodType<FoundLogo>;
 const fee = z.int().positive().nullable();
 export const need = z
   .object({

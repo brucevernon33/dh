@@ -7,6 +7,7 @@ import { NavLink } from '@/components/nav-link';
 import { ThemeControl } from '@/components/theme-control';
 import { has, hasIn } from '@/lib/access';
 import { requireMe } from '@/lib/api';
+import { imageAddress } from '@/lib/text';
 
 export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Admin' } };
 
@@ -55,7 +56,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         <div className="ml-auto flex items-center gap-2">
           <NavLink href="/home" label="Home" className="hidden sm:inline-flex" />
           <ThemeControl />
-          <AccountMenu name={me.user.name} email={me.user.email} />
+          <AccountMenu name={me.user.name} email={me.user.email} image={imageAddress(me.imageId)} />
         </div>
       </header>
       <div className="shell mt-2 gap-8 lg:grid lg:grid-cols-[10.5rem_minmax(0,1fr)]">

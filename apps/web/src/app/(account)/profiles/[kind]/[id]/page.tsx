@@ -1,5 +1,5 @@
 import type { Subject } from '@dh/api/client';
-import { EmptyState } from '@dh/ui';
+import { Avatar, EmptyState } from '@dh/ui';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { Facts, PageHead, Panel } from '@/components/page-head';
@@ -7,7 +7,7 @@ import { one, Pager } from '@/components/pager';
 import { ReportButton } from '@/components/report-button';
 import { ReviewList } from '@/components/review-list';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
-import { scoreText, starsText } from '@/lib/text';
+import { imageAddress, scoreText, starsText } from '@/lib/text';
 
 export const metadata: Metadata = { title: 'Profile' };
 
@@ -27,7 +27,16 @@ export default async function ProfilePage({
   return (
     <>
       <PageHead
-        title={profile.name}
+        title={
+          <span className="flex flex-wrap items-center gap-4">
+            <Avatar
+              name={profile.name}
+              src={imageAddress(profile.imageId)}
+              className="size-16 text-xl"
+            />
+            {profile.name}
+          </span>
+        }
         intro={scoreText(score)}
         action={
           id === me.user.id ? null : (
