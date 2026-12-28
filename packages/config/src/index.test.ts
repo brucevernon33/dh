@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { EnvError, envText, loadEnv } from './index.ts';
+import { EnvError, envText, isSearchSafe, loadEnv } from './index.ts';
 
 describe('loadEnv', () => {
   const schema = z.object({
@@ -35,4 +35,18 @@ describe('loadEnv', () => {
       URL: 'http://a.test:1',
     });
   });
+});
+
+it.each([
+  [true, {}],
+  [true, { SEARCH_URL: 'http://index:7700', SEARCH_KEY: 'a-long-private-value' }],
+  [false, { SEARCH_URL: 'http://index:7700' }],
+  [false, { SEARCH_URL: 'http://index:7700', SEARCH_KEY: 'meili_local_master_key' }],
+])('a public search index needs its own key: %s for %j', (expected, search) => {
+  expect(isSearchSafe({ NODE_ENV: 'production', APP_URL: 'https://a.example', ...search })).toBe(
+    expected,
+  );
+  expect(isSearchSafe({ NODE_ENV: 'development', APP_URL: 'http://localhost', ...search })).toBe(
+    true,
+  );
 });

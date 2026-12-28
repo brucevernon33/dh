@@ -7,7 +7,8 @@ export type DomainErrorCode =
   | 'NOT_FOUND'
   | 'CONFLICT'
   | 'LAST_SUPERADMIN'
-  | 'PLAN_REQUIRED';
+  | 'PLAN_REQUIRED'
+  | 'TOO_MANY_REQUESTS';
 
 export abstract class DomainError extends Error {
   abstract readonly code: DomainErrorCode;
@@ -69,5 +70,13 @@ export class PlanRequiredError extends DomainError {
   readonly code = 'PLAN_REQUIRED';
   constructor() {
     super('A yearly plan is necessary for this action.');
+  }
+}
+
+export class TooManyRequestsError extends DomainError {
+  override readonly name = 'TooManyRequestsError';
+  readonly code = 'TOO_MANY_REQUESTS';
+  constructor(seconds: number) {
+    super(`Too many requests. Try again in ${seconds} seconds.`);
   }
 }

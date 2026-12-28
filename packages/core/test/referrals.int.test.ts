@@ -11,7 +11,7 @@ import {
 import * as core from '../src/index.ts';
 import { Outbox } from './helpers/browser.ts';
 
-const { money, needs, notifications, organisations, referrals } = core;
+const { money, needs, notifications, organisations, referrals, search } = core;
 
 let database: TestDatabase;
 let author: ActorIdentity;
@@ -159,7 +159,10 @@ describe('a need', () => {
       close: false,
       refer: true,
     });
-    const list = await needs.list(database.app, second, { type: 'service', country: 'IN' });
+    const list = await search.needs({ db: database.app, index: null }, second, {
+      type: 'service',
+      country: 'IN',
+    });
     expect(list.items.map((item) => item.id)).toContain(need.id);
   });
 
@@ -204,7 +207,7 @@ describe('a need', () => {
     const need = await publish();
     await query(`update needs set ends_at = now() - interval '1 minute' where id = $1`, [need.id]);
     await expect(send(need.id)).rejects.toThrow(ConflictError);
-    const list = await needs.list(database.app, second, {});
+    const list = await search.needs({ db: database.app, index: null }, second, {});
     expect(list.items.map((item) => item.id)).not.toContain(need.id);
   });
 });

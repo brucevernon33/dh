@@ -1,10 +1,12 @@
 import {
+  type assistant,
   CLIENT_IP_HEADER,
   DomainError,
   type Identity,
   type Mailer,
   type money,
   safeError,
+  type search,
   UnauthenticatedError,
   uuidv7,
 } from '@dh/core';
@@ -15,6 +17,7 @@ import { createMiddleware } from 'hono/factory';
 import { HTTPException } from 'hono/http-exception';
 import { secureHeaders } from 'hono/secure-headers';
 import { createClientIp } from './client-ip.ts';
+import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
 import { addMoneyRoutes } from './money-routes.ts';
 import { addReferralRoutes } from './referral-routes.ts';
@@ -29,6 +32,10 @@ export type AppOptions = {
   mailer: Mailer;
   /** Takes the payments. */
   provider: money.PaymentProvider;
+  /** `null`: the database does the search. */
+  searchIndex: search.SearchIndex | null;
+  /** Connects to the AI providers that have a key. */
+  connector: assistant.Connector;
   appName: string;
   trustedOrigins: string[];
   /** IP ranges of the proxies that can send `X-Forwarded-For`. */
@@ -121,12 +128,14 @@ export function createApp(options: AppOptions) {
     await next();
   });
   // Hono also uses `/path/*` for `/path`.
-  for (const path of ['me', 'organisations', 'needs', 'referrals', 'links', 'admin']) {
+  const closed = ['me', 'organisations', 'needs', 'referrals', 'links', 'reviews', 'profiles'];
+  for (const path of [...closed, 'assistant', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);
   }
 
   addRoutes(app, db, identity);
   addReferralRoutes(app, db, options);
+  addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);
 
   app.openAPIRegistry.registerComponent('securitySchemes', 'session', {

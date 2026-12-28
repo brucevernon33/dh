@@ -283,10 +283,89 @@
         "description": "Search, location filters, saved searches, matching, AI assistant, reviews and scores.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Tables and security for discovery",
+            "description": "Places, search columns, saved searches, reviews, appeals, scores and AI settings, with row-level security and tests.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4,
+            "updatedAt": "2026-12-26T07:36:38.765Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Search and places in the core",
+            "description": "SearchIndex interface, database and Meilisearch adapters, filters, and the second check in the database.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:45:48.530Z"
+          },
+          {
+            "id": 3,
+            "title": "Saved searches and alerts",
+            "description": "Saved searches in the core, and alerts and index updates in the worker.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:45:53.772Z"
+          },
+          {
+            "id": 4,
+            "title": "Reviews and scores",
+            "description": "Reviews, replies, appeals and rank values for persons and organisations.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:45:59.072Z"
+          },
+          {
+            "id": 5,
+            "title": "AI assistant",
+            "description": "Provider settings, filter for contact data, draft help, question search and duplicate search.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T07:48:56.339Z"
+          },
+          {
+            "id": 6,
+            "title": "API, client and web pages for discovery",
+            "description": "HTTP routes, typed client, search page, saved searches, profiles, reviews and assistant pages.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:01:32.240Z"
+          },
+          {
+            "id": 7,
+            "title": "Final checks and review of step 4",
+            "description": "All checks, documents, push and pull request.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 4,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-26T14:09:09.997Z"
+          }
+        ],
+        "updatedAt": "2026-12-26T14:09:09.997Z"
       },
       {
         "id": "5",
@@ -436,9 +515,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T07:14:01.723Z",
+      "lastModified": "2026-12-26T14:09:09.998Z",
       "taskCount": 13,
-      "completedCount": 4,
+      "completedCount": 5,
       "tags": [
         "master"
       ]

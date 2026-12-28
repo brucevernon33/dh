@@ -6,7 +6,7 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/a
 import { phoneNumber, twoFactor } from 'better-auth/plugins';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { z } from 'zod';
-import { NotFoundError } from '../errors.ts';
+import { NotFoundError, TooManyRequestsError } from '../errors.ts';
 import { redactText, type SafeError, safeError } from '../safe-error.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 import { consumeLimit, limitKey } from './limits.ts';
@@ -70,6 +70,8 @@ export type Identity = {
   authenticate(headers: Headers): Promise<AuthenticatedSession | null>;
   listSessions(userId: string): Promise<SessionInfo[]>;
   revokeSession(userId: string, sessionId: string): Promise<void>;
+  /** Counts one use by a person. Throws a `TooManyRequestsError` above the limit. */
+  limit(name: string, userId: string, limit: { max: number; windowSeconds: number }): Promise<void>;
   /** Waits until all messages are out. Use it before the process stops. */
   flush(): Promise<void>;
 };
@@ -531,6 +533,11 @@ export function createIdentity(options: IdentityOptions): Identity {
       if (removed.length === 0) throw new NotFoundError();
     },
 
+    async limit(name, userId, limit) {
+      if (!options.rateLimit) return;
+      const wait = await consumeLimit(db, limitKey(name, userId), limit);
+      if (wait !== null) throw new TooManyRequestsError(wait);
+    },
     async flush() {
       await Promise.allSettled([...pending]);
     },

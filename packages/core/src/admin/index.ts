@@ -1,3 +1,9 @@
+export {
+  type AssistantInput,
+  type AssistantSettings,
+  getAssistant,
+  updateAssistant,
+} from './assistant.ts';
 export { type AuditLogEntry, type ListAuditInput, listAudit } from './audit-log.ts';
 export { bootstrap } from './bootstrap.ts';
 export {

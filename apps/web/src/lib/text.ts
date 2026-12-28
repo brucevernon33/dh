@@ -14,6 +14,7 @@ import type {
   ReferralStatus,
   Reward,
   RewardType,
+  Score,
   UserStatus,
   VerificationStatus,
 } from '@dh/api/client';
@@ -93,6 +94,8 @@ export const auditNames: Record<AuditAction, string> = {
   'referral.expired': 'Closed an old referral',
   'dispute.opened': 'Opened a dispute',
   'dispute.resolved': 'Decided a dispute',
+  'review.created': 'Wrote a review',
+  'review.appealed': 'Appealed against a review',
   'payment.refunded': 'Refunded a payment',
   'payment.reversed': 'Recorded a payment reversal',
   'payout.requested': 'Asked for a payout',
@@ -101,6 +104,7 @@ export const auditNames: Record<AuditAction, string> = {
   'price.proposed': 'Proposed a price',
   'price.approved': 'Approved a price',
   'price.cancelled': 'Cancelled a price',
+  'assistant.updated': 'Changed the assistant',
 };
 
 export const paymentKindNames: Record<PaymentKind, string> = {
@@ -181,8 +185,23 @@ export const partyNames: Record<ReferralParty, string> = {
 const regionNames = new Intl.DisplayNames('en', { type: 'region' });
 export const countryName = (code: string) => regionNames.of(code) ?? code;
 
-export const placeText = (need: Pick<Need, 'city' | 'countryCode' | 'remote'>) =>
-  [need.city, countryName(need.countryCode), need.remote ? 'remote is possible' : null]
+export const scoreText = ({ score }: Pick<Score, 'score'>) =>
+  score === null ? 'New' : `Success score ${score} of 100`;
+export const starsText = ({ stars, reviews }: Pick<Score, 'stars' | 'reviews'>) =>
+  stars === null
+    ? 'No reviews'
+    : `${stars} of 5 stars, ${reviews} ${reviews === 1 ? 'review' : 'reviews'}`;
+
+export const placeText = (
+  need: Pick<Need, 'locality' | 'city' | 'state' | 'countryCode' | 'remote'>,
+) =>
+  [
+    need.locality,
+    need.city,
+    need.state === need.city ? null : need.state,
+    countryName(need.countryCode),
+    need.remote ? 'remote is possible' : null,
+  ]
     .filter(Boolean)
     .join(', ');
 

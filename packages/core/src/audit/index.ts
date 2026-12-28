@@ -27,6 +27,8 @@ const METADATA_KEYS = {
   'referral.expired': [],
   'dispute.opened': ['reason'],
   'dispute.resolved': ['decidedFor', 'reason'],
+  'review.created': [],
+  'review.appealed': [],
   'payment.refunded': ['reason'],
   'payment.reversed': [],
   'payout.requested': [],
@@ -35,6 +37,7 @@ const METADATA_KEYS = {
   'price.proposed': ['planPrice', 'reason'],
   'price.approved': ['planPrice'],
   'price.cancelled': ['reason'],
+  'assistant.updated': ['provider', 'model'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof METADATA_KEYS;
@@ -57,9 +60,11 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'need'
     | 'referral'
     | 'dispute'
+    | 'review'
     | 'payment'
     | 'payout'
-    | 'price';
+    | 'price'
+    | 'assistant';
   targetId: string;
   countryCode: string | null;
   requestId: string | null;
@@ -73,6 +78,27 @@ const PHONE = /(?:\d[\s().-]*){9,}|\+(?:\d[\s().-]*){7,}/;
 
 export function containsContactData(text: string): boolean {
   return EMAIL.test(text) || PHONE.test(text.replace(ISO_DATE, ' '));
+}
+
+const REMOVED = '[removed]';
+/** Removes email addresses and phone numbers. Dates stay. */
+export function removeContactData(text: string): string {
+  const clean = text
+    .split(new RegExp(`(${ISO_DATE.source})`, 'g'))
+    .map((part, position) =>
+      // The odd parts are the dates.
+      position % 2 === 1
+        ? part
+        : part
+            .replace(new RegExp(EMAIL.source, 'g'), REMOVED)
+            .replace(
+              new RegExp(PHONE.source, 'g'),
+              (number) => `${REMOVED}${/\s$/.test(number) ? ' ' : ''}`,
+            ),
+    )
+    .join('');
+  // A number can have a date in its middle.
+  return containsContactData(clean) ? clean.replace(/\d/g, '') : clean;
 }
 
 export function checkMetadata<Action extends AuditAction>(

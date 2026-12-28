@@ -5,10 +5,19 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { BackLink, Facts, PageHead, Panel } from '@/components/page-head';
 import { candidateName } from '@/components/referral-list';
+import { ReviewList } from '@/components/review-list';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
-import { formatDate, partyNames, referralStatusNames, statusTone } from '@/lib/text';
+import {
+  formatDate,
+  partyNames,
+  referralStatusNames,
+  scoreText,
+  starsText,
+  statusTone,
+} from '@/lib/text';
 import { ReferralActions } from './referral-actions';
+import { ReviewForm } from './review-form';
 
 export const metadata: Metadata = { title: 'Referral' };
 
@@ -38,6 +47,9 @@ export default async function ReferralPage({ params }: PageProps<'/referrals/[id
     ? await orNotFound(api.needs.get(referral.need.id))
     : null;
   const cost = need && formatMoney((need.acceptedFee ?? 0) + (need.successFee ?? 0), need.currency);
+  const reviews = (await api.reviews.forReferral(referral.id)).data;
+  const { score } = reviews.referrer;
+  const hasProfile = score.completed > 0 || score.reviews > 0;
   const { candidate, dispute } = referral;
   const isRequester = referral.role === 'requester';
   const next = dispute?.status === 'open' ? null : nextStep(referral);
@@ -49,7 +61,21 @@ export default async function ReferralPage({ params }: PageProps<'/referrals/[id
       </Link>,
     ],
     ['Requester', referral.need.requesterName],
-    ['Referrer', referral.referrerName],
+    [
+      'Referrer',
+      <>
+        {hasProfile ? (
+          <Link href={`/profiles/person/${reviews.referrer.id}`} className="text-link">
+            {referral.referrerName}
+          </Link>
+        ) : (
+          referral.referrerName
+        )}
+        <span className="block text-base text-muted">
+          {scoreText(score)}, {starsText(score)}
+        </span>
+      </>,
+    ],
     ['Email', candidate?.email ?? 'Hidden'],
     ['Phone number', candidate ? (candidate.phoneNumber ?? 'Not given') : 'Hidden'],
     ['Note', referral.note ?? 'No note'],
@@ -111,6 +137,19 @@ export default async function ReferralPage({ params }: PageProps<'/referrals/[id
       <Panel>
         <Facts items={facts} />
       </Panel>
+      {reviews.canReview || reviews.items.length > 0 ? (
+        <section aria-labelledby="reviews" className="mt-14">
+          <h2 id="reviews" className="mb-5 text-[clamp(1.75rem,3.2vw,2.5rem)] leading-tight">
+            Reviews
+          </h2>
+          {reviews.canReview ? <ReviewForm referralId={referral.id} /> : null}
+          {reviews.items.length > 0 ? (
+            <Panel>
+              <ReviewList reviews={reviews.items} />
+            </Panel>
+          ) : null}
+        </section>
+      ) : null}
     </>
   );
 }

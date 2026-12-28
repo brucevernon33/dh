@@ -21,6 +21,7 @@ export function apiMessage(error: unknown): string {
       return 'This person is the last global superadmin. Grant the role to another person first.';
     case 'PLAN_REQUIRED':
       return 'A yearly plan is necessary for this. Select "Plan" in the menu of your account.';
+    case 'TOO_MANY_REQUESTS':
     case 'VALIDATION_FAILED':
     case 'CONFLICT':
       return error.message;

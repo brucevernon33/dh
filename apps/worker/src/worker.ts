@@ -1,4 +1,4 @@
-import { money, notifications, outbox, referrals, safeError } from '@dh/core';
+import { money, notifications, outbox, referrals, reviews, safeError, search } from '@dh/core';
 import { closeDb, createDb } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
 import { sql } from 'drizzle-orm';
@@ -15,6 +15,8 @@ export type WorkerOptions = {
   notifications: notifications.NotificationOptions;
   /** Sends the refunds and the payouts. */
   provider: money.PaymentProvider;
+  /** `null`: the database does the search. */
+  searchIndex: search.SearchIndex | null;
   pollMilliseconds?: number;
 };
 export type Worker = { health: Hono; stop(): Promise<void> };
@@ -28,7 +30,7 @@ const CHORES_INTERVAL = 60_000;
  * tasks for referrals and money, until `stop` is called.
  */
 export async function startWorker(options: WorkerOptions): Promise<Worker> {
-  const { databaseUrl, log, pollMilliseconds = 1000 } = options;
+  const { databaseUrl, log, searchIndex, pollMilliseconds = 1000 } = options;
   const onError = (error: Error) => log.error({ error: safeError(error) }, 'A connection failed.');
   const db = createDb(databaseUrl, { max: 2, applicationName: 'dh-worker', onError });
   // The migration makes the tables. The application role has no permission to change them.
@@ -42,14 +44,28 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   });
   boss.on('error', onError);
   await boss.start();
+
+  async function updateScores({ topic, payload }: outbox.OutboxEvent): Promise<void> {
+    if (reviews.SCORE_TOPICS.has(topic)) await reviews.recalculate(db, String(payload.referralId));
+  }
+  /** The queue can send an event again. Each step here can occur two times without a problem. */
+  async function updateSearch({ topic, payload }: outbox.OutboxEvent): Promise<void> {
+    if (topic !== 'need.published' && topic !== 'need.closed') return;
+    const needId = String(payload.needId);
+    if (topic === 'need.published') await search.sendAlerts(db, needId);
+    if (searchIndex) await search.syncNeed(db, searchIndex, needId);
+  }
+
   await boss.work<outbox.OutboxEvent>(DOMAIN_EVENTS_QUEUE, async (jobs) => {
     for (const { data: event } of jobs) {
       try {
         await notifications.deliver(db, event, options.notifications);
+        await updateScores(event);
+        await updateSearch(event);
       } catch (error) {
         log.error(
           { eventId: event.id, topic: event.topic, error: safeError(error) },
-          'A message did not go out. The queue tries again.',
+          'A message did not go out, or a score or the search did not change. The queue tries again.',
         );
         throw error;
       }
@@ -134,6 +150,13 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     }
   }
   const running = run();
+  // An index that was away for some time gets the needs that it does not have.
+  const filling = searchIndex
+    ? search.rebuild(db, searchIndex).then(
+        (needs) => log.info({ needs }, 'The search index is full.'),
+        (error) => log.error({ error: safeError(error) }, 'The search index did not answer.'),
+      )
+    : undefined;
 
   const health = new Hono();
   health.get('/health/live', (c) => c.json({ status: 'ok' }));
@@ -144,6 +167,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   async function shutDown(): Promise<void> {
     stopping.abort();
     await running;
+    await filling;
     await boss.stop({ graceful: false });
     await closeDb(db);
   }

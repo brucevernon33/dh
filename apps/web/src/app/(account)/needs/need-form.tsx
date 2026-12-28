@@ -2,11 +2,13 @@
 
 import {
   type Country,
+  type DraftProposal,
   NEED_TYPES,
   type Need,
   type NeedInput,
   type NeedType,
   type Organisation,
+  type Place,
   REWARD_TYPES,
   type RewardType,
 } from '@dh/api/client';
@@ -20,6 +22,7 @@ import { needTypeNames, rewardTypeNames } from '@/lib/text';
 import { text, useForm } from '@/lib/use-form';
 
 const DAY = 86_400_000;
+const OTHER_CITY = 'other';
 const dateIn = (days: number) => new Date(Date.now() + days * DAY).toISOString().slice(0, 10);
 
 const between = (value: string, min: number, max: number) =>
@@ -27,12 +30,17 @@ const between = (value: string, min: number, max: number) =>
 
 export function NeedForm({
   need,
+  proposal,
   countries,
+  places,
   countryCode,
   organisations,
 }: {
   need?: Need;
+  /** A draft of the assistant. The person can change each value. */
+  proposal?: DraftProposal | undefined;
   countries: Country[];
+  places: Place[];
   countryCode: string;
   organisations: Pick<Organisation, 'id' | 'name'>[];
 }) {
@@ -41,6 +49,8 @@ export function NeedForm({
   const [country, setCountry] = useState(
     need?.countryCode ?? (countries.some((item) => item.code === countryCode) ? countryCode : ''),
   );
+  const [place, setPlace] = useState(need?.placeId ?? (need?.city ? OTHER_CITY : ''));
+  const first = need ?? proposal;
   const [rewardType, setRewardType] = useState<RewardType>(need?.rewardType ?? 'success');
   const currency = countries.find((item) => item.code === country)?.currency;
   const fee = (data: FormData, name: string) =>
@@ -74,7 +84,9 @@ export function NeedForm({
         description: text(data, 'description'),
         category: text(data, 'category'),
         countryCode: country,
-        city: text(data, 'city') || null,
+        placeId: place && place !== OTHER_CITY ? place : null,
+        city: place === OTHER_CITY ? text(data, 'city') || null : null,
+        locality: text(data, 'locality') || null,
         remote: data.has('remote'),
         rewardType,
         acceptedFee: hasAccepted ? fee(data, 'acceptedFee') : null,
@@ -111,7 +123,7 @@ export function NeedForm({
         </Field>
       ) : null}
       <Field label="Type">
-        <Select name="type" defaultValue={need?.type ?? 'service'}>
+        <Select name="type" defaultValue={first?.type ?? 'service'}>
           {NEED_TYPES.map((item) => (
             <option key={item} value={item}>
               {needTypeNames[item]}
@@ -120,23 +132,26 @@ export function NeedForm({
         </Select>
       </Field>
       <Field label="Title" error={errors.title}>
-        <Input name="title" defaultValue={need?.title} maxLength={120} />
+        <Input name="title" defaultValue={first?.title} maxLength={120} />
       </Field>
       <Field
         label="Description"
         hint="Do not write an email address or a phone number. All members can read this text."
         error={errors.description}
       >
-        <Textarea name="description" defaultValue={need?.description} maxLength={5000} rows={6} />
+        <Textarea name="description" defaultValue={first?.description} maxLength={5000} rows={6} />
       </Field>
       <Field label="Category" hint="For example Software or Finance." error={errors.category}>
-        <Input name="category" defaultValue={need?.category} maxLength={60} />
+        <Input name="category" defaultValue={first?.category} maxLength={60} />
       </Field>
       <Field label="Country" error={errors.countryCode}>
         <Select
           name="countryCode"
           value={country}
-          onChange={(event) => setCountry(event.target.value)}
+          onChange={(event) => {
+            setCountry(event.target.value);
+            setPlace('');
+          }}
         >
           <option value="" disabled>
             Select a country
@@ -149,9 +164,33 @@ export function NeedForm({
         </Select>
       </Field>
       <Field label="City (optional)">
-        <Input name="city" defaultValue={need?.city ?? ''} maxLength={100} />
+        <Select value={place} onChange={(event) => setPlace(event.target.value)}>
+          <option value="">No city</option>
+          {places
+            .filter((item) => item.countryCode === country)
+            .map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.city}, {item.state}
+              </option>
+            ))}
+          <option value={OTHER_CITY}>A different city</option>
+        </Select>
       </Field>
-      <Checkbox name="remote" label="Remote is possible" defaultChecked={need?.remote ?? false} />
+      {place === OTHER_CITY ? (
+        <Field
+          label="Name of the city"
+          hint="A search by distance does not find a city that is not in the list."
+        >
+          <Input name="city" defaultValue={need?.city ?? ''} maxLength={100} />
+        </Field>
+      ) : null}
+      <Field
+        label="Locality (optional)"
+        hint="The area of the city. Do not write a street address."
+      >
+        <Input name="locality" defaultValue={need?.locality ?? ''} maxLength={100} />
+      </Field>
+      <Checkbox name="remote" label="Remote is possible" defaultChecked={first?.remote ?? false} />
       <Field label="Reward">
         <Select
           name="rewardType"
@@ -198,7 +237,7 @@ export function NeedForm({
       >
         <Textarea
           name="successConditions"
-          defaultValue={need?.successConditions}
+          defaultValue={first?.successConditions}
           maxLength={2000}
         />
       </Field>

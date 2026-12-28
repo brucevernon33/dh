@@ -19,7 +19,8 @@
         "TEST_DATABASE_ADMIN_URL",
         "DB_APP_PASSWORD",
         "DB_OWNER_PASSWORD",
-        "DOCKER_HOST"
+        "DOCKER_HOST",
+        "TEST_MEILI_URL"
       ]
     },
     "dev": {

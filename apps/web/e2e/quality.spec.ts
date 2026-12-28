@@ -22,6 +22,7 @@ const SIGNED_IN = [
   '/plan',
   '/payments',
   '/earnings',
+  '/searches',
 ];
 
 function watchErrors(page: Page): string[] {
@@ -67,7 +68,7 @@ test('the signed-in pages obey the quality rules', async ({ page }) => {
 });
 
 test('the pages of a referral obey the quality rules', async ({ browser, page }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const author = await (await browser.newContext()).newPage();
   await Promise.all([
     join(author, newPerson('Priya Nair')),
@@ -89,6 +90,7 @@ test('the pages of a referral obey the quality rules', async ({ browser, page })
   for (const path of [
     '/home',
     '/needs',
+    '/needs?type=service&country=IN&remote=true',
     '/needs/new',
     `/needs/${needId}`,
     `/needs/${needId}/refer`,
@@ -100,6 +102,8 @@ test('the pages of a referral obey the quality rules', async ({ browser, page })
   ]) {
     await examine(page, path);
   }
+  const { user } = (await (await apiOf(author)).me()).data;
+  await examine(page, `/profiles/person/${user.id}`);
   await examine(author, '/needs/mine');
   await examine(author, `/needs/${needId}`);
   await examine(author, `/r/${link.data.code}`);

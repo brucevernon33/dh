@@ -98,6 +98,13 @@ export async function createTestDatabase(
   const app = createDb(target.app, { max: 8 });
   const identity = createDb(target.app, { max: 8, connectionContext: 'identity' });
   const admin = new pg.Pool({ connectionString: target.admin, max: 2 });
+  let isDropping = false;
+  // `drop` can stop a connection that is not fully closed. That error is not a problem.
+  const onError = (error: Error) => {
+    if (!isDropping) throw error;
+  };
+  admin.on('error', onError);
+  admin.on('connect', (client) => client.on('error', onError));
   return {
     app,
     identity,
@@ -105,6 +112,7 @@ export async function createTestDatabase(
     ownerUrl: target.owner,
     admin,
     drop: async () => {
+      isDropping = true;
       await Promise.all([closeDb(app), closeDb(identity), admin.end()]);
       await asAdmin(target.maintenance, (client) =>
         client.query(`drop database if exists "${name}" with (force)`),

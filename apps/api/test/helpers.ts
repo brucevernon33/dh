@@ -1,4 +1,4 @@
-import { createIdentity, money } from '@dh/core';
+import { assistant, createIdentity, money } from '@dh/core';
 import type { TestDatabase } from '@dh/db/testing';
 import { Browser, ORIGIN, Outbox, PASSWORD } from '../../../packages/core/test/helpers/browser.ts';
 import { totpCode } from '../../../packages/core/test/helpers/totp.ts';
@@ -8,7 +8,7 @@ import { createApiClient } from '../src/client/index.ts';
 export { ORIGIN, PASSWORD };
 export type LogLine = { level: string; data: Record<string, unknown>; message: string };
 
-export function startApi(database: TestDatabase) {
+export function startApi(database: TestDatabase, { rateLimit = false } = {}) {
   const outbox = new Outbox();
   const lines: LogLine[] = [];
   const write = (level: string) => (data: object, message: string) =>
@@ -19,7 +19,7 @@ export function startApi(database: TestDatabase) {
     baseUrl: ORIGIN,
     secret: 'test-secret-that-is-sufficiently-long-0123456789',
     trustedOrigins: [ORIGIN],
-    rateLimit: false,
+    rateLimit,
     mailer: outbox.mailer,
     sms: outbox.sms,
     log: (level, message, error) => write(level)({ error }, message),
@@ -28,6 +28,8 @@ export function startApi(database: TestDatabase) {
     appName: 'DH',
     mailer: outbox.mailer,
     provider: money.createTestProvider(ORIGIN),
+    searchIndex: null,
+    connector: assistant.createConnector({ keys: { openai: 'test-key' } }),
     db: database.app,
     identity,
     trustedOrigins: [ORIGIN],

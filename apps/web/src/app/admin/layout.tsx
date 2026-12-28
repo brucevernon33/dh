@@ -5,12 +5,18 @@ import { AccountMenu } from '@/components/account-menu';
 import { Brand } from '@/components/brand';
 import { NavLink } from '@/components/nav-link';
 import { ThemeControl } from '@/components/theme-control';
-import { has } from '@/lib/access';
+import { has, hasIn } from '@/lib/access';
 import { requireMe } from '@/lib/api';
 
 export const metadata: Metadata = { title: { default: 'Admin', template: '%s · Admin' } };
 
-const sections: { href: string; label: string; permission: Permission; exact?: boolean }[] = [
+const sections: {
+  href: string;
+  label: string;
+  permission: Permission;
+  exact?: boolean;
+  isGlobal?: boolean;
+}[] = [
   { href: '/admin', label: 'Overview', permission: 'admin.panel.view', exact: true },
   { href: '/admin/users', label: 'Users', permission: 'users.read' },
   { href: '/admin/roles', label: 'Roles', permission: 'roles.read' },
@@ -19,6 +25,12 @@ const sections: { href: string; label: string; permission: Permission; exact?: b
   { href: '/admin/payments', label: 'Payments', permission: 'payments.read' },
   { href: '/admin/payouts', label: 'Payouts', permission: 'payments.read' },
   { href: '/admin/prices', label: 'Prices', permission: 'prices.read' },
+  {
+    href: '/admin/assistant',
+    label: 'Assistant',
+    permission: 'assistant.update',
+    isGlobal: true,
+  },
   { href: '/admin/audit', label: 'Audit log', permission: 'audit.read' },
 ];
 
@@ -43,7 +55,9 @@ export default async function AdminLayout({ children }: { children: ReactNode })
             className="-mx-1 mb-4 flex flex-wrap gap-1 self-start lg:sticky lg:top-6 lg:mx-0 lg:mt-1 lg:grid"
           >
             {sections
-              .filter((section) => has(me, section.permission))
+              .filter(({ permission, isGlobal }) =>
+                isGlobal ? hasIn(me, permission, null) : has(me, permission),
+              )
               .map((section) => (
                 <NavLink
                   key={section.href}

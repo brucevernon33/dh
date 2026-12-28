@@ -5,11 +5,20 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { apiUrl } from './env';
 import { safeNextPath } from './next-path';
+import type { SearchData } from './search';
 
 /** The API client for server components. It forwards the cookie of the user. */
 export async function serverApi(): Promise<ApiClient> {
   const cookie = (await cookies()).toString();
   return createApiClient({ baseUrl: apiUrl(), headers: cookie ? { cookie } : {} });
+}
+
+/** The active countries and their cities, for the filters and the forms. */
+export async function searchData(): Promise<SearchData> {
+  const api = await serverApi();
+  const countries = (await api.countries()).data;
+  const places = await Promise.all(countries.map(({ code }) => api.places(code)));
+  return { countries, places: places.flatMap(({ data }) => data) };
 }
 
 /** The signed-in user, or null. One render makes a maximum of one request. */
