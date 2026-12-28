@@ -34,6 +34,7 @@ import {
   type ConsentView,
   type Country,
   type CountryPriceOverview,
+  type CreditEntry,
   type Dispute,
   type DraftProposal,
   type Earnings,
@@ -56,6 +57,7 @@ import {
   type Organisation,
   type OwnPromotions,
   type OwnRemoval,
+  type OwnWarning,
   PARTNER_SCOPES,
   PARTNER_STATUSES,
   PAYMENT_STATUSES,
@@ -510,12 +512,26 @@ export const plan = z
     endsAt: time.nullable(),
     canPay: z.boolean(),
     freeAction: z.enum(['available', 'used', 'off']),
+    credits: z.int(),
     price: price.nullable(),
     renewal: z.object({ maxAmount: money, currency: z.string() }).nullable(),
     higherPrice: z.object({ total: money, from: time }).nullable(),
     canRenew: z.boolean(),
   })
   .openapi('Plan') satisfies z.ZodType<Plan>;
+export const creditEntry = z
+  .object({
+    id,
+    change: z.int(),
+    reason: z.string().nullable(),
+    needTitle: z.string().nullable(),
+    createdAt: time,
+  })
+  .openapi('CreditEntry') satisfies z.ZodType<CreditEntry>;
+export const ownWarning = z
+  .object({ id, reason: z.string(), isSerious: z.boolean(), createdAt: time })
+  .openapi('OwnWarning') satisfies z.ZodType<OwnWarning>;
+export const creditTotal = z.object({ credits: z.int() });
 export const checkout = z
   .object({ paymentId: id, url: z.string() })
   .openapi('Checkout') satisfies z.ZodType<Checkout>;
@@ -992,6 +1008,8 @@ export const providerParam = z.object({ provider: z.string().max(30) });
 export const testOutcome = z.strictObject({ outcome: z.enum(['paid', 'failed']) });
 const priceLevel = z.strictObject({ minPaidUsers: z.int(), planPrice: z.int() });
 export const priceLevels = z.strictObject({ levels: z.array(priceLevel).max(20), reason });
+export const newWarning = z.strictObject({ reason, isSerious: z.boolean() });
+export const creditChange = z.strictObject({ reason, change: z.int() });
 export const countrySettings = z.strictObject({
   minPlanPrice: z.int().optional(),
   maxPlanPrice: z.int().optional(),

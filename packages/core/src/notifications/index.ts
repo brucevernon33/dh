@@ -82,6 +82,11 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     line: 'An administrator hid or deleted one of your items. The page shows the reason. You can appeal against the decision there.',
     path: '/moderation',
   },
+  'user.warned': {
+    subject: 'You have a warning',
+    line: 'A moderator sent you a warning. The page shows the reason. More violations can stop your account.',
+    path: '/moderation',
+  },
   'item.restored': {
     subject: 'Your item is public again',
     line: 'An administrator restored one of your items.',

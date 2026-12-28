@@ -43,7 +43,8 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   await open(referrer, '/needs?type=service&country=IN');
   await referrer.getByRole('link', { name: title }).click();
   await referrer.getByRole('link', { name: 'Refer a person' }).click();
-  await referrer.getByRole('link', { name: 'See the plan' }).click();
+  await expect(referrer.getByText('This referral uses your one free action.')).toBeVisible();
+  await open(referrer, '/plan');
   await referrer.getByRole('button', { name: 'Buy plan' }).click();
   await referrer.getByRole('button', { name: 'Make the payment fail' }).click();
   await expect(referrer.getByText('The payment failed. You can try again.')).toBeVisible();

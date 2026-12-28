@@ -1,3 +1,4 @@
+export { type CreditEntry, listCredits } from './credits.ts';
 export {
   acceptTest,
   type Checkout,

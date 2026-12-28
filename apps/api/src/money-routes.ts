@@ -110,6 +110,17 @@ export function addMoneyRoutes(
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/api/v1/me/credits',
+      ...signedIn,
+      request: { query: schemas.pageQuery },
+      responses: { 200: many(schemas.creditEntry), ...errors },
+    }),
+    async (c) =>
+      c.json(wirePage(await money.listCredits(db, c.get('actor'), c.req.valid('query'))), 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/api/v1/me/payments/{id}',
       ...signedIn,
       request: { params: schemas.idParam },

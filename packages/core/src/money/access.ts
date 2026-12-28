@@ -31,6 +31,40 @@ export async function requirePlan(tx: Tx, userId: string): Promise<void> {
   if (!rows[0]?.ok) throw new PlanRequiredError();
 }
 
+type Use = { needId: string; organisationId: string | null } | { bidNeedId: string };
+
+/** Uses the free action of the actor, or one credit. The free action goes first. */
+async function spendFreeAction(
+  tx: Tx,
+  userId: string,
+  use: Use,
+  canBeFree: boolean,
+): Promise<void> {
+  if (canBeFree) {
+    // A unique constraint stops a second action of the person, phone number or organisation.
+    const added = await tx
+      .insert(freeActions)
+      .values({ userId, ...use, ...(await freeActionKeys(tx, userId)) })
+      .onConflictDoNothing()
+      .returning({ userId: freeActions.userId });
+    if (added.length > 0) return;
+  }
+  const [needId, isBid] = 'needId' in use ? [use.needId, false] : [use.bidNeedId, true];
+  const { rows } = await tx.execute<{ ok: boolean }>(
+    sql`select app.spend_credit(${needId}, ${isBid}) as ok`,
+  );
+  if (!rows[0]?.ok) throw new PlanRequiredError();
+}
+
+/** A referral without a plan uses the free action or one credit (rules 14.1 and 21.6.1). */
+export async function requireReferralRight(tx: Tx, userId: string, needId: string): Promise<void> {
+  const { rows } = await tx.execute<{ plan: boolean; free: boolean }>(
+    sql`select app.has_plan(${userId}) as plan, app.can_use_free_bid(${needId}) as free`,
+  );
+  if (rows[0]?.plan) return;
+  await spendFreeAction(tx, userId, { bidNeedId: needId }, rows[0]?.free ?? false);
+}
+
 /** Uses the plan of the actor. Without a plan, it uses the free action for this need. */
 export async function requirePublishRight(
   tx: Tx,
@@ -41,17 +75,6 @@ export async function requirePublishRight(
     sql`select app.can_publish(${need.id}) as publish, app.can_use_free_action(${need.id}) as free`,
   );
   if (rows[0]?.publish) return;
-  if (!rows[0]?.free) throw new PlanRequiredError();
-  // A unique constraint stops a second action of the person, phone number or organisation.
-  const added = await tx
-    .insert(freeActions)
-    .values({
-      userId,
-      needId: need.id,
-      organisationId: need.organisationId,
-      ...(await freeActionKeys(tx, userId)),
-    })
-    .onConflictDoNothing()
-    .returning({ userId: freeActions.userId });
-  if (added.length === 0) throw new PlanRequiredError();
+  const use = { needId: need.id, organisationId: need.organisationId };
+  await spendFreeAction(tx, userId, use, rows[0]?.free ?? false);
 }

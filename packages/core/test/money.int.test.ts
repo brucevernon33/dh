@@ -11,7 +11,7 @@ import {
 import * as core from '../src/index.ts';
 import { Outbox } from './helpers/browser.ts';
 
-const { admin, money, needs, referrals } = core;
+const { admin, moderation, money, needs, referrals } = core;
 
 let database: TestDatabase;
 let author: ActorIdentity;
@@ -289,13 +289,82 @@ describe('a person without a plan (rules 21.1.7 and 21.6)', () => {
     await expect(submit(second.id, users[1])).rejects.toThrow(PlanRequiredError);
   });
 
-  it('cannot send a referral or share a link', async () => {
+  it('can send one free referral, and gets it back when the need closes', async () => {
+    const [need, other] = [await newDraft(), await newDraft()];
+    await submit(need.id);
+    await submit(other.id);
+    const user = weak(await addUser(database));
+    const send = (id: string) => referrals.send(database.app, user, id, candidate(), meta);
+    const freeAction = async () => (await money.getPlan(database.app, user, provider)).freeAction;
+    await send(need.id);
+    expect(await freeAction()).toBe('used');
+    // Also not for the same need, and not for a post (rule 21.6.2).
+    await expect(send(need.id)).rejects.toThrow(PlanRequiredError);
+    await expect(send(other.id)).rejects.toThrow(PlanRequiredError);
+    await expect(submit((await newDraft(user)).id, user)).rejects.toThrow(PlanRequiredError);
+    await needs.close(database.app, author, need.id, meta);
+    expect(await freeAction()).toBe('available');
+    await send(other.id);
+    expect(await freeAction()).toBe('used');
+  });
+
+  it('can use credits, and never more than the total (rule 14.1)', async () => {
     const need = await newDraft();
     await submit(need.id);
     const user = weak(await addUser(database));
-    await expect(referrals.send(database.app, user, need.id, candidate(), meta)).rejects.toThrow(
-      PlanRequiredError,
-    );
+    const boss = strong(await addUser(database));
+    await addRole(database, boss.userId, 'global_superadmin');
+    const give = (change: number, by = boss) =>
+      admin.changeCredits(
+        database.app,
+        by,
+        { userId: user.userId, change, reason: 'A gift for a test' },
+        meta,
+      );
+    const credits = async () => (await money.getPlan(database.app, user, provider)).credits;
+    await expect(give(5, user)).rejects.toThrow();
+    await expect(give(-1)).rejects.toThrow('does not have');
+    expect(await give(3)).toEqual({ credits: 3 });
+    const send = () => referrals.send(database.app, user, need.id, candidate(), meta);
+    await send();
+    expect(await credits()).toBe(3);
+    await send();
+    const draft = await newDraft(user);
+    await submit(draft.id, user);
+    expect(await credits()).toBe(1);
+    const results = await Promise.allSettled([send(), send()]);
+    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+    expect(await credits()).toBe(0);
+    expect((await money.listCredits(database.app, user, {})).items).toHaveLength(4);
+  });
+
+  it('loses the free action after a serious violation (rules 3.4 and 21.6.7)', async () => {
+    const user = weak(await addUser(database));
+    const moderator = strong(await addUser(database));
+    await addRole(database, moderator.userId, 'moderator', 'IN');
+    const warn = (isSerious: boolean, userId = user.userId) =>
+      admin.warnUser(
+        database.app,
+        moderator,
+        { userId, isSerious, reason: 'The posts are not true' },
+        meta,
+      );
+    const freeAction = async () => (await money.getPlan(database.app, user, provider)).freeAction;
+    await warn(false);
+    expect(await freeAction()).toBe('available');
+    await warn(true);
+    expect(await freeAction()).toBe('used');
+    expect(await moderation.listOwnWarnings(database.app, user)).toMatchObject([
+      { isSerious: true, reason: 'The posts are not true' },
+      { isSerious: false },
+    ]);
+    await expect(warn(false, moderator.userId)).rejects.toThrow('own account');
+  });
+
+  it('cannot share a link', async () => {
+    const need = await newDraft();
+    await submit(need.id);
+    const user = weak(await addUser(database));
     await expect(referrals.getLink(database.app, user, need.id)).rejects.toThrow(PlanRequiredError);
   });
 

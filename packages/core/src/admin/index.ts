@@ -96,9 +96,11 @@ export {
 } from './safety.ts';
 export {
   type AdminUser,
+  changeCredits,
   type ListUsersInput,
   listUsers,
   restoreUser,
   suspendUser,
   type UserStatus,
+  warnUser,
 } from './users.ts';

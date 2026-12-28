@@ -172,6 +172,33 @@ export function addRoutes(app: OpenAPIHono<AppEnv>, db: Db, identity: Identity):
     async (c) =>
       c.json(wirePage(await admin.listUsers(db, c.get('actor'), c.req.valid('query'))), 200),
   );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/admin/users/{id}/warn',
+      ...signedIn,
+      request: { params: schemas.idParam, body: body(schemas.newWarning) },
+      responses: { 200: one(schemas.idOnly), ...errors },
+    }),
+    async (c) => {
+      const input = { userId: c.req.valid('param').id, ...c.req.valid('json') };
+      return c.json({ data: await admin.warnUser(db, c.get('actor'), input, requestMeta(c)) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/admin/users/{id}/credits',
+      ...signedIn,
+      request: { params: schemas.idParam, body: body(schemas.creditChange) },
+      responses: { 200: one(schemas.creditTotal), ...errors },
+    }),
+    async (c) => {
+      const input = { userId: c.req.valid('param').id, ...c.req.valid('json') };
+      const data = await admin.changeCredits(db, c.get('actor'), input, requestMeta(c));
+      return c.json({ data }, 200);
+    },
+  );
   for (const [action, change] of [
     ['suspend', admin.suspendUser],
     ['restore', admin.restoreUser],

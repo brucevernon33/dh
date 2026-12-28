@@ -11,3 +11,13 @@
 
 - `users.time_zone` is the choice of the user. Without a choice, the zone of the country applies.
 - `formatDate` and `formatTime` use the zone of the request on the server. A client component gets the zone as a property.
+
+## Warnings, credits and the free action (rules 3.4, 14.1 and 21.6)
+
+- A moderator warns a user on the page "Users" of the administration. The user gets an email, and sees the reason on `/moderation`.
+- A serious warning also removes the free action.
+- The free action is one need or one referral. The specification calls the referral a "bid".
+- If the requester closes the need, a free referral without a result comes back. `app.return_free_bids` does this.
+- One credit is one more need or referral without a plan. An administrator gives credits. A user cannot transfer them.
+- `app.spend_credit` locks the user. Thus, one credit has only one use.
+- A shared link, a promotion and an agent always need a plan (rule 21.6.3).

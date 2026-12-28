@@ -1010,22 +1010,90 @@ export const payoutAccounts = pgTable(
 );
 
 /** One free post for each person, phone number and organisation (rule 21.6). */
-export const freeActions = pgTable('free_actions', {
-  userId: uuid('user_id')
-    .primaryKey()
-    .references(() => users.id),
-  needId: uuid('need_id')
-    .notNull()
-    .unique()
-    .references(() => needs.id),
-  organisationId: uuid('organisation_id')
-    .unique()
-    .references(() => organisations.id),
-  /** Keyed hashes. They stay when the account is deleted. */
-  emailKey: text('email_key').notNull().unique(),
-  phoneKey: text('phone_key').unique(),
-  createdAt: createdAt(),
-});
+/** One free need or one free referral for each new user (rule 21.6). */
+export const freeActions = pgTable(
+  'free_actions',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id),
+    needId: uuid('need_id')
+      .unique()
+      .references(() => needs.id),
+    /** The need that got the free referral. */
+    bidNeedId: uuid('bid_need_id').references(() => needs.id),
+    organisationId: uuid('organisation_id')
+      .unique()
+      .references(() => organisations.id),
+    /** Keyed hashes. They stay when the account is deleted. */
+    emailKey: text('email_key').notNull().unique(),
+    phoneKey: text('phone_key').unique(),
+    /** A serious violation removed the free action (rule 21.6.7). */
+    revokedAt: time('revoked_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('free_actions_bid_need_idx').on(t.bidNeedId),
+    check(
+      'free_actions_use',
+      sql`num_nonnulls(${t.needId}, ${t.bidNeedId}) = 1
+        or (${t.revokedAt} is not null and num_nonnulls(${t.needId}, ${t.bidNeedId}) = 0)`,
+    ),
+  ],
+);
+
+/** Platform credits (rule 14.1). One credit is one need or one referral without a plan. */
+export const creditEntries = pgTable(
+  'credit_entries',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    change: integer('change').notNull(),
+    /** An administrator gives or removes credits, and writes the reason. */
+    createdBy: uuid('created_by').references(() => users.id),
+    reason: text('reason'),
+    needId: uuid('need_id')
+      .unique()
+      .references(() => needs.id),
+    bidNeedId: uuid('bid_need_id').references(() => needs.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('credit_entries_user_idx').on(t.userId, t.id),
+    index('credit_entries_bid_need_idx').on(t.bidNeedId),
+    check(
+      'credit_entries_source',
+      sql`(${t.change} = -1 and ${t.createdBy} is null
+          and num_nonnulls(${t.needId}, ${t.bidNeedId}) = 1)
+        or (${t.change} between -1000 and 1000 and ${t.change} <> 0
+          and ${t.createdBy} is not null and ${t.reason} is not null
+          and num_nonnulls(${t.needId}, ${t.bidNeedId}) = 0)`,
+    ),
+  ],
+);
+
+/** A moderator warns a user (rule 3.4). */
+export const warnings = pgTable(
+  'warnings',
+  {
+    id: id(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    reason: text('reason').notNull(),
+    /** The violation is serious, and the user loses the free action (rule 21.6.7). */
+    isSerious: boolean('is_serious').notNull().default(false),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    createdAt: createdAt(),
+  },
+  (t) => [index('warnings_user_idx').on(t.userId, t.id)],
+);
 
 export const payouts = pgTable(
   'payouts',

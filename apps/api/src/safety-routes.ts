@@ -33,6 +33,15 @@ export function addSafetyRoutes(app: OpenAPIHono<AppEnv>, db: Db, identity: Iden
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/api/v1/me/warnings',
+      ...signedIn,
+      responses: { 200: one(z.array(schemas.ownWarning)), ...errors },
+    }),
+    async (c) => c.json({ data: wire(await moderation.listOwnWarnings(db, c.get('actor'))) }, 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/api/v1/me/removals',
       ...signedIn,
       request: { query: schemas.pageQuery },

@@ -38,6 +38,7 @@ it('sells a plan through the checkout, and an administrator refunds it', async (
     status: 'none',
     canPay: true,
     freeAction: 'available',
+    credits: 0,
   });
   const { data: checkout } = await buyer.client.plan.checkout();
   const visitor = api.person().client;

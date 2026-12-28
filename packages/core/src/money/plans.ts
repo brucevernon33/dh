@@ -5,6 +5,7 @@ import { ConflictError, NotFoundError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
 import { enqueue } from '../outbox/index.ts';
 import { freeActionKeys } from './access.ts';
+import { readCredits } from './credits.ts';
 import { asProviders, type PaymentProvider, type PaymentProviders } from './provider.ts';
 import {
   becomeSystem,
@@ -114,6 +115,7 @@ export function getPlan(
   return withActor(db, identity, async (tx) => {
     const price = await readOwnPrice(tx, userId);
     const keys = await freeActionKeys(tx, userId);
+    const credits = await readCredits(tx, userId);
     const higherPrice =
       price && (await hasRunningPlan(tx, userId)) ? await readHigherPrice(tx, price) : null;
     // An old account of this person possibly used the free action.
@@ -135,6 +137,7 @@ export function getPlan(
     return {
       ...(await readPlan(tx, userId)),
       freeAction: freeAction as 'used' | 'available' | 'off',
+      credits,
       price,
       /** The automatic renewal that the person permitted (rule 24.2). */
       renewal: renewal ?? null,

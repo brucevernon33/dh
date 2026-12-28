@@ -7,6 +7,7 @@ const { outboxEvents } = schema;
 export type OutboxTopic =
   | 'user.suspended'
   | 'user.restored'
+  | 'user.warned'
   | 'role.granted'
   | 'role.revoked'
   | 'country.updated'

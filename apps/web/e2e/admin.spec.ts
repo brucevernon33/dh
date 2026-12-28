@@ -6,6 +6,7 @@ import {
   buyPlan,
   emailCode,
   emailLink,
+  examine,
   fillSignIn,
   join,
   newPerson,
@@ -40,6 +41,20 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
 
   await setUpAuthenticator(page, admin);
   await open(page, `/admin/users?query=${encodeURIComponent(target.email)}`);
+  await page.getByRole('button', { name: `Warn ${target.name}` }).click();
+  await page.getByLabel('The violation is serious').check();
+  await page.getByLabel('Reason').fill('The posts are not true');
+  await page.getByRole('button', { name: 'Send warning' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.getByRole('button', { name: `Credits of ${target.name}` }).click();
+  await page.getByLabel('Number of credits').fill('2');
+  await page.getByLabel('Reason').fill('A gift for a new user');
+  await page.getByRole('button', { name: 'Change credits' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await open(other, '/moderation');
+  await expect(other.getByText('You also lost the free action.')).toBeVisible();
+  await examine(other, '/plan');
+  await expect(other.getByText('You have 2 credits.')).toBeVisible();
   await page.getByRole('button', { name: `Suspend ${target.name}` }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByRole('button', { name: 'Suspend user' }).click();

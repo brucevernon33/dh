@@ -14,7 +14,7 @@ import { record } from '../audit/index.ts';
 import { isUniqueViolation } from '../database-errors.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
-import { requirePlan } from '../money/access.ts';
+import { requirePlan, requireReferralRight } from '../money/access.ts';
 import { get as getNeed, isOpen, isRequester, type NeedRow, readNeed } from '../needs/index.ts';
 import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
@@ -191,12 +191,13 @@ export async function send(
     if (need.testPartnerId !== null && !TEST_EMAIL.test(candidate.email)) {
       throw new ValidationError('Test access permits only addresses such as name@example.com.');
     }
-    await requirePlan(tx, userId);
     const own = await readOwnUser(tx, userId);
     if (own.email === candidate.email || (phoneNumber && own.phoneNumber === phoneNumber)) {
       throw new ValidationError('You cannot refer yourself.');
     }
     await checkDailyLimit(tx, userId);
+    // The lock of the daily limit is active. Thus, two referrals cannot use one free action.
+    await requireReferralRight(tx, userId, need.id);
     const referral = await insertReferral(
       tx,
       need,

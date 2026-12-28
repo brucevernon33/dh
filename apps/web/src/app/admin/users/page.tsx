@@ -22,7 +22,7 @@ import { one, Pager } from '@/components/pager';
 import { canChangeUser, has } from '@/lib/access';
 import { serverApi } from '@/lib/api';
 import { formatDate, roleNames, statusTone, userStatusNames } from '@/lib/text';
-import { UserAction } from './user-action';
+import { ChangeCredits, UserAction, WarnUser } from './user-action';
 
 export const metadata: Metadata = { title: 'Users' };
 
@@ -48,7 +48,7 @@ export default async function UsersPage({ searchParams }: PageProps<'/admin/user
     api.countries(),
   ]);
   const filtered = Boolean(query || country || status);
-  const canAct = has(me, 'users.suspend');
+  const canAct = has(me, 'moderation.hide');
   const canReadRoles = has(me, 'roles.read');
 
   return (
@@ -166,16 +166,24 @@ export default async function UsersPage({ searchParams }: PageProps<'/admin/user
                   </TableCell>
                   {canAct ? (
                     <TableCell className="lg:text-right">
-                      {canChangeUser(me, user) ? (
-                        <UserAction
-                          user={{
-                            id: user.id,
-                            name: user.name,
-                            email: user.email,
-                            status: user.status,
-                          }}
-                        />
-                      ) : null}
+                      <span className="inline-flex flex-wrap gap-2 lg:justify-end">
+                        {canChangeUser(me, user, 'moderation.hide') ? (
+                          <WarnUser id={user.id} name={user.name} />
+                        ) : null}
+                        {canChangeUser(me, user, 'payments.manage') ? (
+                          <ChangeCredits id={user.id} name={user.name} />
+                        ) : null}
+                        {canChangeUser(me, user) ? (
+                          <UserAction
+                            user={{
+                              id: user.id,
+                              name: user.name,
+                              email: user.email,
+                              status: user.status,
+                            }}
+                          />
+                        ) : null}
+                      </span>
                     </TableCell>
                   ) : null}
                 </TableRow>

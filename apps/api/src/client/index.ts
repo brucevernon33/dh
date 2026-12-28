@@ -348,8 +348,10 @@ export type Plan = {
   status: 'none' | 'active' | 'grace';
   endsAt: IsoDateTime | null;
   canPay: boolean;
-  /** One need without a plan. `off`: the country does not offer it. */
+  /** One need or one referral without a plan. `off`: the country does not offer it. */
   freeAction: 'available' | 'used' | 'off';
+  /** One credit is one need or one referral without a plan. */
+  credits: number;
   price: Price | null;
   /** The automatic renewal that the person permitted. We never charge more than `maxAmount`. */
   renewal: { maxAmount: number; currency: string } | null;
@@ -357,6 +359,22 @@ export type Plan = {
   higherPrice: { total: number; from: IsoDateTime } | null;
   /** The provider of the country can renew a plan automatically. */
   canRenew: boolean;
+};
+
+export type CreditEntry = {
+  id: string;
+  change: number;
+  /** The text of the administrator. `null`: the person used a credit. */
+  reason: string | null;
+  needTitle: string | null;
+  createdAt: IsoDateTime;
+};
+export type OwnWarning = {
+  id: string;
+  reason: string;
+  /** The person also lost the free action. */
+  isSerious: boolean;
+  createdAt: IsoDateTime;
 };
 
 /** The browser must open `url` to pay. */
@@ -751,6 +769,8 @@ export const AUDIT_ACTIONS = [
   'user.signed_up',
   'user.signed_in_strong',
   'user.suspended',
+  'user.warned',
+  'user.credits_changed',
   'user.restored',
   'role.granted',
   'role.revoked',
@@ -1450,6 +1470,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
     reports: {
       create: (body: ReportInput) => request<{ id: string }>('POST', '/reports', { body }),
     },
+    warnings: () => request<OwnWarning[]>('GET', '/me/warnings'),
+    credits: (query: PageQuery = {}) => request<CreditEntry[]>('GET', '/me/credits', { query }),
     removals: {
       list: (query: PageQuery = {}) => request<OwnRemoval[]>('GET', '/me/removals', { query }),
       appeal: (removalId: string, reason: string) =>
@@ -1797,6 +1819,15 @@ export function createApiClient(options: ApiClientOptions = {}) {
       users: {
         list: (query: ListUsersQuery = {}, signal?: AbortSignal) =>
           request<AdminUser[]>('GET', '/admin/users', { query, signal }),
+        warn: (userId: string, reason: string, isSerious: boolean) =>
+          request<{ id: string }>('POST', `/admin/users/${id(userId)}/warn`, {
+            body: { reason, isSerious },
+          }),
+        /** A negative number removes credits. */
+        changeCredits: (userId: string, change: number, reason: string) =>
+          request<{ credits: number }>('POST', `/admin/users/${id(userId)}/credits`, {
+            body: { reason, change },
+          }),
         suspend: (userId: string, reason: string) =>
           request<AdminUser>('POST', `/admin/users/${id(userId)}/suspend`, { body: { reason } }),
         restore: (userId: string, reason: string) =>

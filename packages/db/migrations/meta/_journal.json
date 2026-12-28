@@ -225,6 +225,13 @@
       "when": 1798447467504,
       "tag": "0031_invoices_time_zone",
       "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1798448127296,
+      "tag": "0032_credits_warnings",
+      "breakpoints": true
     }
   ]
 }

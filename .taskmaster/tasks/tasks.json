@@ -1055,10 +1055,11 @@
         "description": "Rules 21.3.5, 21.3.6 and 21.5.2: compare the countries and examine the account if they are different.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T09:03:34.349Z"
       },
       {
         "id": "26",
@@ -1088,18 +1089,18 @@
         "description": "Rules 3.4, 14.1, 21.6.1, 21.6.6 and 21.6.7: warn a user, credits, and the free bid.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [],
-        "updatedAt": "2026-12-28T08:52:40.955Z"
+        "updatedAt": "2026-12-28T09:03:18.858Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T08:52:40.955Z",
+      "lastModified": "2026-12-28T09:03:34.350Z",
       "taskCount": 28,
-      "completedCount": 21,
+      "completedCount": 22,
       "tags": [
         "master"
       ]
