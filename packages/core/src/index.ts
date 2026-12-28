@@ -39,4 +39,5 @@ export * as referrals from './referrals/index.ts';
 export * as reviews from './reviews/index.ts';
 export { type SafeError, safeError } from './safe-error.ts';
 export * as search from './search/index.ts';
+export * as trades from './trades/index.ts';
 export { uuidv7 } from './uuid.ts';

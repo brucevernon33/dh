@@ -1,4 +1,5 @@
 import {
+  admin,
   agents,
   moderation,
   money,
@@ -162,6 +163,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     ['close agent orders and rules', () => agents.closeDue(db, onMoneyError)],
     ['settle rewards', () => money.settleRewards(db, onMoneyError)],
     ['send refunds and payouts', () => money.sendTransfers(db, options.provider, onMoneyError)],
+    ['propose prices of levels', () => admin.proposeLevelPrices(db)],
     ['renew plans', () => money.renewPlans(db, options.provider, onMoneyError)],
     ['send plan reminders', () => money.remindPlans(db)],
     ['erase deleted items', () => moderation.eraseDue(db)],

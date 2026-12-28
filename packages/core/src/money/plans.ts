@@ -1,18 +1,28 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
-import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, or, sql } from 'drizzle-orm';
 import { record } from '../audit/index.ts';
 import { ConflictError, NotFoundError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
 import { enqueue } from '../outbox/index.ts';
 import { freeActionKeys } from './access.ts';
 import { asProviders, type PaymentProvider, type PaymentProviders } from './provider.ts';
-import { becomeSystem, DAY, lockPerson, type Payment, type Price, readPrices } from './shared.ts';
+import {
+  becomeSystem,
+  DAY,
+  lockPerson,
+  type Payment,
+  type Price,
+  readPrices,
+  share,
+} from './shared.ts';
 
-const { freeActions, planRenewals, subscriptions, users } = schema;
+const { countryPrices, freeActions, planRenewals, subscriptions, users } = schema;
 
 /** A renewal is possible in this time before the end. */
 const RENEWAL_DAYS = 30;
 const GRACE_DAYS = 3;
+/** The reminder goes out 30 days before the end, and a payment is possible 3 days after it. */
+const NOTICE_DAYS = RENEWAL_DAYS + GRACE_DAYS + 1;
 
 export type PlanStatus = 'none' | 'active' | 'grace';
 
@@ -52,7 +62,47 @@ export async function readOwnPrice(tx: Tx, userId: string): Promise<Price | null
     .from(users)
     .where(eq(users.id, userId));
   if (!user) throw new NotFoundError();
-  return (await readPrices(tx, user.countryCode))[0] ?? null;
+  const [current] = await readPrices(tx, user.countryCode);
+  if (!current || !(await hasRunningPlan(tx, userId))) return current ?? null;
+  // A renewal gets the old price for 30 days after a higher price starts (rule 23.6).
+  const [old] = await readPrices(tx, user.countryCode, new Date(Date.now() - NOTICE_DAYS * DAY));
+  return old && old.total < current.total ? old : current;
+}
+
+const hasRunningPlan = async (tx: Tx, userId: string) =>
+  (await tx.$count(
+    subscriptions,
+    and(
+      eq(subscriptions.userId, userId),
+      isNull(subscriptions.stoppedAt),
+      sql`${subscriptions.endsAt} + make_interval(days => ${GRACE_DAYS}) > now()`,
+    ),
+  )) > 0;
+
+/** The first higher price for a renewal, with the time when it operates for this person. */
+async function readHigherPrice(tx: Tx, own: Price): Promise<{ total: number; from: Date } | null> {
+  const next = await tx
+    .select({
+      planPrice: countryPrices.planPrice,
+      taxBps: countryPrices.taxBps,
+      startsAt: countryPrices.startsAt,
+    })
+    .from(countryPrices)
+    .where(
+      and(
+        eq(countryPrices.countryCode, own.countryCode),
+        eq(countryPrices.status, 'approved'),
+        sql`${countryPrices.startsAt} > now() - make_interval(days => ${NOTICE_DAYS})`,
+      ),
+    )
+    .orderBy(asc(countryPrices.startsAt));
+  for (const { planPrice, taxBps, startsAt } of next) {
+    const total = planPrice + share(planPrice, taxBps);
+    if (total > own.total) {
+      return { total, from: new Date(startsAt.getTime() + NOTICE_DAYS * DAY) };
+    }
+  }
+  return null;
 }
 
 export function getPlan(
@@ -64,6 +114,8 @@ export function getPlan(
   return withActor(db, identity, async (tx) => {
     const price = await readOwnPrice(tx, userId);
     const keys = await freeActionKeys(tx, userId);
+    const higherPrice =
+      price && (await hasRunningPlan(tx, userId)) ? await readHigherPrice(tx, price) : null;
     // An old account of this person possibly used the free action.
     await becomeSystem(tx);
     const used = await tx.$count(
@@ -86,6 +138,7 @@ export function getPlan(
       price,
       /** The automatic renewal that the person permitted (rule 24.2). */
       renewal: renewal ?? null,
+      higherPrice,
       canRenew: price !== null && renewals?.isPossible(price.countryCode) === true,
     };
   });

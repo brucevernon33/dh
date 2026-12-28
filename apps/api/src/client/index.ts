@@ -323,6 +323,8 @@ export type Price = {
   total: number;
   taxBps: number;
   commissionBps: number;
+  /** The refund rules of the country (rule 24.5). */
+  refundRules: string | null;
 };
 
 export type Plan = {
@@ -335,6 +337,8 @@ export type Plan = {
   price: Price | null;
   /** The automatic renewal that the person permitted. We never charge more than `maxAmount`. */
   renewal: { maxAmount: number; currency: string } | null;
+  /** A renewal from this time costs more (rule 23.6). */
+  higherPrice: { total: number; from: IsoDateTime } | null;
   /** The provider of the country can renew a plan automatically. */
   canRenew: boolean;
 };
@@ -429,6 +433,44 @@ export type AdminPrice = {
   createdAt: IsoDateTime;
   canApprove: boolean;
   canCancel: boolean;
+};
+export type PriceLevel = { minPaidUsers: number; planPrice: number };
+export type CountryPriceOverview = {
+  countryCode: string;
+  countryName: string;
+  currency: string;
+  status: CountryStatus;
+  provider: string;
+  /** The current price without tax. `null`: there is no approved price. */
+  planPrice: number | null;
+  paidUsers: number;
+  /** Plans, promotions and commission of the last 365 days, without tax. */
+  income: number;
+  minPlanPrice: number;
+  maxPlanPrice: number;
+  providerMinimum: number;
+  freeAction: boolean;
+  refundRules: string | null;
+  levels: (PriceLevel & { isProposed: boolean })[];
+};
+export type CountrySettingsInput = {
+  /** Only a global superadmin can change the three limits. */
+  minPlanPrice?: number | undefined;
+  maxPlanPrice?: number | undefined;
+  providerMinimum?: number | undefined;
+  freeAction?: boolean | undefined;
+  refundRules?: string | undefined;
+  reason: string;
+};
+/** A completed trade without personal data. The amount is a range (rule 21.1.9). */
+export type Trade = {
+  kind: 'referral' | 'agent_sale';
+  category: string;
+  countryCode: string;
+  currency: string;
+  lowest: number;
+  highest: number;
+  completedOn: string;
 };
 export type ProposePriceInput = {
   countryCode: string;
@@ -720,6 +762,8 @@ export const AUDIT_ACTIONS = [
   'payout.requested',
   'payout.held',
   'payout.released',
+  'country.settings_changed',
+  'price.levels_changed',
   'price.proposed',
   'price.approved',
   'price.cancelled',
@@ -1427,6 +1471,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<Checkout>('POST', '/me/plan/checkout', { body: { renews } }),
       stopRenewal: () => request<{ id: string }>('POST', '/me/plan/stop-renewal'),
     },
+    trades: (query: PageQuery & { countryCode?: string | undefined } = {}) =>
+      request<Trade[]>('GET', '/trades', { query }),
     promotions: {
       /** The sponsored needs of this hour in the country of the user, or in one city. */
       current: (query: { placeId?: string | undefined } = {}) =>
@@ -1645,6 +1691,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       prices: {
         list: (query: PageQuery & { countryCode?: string | undefined } = {}) =>
           request<AdminPrice[]>('GET', '/admin/prices', { query }),
+        overview: () => request<CountryPriceOverview[]>('GET', '/admin/prices/overview'),
+        setLevels: (code: string, levels: PriceLevel[], reason: string) =>
+          request<{ code: string }>('PUT', `/admin/countries/${id(code)}/price-levels`, {
+            body: { levels, reason },
+          }),
+        setCountry: (code: string, body: CountrySettingsInput) =>
+          request<{ code: string }>('PUT', `/admin/countries/${id(code)}/settings`, { body }),
         propose: (body: ProposePriceInput) =>
           request<{ id: string }>('POST', '/admin/prices', { body }),
         approve: (priceId: string) =>

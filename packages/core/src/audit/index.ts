@@ -48,6 +48,8 @@ const METADATA_KEYS = {
   'payout.released': ['reason'],
   'reward.held': ['reason'],
   'reward.released': ['reason'],
+  'country.settings_changed': ['reason'],
+  'price.levels_changed': ['reason'],
   'price.proposed': ['planPrice', 'promotionPrice', 'reason'],
   'price.approved': ['planPrice', 'promotionPrice'],
   'price.cancelled': ['reason'],

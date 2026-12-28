@@ -204,6 +204,13 @@
       "when": 1798441351811,
       "tag": "0028_renewals_payout_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1798445593200,
+      "tag": "0029_price_levels_trades",
+      "breakpoints": true
     }
   ]
 }

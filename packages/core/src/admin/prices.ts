@@ -1,16 +1,17 @@
-import { type Actor, type ActorIdentity, type Db, schema, type Tx } from '@dh/db';
-import { and, desc, eq, lt } from 'drizzle-orm';
+import { type Actor, type ActorIdentity, type Db, schema, type Tx, withContext } from '@dh/db';
+import { and, asc, desc, eq, isNull, lt, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
-import { can } from '../access/index.ts';
+import { can, scopeOf } from '../access/index.ts';
 import { record } from '../audit/index.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
+import { asProviders, type PaymentProvider, type PaymentProviders } from '../money/provider.ts';
 import { becomeSystem, readPrices } from '../money/shared.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 import { asAdmin, checkReason, inScope } from './shared.ts';
 
-const { countries, countryPrices, users } = schema;
+const { countries, countryPrices, ledgerEntries, priceLevels, subscriptions, users } = schema;
 
 const MAX_BPS = 5000;
 const MAX_WAIT_DAYS = 366;
@@ -238,5 +239,266 @@ export function cancelPrice(
     await savePriceEvent(tx, actor, 'price.cancelled', price, meta, { reason });
     await setStatus(tx, price, { status: 'cancelled' });
     return { id: price.id };
+  });
+}
+
+/** The persons with a paid plan now. */
+const paidUsers = (tx: Tx) =>
+  tx
+    .select({
+      countryCode: subscriptions.countryCode,
+      count: sql<number>`count(distinct ${subscriptions.userId})::int`,
+    })
+    .from(subscriptions)
+    .where(
+      and(
+        isNull(subscriptions.stoppedAt),
+        sql`${subscriptions.startsAt} <= now() and ${subscriptions.endsAt} > now()`,
+      ),
+    )
+    .groupBy(subscriptions.countryCode);
+
+/** The list of the countries with their price, users, income and provider (rule 22.1). */
+export function priceOverview(
+  db: Db,
+  providers: PaymentProvider | PaymentProviders,
+  identity: ActorIdentity,
+) {
+  return asAdmin(db, identity, 'prices.read', async (tx, actor) => {
+    const rows = await tx
+      .select()
+      .from(countries)
+      .where(inScope(actor, 'prices.read', countries.code))
+      .orderBy(asc(countries.name));
+    const users = await paidUsers(tx);
+    const incomes = await tx
+      .select({
+        countryCode: ledgerEntries.countryCode,
+        total: sql<string>`-sum(${ledgerEntries.amount})`,
+      })
+      .from(ledgerEntries)
+      .where(
+        sql`${ledgerEntries.account} in ('plan_income', 'commission_income', 'promotion_income')
+          and ${ledgerEntries.createdAt} > now() - interval '365 days'`,
+      )
+      .groupBy(ledgerEntries.countryCode);
+    const levels = await tx.select().from(priceLevels).orderBy(asc(priceLevels.minPaidUsers));
+    const list = [];
+    for (const country of rows) {
+      const { code } = country;
+      const [price] = await readPrices(tx, code);
+      list.push({
+        countryCode: code,
+        countryName: country.name,
+        currency: country.currency,
+        status: country.status,
+        provider: asProviders(providers).forCountry(code).name,
+        planPrice: price?.planPrice ?? null,
+        paidUsers: users.find((item) => item.countryCode === code)?.count ?? 0,
+        income: Number(incomes.find((item) => item.countryCode === code)?.total ?? 0),
+        minPlanPrice: country.minPlanPrice,
+        maxPlanPrice: country.maxPlanPrice,
+        providerMinimum: country.providerMinimum,
+        freeAction: country.freeActionEnabled,
+        refundRules: country.refundRules,
+        levels: levels
+          .filter((level) => level.countryCode === code)
+          .map(({ minPaidUsers, planPrice, proposedAt }) => ({
+            minPaidUsers,
+            planPrice,
+            isProposed: proposedAt !== null,
+          })),
+      });
+    }
+    return list;
+  });
+}
+export type CountryPriceOverview = Awaited<ReturnType<typeof priceOverview>>[number];
+
+function requireCountry(actor: Actor, countryCode: string): void {
+  if (!can(actor, 'prices.read', { countryCode })) throw new NotFoundError();
+  if (!can(actor, 'prices.update', { countryCode })) throw new ForbiddenError();
+}
+
+/** Replaces the price levels of a country. A level only makes a proposal (rules 23.1 to 23.4). */
+export function setPriceLevels(
+  db: Db,
+  identity: ActorIdentity,
+  input: { code: string; levels: { minPaidUsers: number; planPrice: number }[]; reason: string },
+  meta: RequestMeta,
+): Promise<{ code: string }> {
+  return asAdmin(db, identity, 'prices.update', async (tx, actor) => {
+    const { code } = input;
+    const reason = checkReason(input.reason);
+    requireCountry(actor, code);
+    const levels = [...input.levels].sort((a, b) => a.minPaidUsers - b.minPaidUsers);
+    for (const [index, level] of levels.entries()) {
+      const before = levels[index - 1];
+      if (!Number.isSafeInteger(level.minPaidUsers) || level.minPaidUsers < 1) {
+        throw new ValidationError('A level needs one paid user or more.');
+      }
+      if (
+        before &&
+        (before.minPaidUsers === level.minPaidUsers || before.planPrice >= level.planPrice)
+      ) {
+        throw new ValidationError('Each level needs more users and a higher price.');
+      }
+      await checkLimits(tx, { countryCode: code, planPrice: level.planPrice });
+    }
+    await record(tx, {
+      actorUserId: actor.userId,
+      action: 'price.levels_changed',
+      targetType: 'country',
+      targetId: code,
+      countryCode: code,
+      requestId: meta.requestId,
+      metadata: { reason },
+    });
+    await becomeSystem(tx);
+    const old = await tx.delete(priceLevels).where(eq(priceLevels.countryCode, code)).returning();
+    if (levels.length > 0) {
+      await tx.insert(priceLevels).values(
+        levels.map((level) => ({
+          ...level,
+          countryCode: code,
+          proposedAt:
+            old.find(
+              (item) =>
+                item.minPaidUsers === level.minPaidUsers && item.planPrice === level.planPrice,
+            )?.proposedAt ?? null,
+        })),
+      );
+    }
+    return { code };
+  });
+}
+
+export type CountrySettingsInput = {
+  code: string;
+  minPlanPrice?: number | undefined;
+  maxPlanPrice?: number | undefined;
+  providerMinimum?: number | undefined;
+  freeAction?: boolean | undefined;
+  refundRules?: string | undefined;
+  reason: string;
+};
+
+/** The limits (rule 22.6), the free action (rule 21.6.10) and the refund rules (rule 24.5). */
+export function setCountrySettings(
+  db: Db,
+  identity: ActorIdentity,
+  input: CountrySettingsInput,
+  meta: RequestMeta,
+): Promise<{ code: string }> {
+  return asAdmin(db, identity, 'prices.update', async (tx, actor) => {
+    const { code, minPlanPrice, maxPlanPrice, providerMinimum, freeAction } = input;
+    const reason = checkReason(input.reason);
+    requireCountry(actor, code);
+    const [country] = await tx
+      .select()
+      .from(countries)
+      .where(eq(countries.code, code))
+      .for('update');
+    if (!country) throw new NotFoundError();
+    const limits = [minPlanPrice, maxPlanPrice, providerMinimum];
+    if (limits.some((value) => value !== undefined)) {
+      if (scopeOf(actor, 'prices.update') !== 'global') {
+        throw new ForbiddenError('Only a global superadmin can change the limits.');
+      }
+      const lowest = minPlanPrice ?? country.minPlanPrice;
+      const highest = maxPlanPrice ?? country.maxPlanPrice;
+      const provider = providerMinimum ?? country.providerMinimum;
+      if (
+        ![lowest, highest, provider].every((value) => Number.isSafeInteger(value) && value > 0) ||
+        highest < Math.max(lowest, provider)
+      ) {
+        throw new ValidationError('The highest price must be above the lowest price.');
+      }
+    }
+    const refundRules = input.refundRules?.trim();
+    if (refundRules !== undefined && (refundRules.length < 20 || refundRules.length > 4000)) {
+      throw new ValidationError('The refund rules must have 20 to 4,000 characters.');
+    }
+    const values = {
+      ...(minPlanPrice !== undefined && { minPlanPrice }),
+      ...(maxPlanPrice !== undefined && { maxPlanPrice }),
+      ...(providerMinimum !== undefined && { providerMinimum }),
+      ...(freeAction !== undefined && { freeActionEnabled: freeAction }),
+      ...(refundRules !== undefined && { refundRules }),
+    };
+    if (Object.keys(values).length === 0) throw new ValidationError('Change one value or more.');
+    await tx.update(countries).set(values).where(eq(countries.code, code));
+    await record(tx, {
+      actorUserId: actor.userId,
+      action: 'country.settings_changed',
+      targetType: 'country',
+      targetId: code,
+      countryCode: code,
+      requestId: meta.requestId,
+      metadata: { reason },
+    });
+    return { code };
+  });
+}
+
+/**
+ * Proposes the price of a level that a country reached (rule 23.3). A superadmin must approve it.
+ * A lower number of users changes nothing (rule 23.7). The worker calls this function.
+ */
+export function proposeLevelPrices(db: Db): Promise<number> {
+  return withContext(db, 'system', async (tx) => {
+    let proposed = 0;
+    for (const { countryCode, count } of await paidUsers(tx)) {
+      const [level] = await tx
+        .select()
+        .from(priceLevels)
+        .where(
+          and(
+            eq(priceLevels.countryCode, countryCode),
+            sql`${priceLevels.minPaidUsers} <= ${count}`,
+          ),
+        )
+        .orderBy(desc(priceLevels.minPaidUsers))
+        .limit(1)
+        .for('update');
+      if (!level || level.proposedAt) continue;
+      const [current] = await readPrices(tx, countryCode);
+      if (!current || current.planPrice >= level.planPrice) continue;
+      // The limits possibly changed after the level. Then an administrator must change the level.
+      const [country] = await tx.select().from(countries).where(eq(countries.code, countryCode));
+      if (!country || level.planPrice > country.maxPlanPrice) continue;
+      const id = uuidv7();
+      const reason = `The country reached ${level.minPaidUsers} paid users.`;
+      await tx.insert(countryPrices).values({
+        id,
+        countryCode,
+        planPrice: level.planPrice,
+        commissionBps: current.commissionBps,
+        taxBps: current.taxBps,
+        promotionPrice: current.promotionPrice,
+        startsAt: new Date(),
+        reason,
+      });
+      await tx
+        .update(priceLevels)
+        .set({ proposedAt: new Date() })
+        .where(
+          and(
+            eq(priceLevels.countryCode, countryCode),
+            eq(priceLevels.minPaidUsers, level.minPaidUsers),
+          ),
+        );
+      await record(tx, {
+        actorUserId: null,
+        action: 'price.proposed',
+        targetType: 'price',
+        targetId: id,
+        countryCode,
+        requestId: null,
+        metadata: { planPrice: level.planPrice, reason },
+      });
+      proposed += 1;
+    }
+    return proposed;
   });
 }

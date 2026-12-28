@@ -111,7 +111,19 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 - Only a global superadmin changes the limits.
 - A person can cancel a price before it starts. To reverse a price, propose the old one.
 
+- A price level has a number of paid users and a price. When a country reaches it, the worker proposes the price one time (rules 23.1 to 23.4).
+- A renewal keeps the old price for 34 days after a higher price starts (rule 23.6). Thus, the reminder comes 30 days before a higher price.
+- The administrators change the refund rules, the free action and the limits in the settings of a country (rules 21.6.10, 22.6 and 24.5).
+
+## Completed trades
+
+- `app.completed_trades` gives paid referrals with success and passed agent sales (rule 21.1.6).
+- It gives the category, country, date and a price range. The steps are 1, 2, 5 and 10. It gives no names and no title (rule 21.1.9).
+
 ## HTTP API
+
+- `GET /api/v1/trades`, `GET /api/v1/admin/prices/overview`.
+- `PUT /api/v1/admin/countries/:code/price-levels`, `/settings`.
 
 - `GET /api/v1/prices`: public.
 - `GET /api/v1/me/plan`, `POST /api/v1/me/plan/checkout` (`renews`: consent to renewal), `POST /api/v1/me/plan/stop-renewal`.
@@ -133,6 +145,5 @@ If a dispute supports the referrer, the state changes to `successful`, but there
 
 - Payouts and automatic renewal in India: they need Razorpay Route or a mandate of the bank (task 13).
 - Rewards that are longer than the hold limit of the provider: task 13. The provider must confirm its limit.
-- Price levels by number of users, price preview and the 30-day notice: step 5.
-- Different countries of phone number and payment method (rule 21.3.6): step 5.
+- Different countries of phone number and payment method (rule 21.3.6): task 25.
 - The tax values are examples. An accountant must confirm them for each country before release.

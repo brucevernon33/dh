@@ -157,6 +157,7 @@ export function createApp(options: AppOptions) {
     'partners',
     'promotions',
     'agent-offers',
+    'trades',
   ];
   for (const path of [...closed, 'assistant', 'reports', 'admin']) {
     app.use(`/api/v1/${path}/*`, requireSession);

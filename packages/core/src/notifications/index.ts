@@ -119,7 +119,7 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
   },
   'plan.ending': {
     subject: 'Your plan ends soon',
-    line: 'Your yearly plan ends in less than 30 days. If you permitted automatic renewal, we charge you one day before the end. The page shows the amount, and you can stop the renewal there. Without it, open the page to pay for the next year.',
+    line: 'Your yearly plan ends in less than 30 days. If you permitted automatic renewal, we charge you one day before the end. The page shows the price of the next year, and you can stop the renewal there. Without it, open the page to pay for the next year.',
     path: '/plan',
   },
   'plan.renewal_failed': {

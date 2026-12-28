@@ -72,6 +72,12 @@ export default async function PlanPage() {
                 {formatMoney(price.tax, price.currency)} tax. The country of your account is{' '}
                 {price.countryName}.
               </p>
+              {plan.higherPrice ? (
+                <p className="mt-3">
+                  If you renew after {formatDate(plan.higherPrice.from)}, one year costs{' '}
+                  {formatMoney(plan.higherPrice.total, price.currency)}.
+                </p>
+              ) : null}
               {plan.canPay ? (
                 <CheckoutButton
                   renewal={
@@ -100,6 +106,13 @@ export default async function PlanPage() {
             ) : null}
           </Section>
         )}
+        {price?.refundRules ? (
+          <Section id="refunds" title="Refunds">
+            <p className="max-w-[70ch] whitespace-pre-line [overflow-wrap:anywhere]">
+              {price.refundRules}
+            </p>
+          </Section>
+        ) : null}
         <Section id="rewards" title="Rewards">
           <p className="text-lg">
             {price

@@ -33,6 +33,7 @@ import {
   type Connection,
   type ConsentView,
   type Country,
+  type CountryPriceOverview,
   type Dispute,
   type DraftProposal,
   type Earnings,
@@ -87,6 +88,7 @@ import {
   type SponsoredNeed,
   type TestCheckout,
   type TestUser,
+  type Trade,
   type WebhookDelivery,
 } from './client/index.ts';
 
@@ -481,6 +483,7 @@ export const price = z
     total: money,
     taxBps: bps,
     commissionBps: bps,
+    refundRules: z.string().nullable(),
   })
   .openapi('Price') satisfies z.ZodType<Price>;
 export const plan = z
@@ -491,6 +494,7 @@ export const plan = z
     freeAction: z.enum(['available', 'used', 'off']),
     price: price.nullable(),
     renewal: z.object({ maxAmount: money, currency: z.string() }).nullable(),
+    higherPrice: z.object({ total: money, from: time }).nullable(),
     canRenew: z.boolean(),
   })
   .openapi('Plan') satisfies z.ZodType<Plan>;
@@ -957,6 +961,45 @@ export const disputeDecision = z.strictObject({
 
 export const providerParam = z.object({ provider: z.string().max(30) });
 export const testOutcome = z.strictObject({ outcome: z.enum(['paid', 'failed']) });
+const priceLevel = z.strictObject({ minPaidUsers: z.int(), planPrice: z.int() });
+export const priceLevels = z.strictObject({ levels: z.array(priceLevel).max(20), reason });
+export const countrySettings = z.strictObject({
+  minPlanPrice: z.int().optional(),
+  maxPlanPrice: z.int().optional(),
+  providerMinimum: z.int().optional(),
+  freeAction: z.boolean().optional(),
+  refundRules: z.string().max(4000).optional(),
+  reason,
+});
+export const countryPriceOverview = z
+  .object({
+    countryCode,
+    countryName: z.string(),
+    currency: z.string(),
+    status: countryStatus,
+    provider: z.string(),
+    planPrice: money.nullable(),
+    paidUsers: z.int(),
+    income: money,
+    minPlanPrice: money,
+    maxPlanPrice: money,
+    providerMinimum: money,
+    freeAction: z.boolean(),
+    refundRules: z.string().nullable(),
+    levels: z.array(z.object({ minPaidUsers: z.int(), planPrice: money, isProposed: z.boolean() })),
+  })
+  .openapi('CountryPriceOverview') satisfies z.ZodType<CountryPriceOverview>;
+export const trade = z
+  .object({
+    kind: z.enum(['referral', 'agent_sale']),
+    category: z.string(),
+    countryCode,
+    currency: z.string(),
+    lowest: money,
+    highest: money,
+    completedOn: z.string(),
+  })
+  .openapi('Trade') satisfies z.ZodType<Trade>;
 export const planCheckout = z.strictObject({ renews: z.boolean().optional() });
 export const payoutAccount = z
   .object({

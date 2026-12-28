@@ -204,6 +204,8 @@ export const countries = pgTable(
     /** The smallest payment that the provider accepts (rule 21.3.3). */
     providerMinimum: bigint('provider_minimum', { mode: 'number' }).notNull().default(100),
     freeActionEnabled: boolean('free_action_enabled').notNull().default(true),
+    /** The public refund rules of this country (rule 24.5). */
+    refundRules: text('refund_rules'),
     createdAt: createdAt(),
   },
   (t) => [
@@ -211,6 +213,7 @@ export const countries = pgTable(
       'countries_price_limits',
       sql`${t.minPlanPrice} > 0 and ${t.maxPlanPrice} >= ${t.minPlanPrice} and ${t.providerMinimum} > 0`,
     ),
+    check('countries_refund_rules', sql`length(${t.refundRules}) between 20 and 4000`),
     check('countries_code_format', sql`${t.code} ~ '^[A-Z]{2}$'`),
     check('countries_currency_format', sql`${t.currency} ~ '^[A-Z]{3}$'`),
   ],
@@ -802,6 +805,22 @@ export const countryPrices = pgTable(
       'country_prices_second_person',
       sql`${t.status} <> 'approved' or ${t.approvedBy} is distinct from ${t.proposedBy} or ${t.proposedBy} is null`,
     ),
+  ],
+);
+
+/** The price of a country grows with its number of active paid users (rules 23.1 to 23.3). */
+export const priceLevels = pgTable(
+  'price_levels',
+  {
+    countryCode: countryCode(),
+    minPaidUsers: integer('min_paid_users').notNull(),
+    planPrice: amount('plan_price').notNull(),
+    /** The worker proposes the price of a level one time. */
+    proposedAt: time('proposed_at'),
+  },
+  (t) => [
+    primaryKey({ columns: [t.countryCode, t.minPaidUsers] }),
+    check('price_levels_values', sql`${t.minPaidUsers} > 0 and ${t.planPrice} > 0`),
   ],
 );
 

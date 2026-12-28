@@ -125,6 +125,20 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await page.getByRole('button', { name: 'Save proposal' }).click();
   await expect(page.getByText('Waits for approval')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Price levels of India' }).click();
+  await page.getByRole('textbox', { name: 'Levels' }).fill('1000: 20\n10000: 30');
+  await page.getByLabel('Reason').fill('The first levels');
+  await page.getByRole('button', { name: 'Save levels' }).click();
+  await expect(page.getByText('The levels are saved').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Settings of India' }).click();
+  await page
+    .getByRole('textbox', { name: 'Refund rules' })
+    .fill('We give the money back in the first 14 days.');
+  await page.getByLabel('Reason').fill('The first refund rules');
+  await page.getByRole('button', { name: 'Save settings' }).click();
+  await expect(page.getByText('The settings are saved').first()).toBeVisible();
+  await open(author, '/plan');
+  await expect(author.getByText('We give the money back in the first 14 days.')).toBeVisible();
   await open(page, '/admin/payouts');
   await expect(page.getByRole('heading', { name: 'Payouts', exact: true })).toBeVisible();
 

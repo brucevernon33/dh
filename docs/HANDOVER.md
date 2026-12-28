@@ -20,20 +20,20 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Last run
 
-- 13.3: payout accounts with Stripe Connect. Payouts in India and with Razorpay do not operate yet.
-- 13.4: automatic renewal with consent. Stripe only, and not in India (a mandate of the bank is necessary).
-- Passed: 255 unit tests, 750 integration tests and all 25 browser tests (three of them in a second run with one worker).
-- The adapters have only simulated tests. No call to a true provider occurred.
-- `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` (Payments) describe them.
+- The rules of `mvp.txt` were compared with the code on 2026-12-28. Tasks 18 to 28 contain the rules that had no code.
+- 18, 19 and 20 are complete on `step-11-release`: completed trades, price levels, country settings and refund rules.
+- The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
+- `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` describe the money rules.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 
 ## Next steps
 
-1. Payouts in India: Razorpay must confirm that Route can pay individual persons. Do not add `a.py` and `a.sh`.
-2. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
-3. 13.6: test with the true test accounts. The user must supply the keys.
-4. The user selects a host, an SMS provider and an SMTP service before release.
+1. Do tasks 21 to 28 in sequence. 21 is photos and logos (section 26). Do not add `a.py` and `a.sh`.
+2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
+3. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
+4. 13.6: test with the true test accounts. The user must supply the keys.
+5. The user selects a host and an SMTP service before release.
 
 ## Known problems
 
@@ -58,9 +58,9 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T07:34Z, event Stop
+- Saved: 2026-12-28T07:43Z, event Stop
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 15 of 16 done. In progress:
+- Tasks: 15 of 17 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.5 Rewards longer than the hold limit of the provider (pending)
   - 13.6 Test with the true test accounts (pending)

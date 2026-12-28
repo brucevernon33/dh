@@ -1,4 +1,4 @@
-import { admin, money, NotFoundError } from '@dh/core';
+import { admin, money, NotFoundError, trades } from '@dh/core';
 import type { Db } from '@dh/db';
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { type AppEnv, wire, wirePage } from './http.ts';
@@ -204,6 +204,58 @@ export function addMoneyRoutes(
     },
   );
 
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/trades',
+      ...signedIn,
+      request: { query: schemas.pricesQuery },
+      responses: { 200: many(schemas.trade), ...errors },
+    }),
+    async (c) => {
+      const page = await trades.list(db, c.get('actor'), c.req.valid('query'));
+      // The id of a trade stays in the cursor only.
+      const items = page.items.map(({ id: _id, ...item }) => item);
+      return c.json(wirePage({ ...page, items }), 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/prices/overview',
+      ...signedIn,
+      responses: { 200: one(z.array(schemas.countryPriceOverview)), ...errors },
+    }),
+    async (c) => c.json({ data: await admin.priceOverview(db, provider, c.get('actor')) }, 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/api/v1/admin/countries/{code}/price-levels',
+      ...signedIn,
+      request: { params: schemas.codeParam, body: body(schemas.priceLevels) },
+      responses: { 200: one(schemas.codeParam), ...errors },
+    }),
+    async (c) => {
+      const input = { ...c.req.valid('param'), ...c.req.valid('json') };
+      const data = await admin.setPriceLevels(db, c.get('actor'), input, requestMeta(c));
+      return c.json({ data }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/api/v1/admin/countries/{code}/settings',
+      ...signedIn,
+      request: { params: schemas.codeParam, body: body(schemas.countrySettings) },
+      responses: { 200: one(schemas.codeParam), ...errors },
+    }),
+    async (c) => {
+      const input = { ...c.req.valid('param'), ...c.req.valid('json') };
+      const data = await admin.setCountrySettings(db, c.get('actor'), input, requestMeta(c));
+      return c.json({ data }, 200);
+    },
+  );
   app.openapi(
     createRoute({
       method: 'get',
