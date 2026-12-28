@@ -1,0 +1,75 @@
+#!/bin/bash
+# Tests the production setup with new passwords, on `https://localhost`. It is for CI.
+# It stops if the services exist already, because it deletes its volumes at the end.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+env_file=$(mktemp)
+dhc() { docker compose -f docker-compose.production.yml --env-file "$env_file" "$@"; }
+if [[ -n $(docker volume ls -q --filter label=com.docker.compose.project=dh-production) ]]; then
+  echo 'The production services exist on this computer. The test stops.' >&2
+  exit 1
+fi
+cat > "$env_file" <<END
+APP_DOMAIN=localhost
+APP_NAME=Test
+POSTGRES_PASSWORD=$(openssl rand -hex 24)
+DB_OWNER_PASSWORD=$(openssl rand -hex 24)
+DB_APP_PASSWORD=$(openssl rand -hex 24)
+DB_MARKET_PASSWORD=$(openssl rand -hex 24)
+BETTER_AUTH_SECRET=$(openssl rand -hex 32)
+CONTACT_DATA_KEY=$(openssl rand -base64 32)
+MARKET_SECRET=whsec_$(openssl rand -base64 32)
+SEARCH_KEY=$(openssl rand -hex 32)
+SMTP_URL=smtp://127.0.0.1:1025
+MAIL_FROM=Test <no-reply@example.com>
+END
+finish() {
+  local code=$?
+  if ((code)); then dhc ps -a; dhc logs --tail 60; fi
+  dhc down --volumes --timeout 5
+  rm -f "$env_file"
+}
+trap finish EXIT
+
+dhc build
+dhc up -d
+for _ in $(seq 60); do
+  curl -kfsS https://localhost/api/health/ready 2>/dev/null && break
+  sleep 3
+done
+
+echo '== The pages and the API answer'
+curl -kfsS https://localhost/api/health/ready
+curl -kfsS https://localhost/sign-in | grep -q '<html'
+curl -kfsS https://localhost/.well-known/agent-card.json | grep -q '"JSONRPC"'
+[[ $(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/v1/me) == 401 ]]
+
+echo '== The worker and the market operate'
+for service in worker market; do
+  for _ in $(seq 40); do
+    [[ $(docker inspect -f '{{.State.Health.Status}}' "$(dhc ps -q $service)") == healthy ]] && break
+    sleep 3
+  done
+  [[ $(docker inspect -f '{{.State.Health.Status}}' "$(dhc ps -q $service)") == healthy ]]
+done
+
+echo '== Only Caddy has open ports'
+for service in api web worker market postgres meilisearch; do
+  [[ -z $(docker port "$(dhc ps -q $service)") ]]
+done
+
+echo '== A backup restores with the same data and rights'
+dhc exec -T backup bash /scripts/backup.sh
+file=$(dhc exec -T backup sh -c 'ls -t /backups/dh-*.dump | head -1' | tr -d '\r')
+dhc exec -T backup bash /scripts/restore.sh "$file" dh_restored
+count="select (select count(*) from places), (select count(*) from country_prices),
+  (select count(*) from pg_policies), (select count(*) from drizzle.__drizzle_migrations)"
+query() { dhc exec -T postgres psql -U "$2" -d "$1" -Atc "$3"; }
+before=$(query dh postgres "$count")
+echo "$before"
+[[ $before == "$(query dh_restored postgres "$count")" ]]
+# The row-level security still operates for the role of the application.
+[[ $(dhc exec -T postgres psql -U postgres -d dh_restored -Atc \
+  "set role dh_app; select count(*) from users" | tail -1) == 0 ]]
+echo 'All checks passed.'

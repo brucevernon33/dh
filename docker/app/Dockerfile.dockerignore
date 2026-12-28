@@ -1,0 +1,16 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+**/.medusa
+**/test-results
+**/playwright-report
+**/.env
+**/.env.*
+.git
+.claude
+.code-review-graph
+.taskmaster
+.playwright-cli
+backups
+docs

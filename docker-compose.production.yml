@@ -1,0 +1,200 @@
+# One server with all services. Read docs/DEPLOY.md first.
+# docker compose -f docker-compose.production.yml --env-file .env.production up -d --wait
+name: dh-production
+
+x-service: &service
+  restart: unless-stopped
+  init: true
+  security_opt: ['no-new-privileges:true']
+  cap_drop: [ALL]
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: '5' }
+
+x-app: &app
+  NODE_ENV: production
+  APP_NAME: ${APP_NAME:?}
+  APP_URL: https://${APP_DOMAIN:?}
+  DATABASE_URL: postgres://dh_app:${DB_APP_PASSWORD:?}@postgres:5432/dh
+  CONTACT_DATA_KEY: ${CONTACT_DATA_KEY:?}
+  SMTP_URL: ${SMTP_URL:?}
+  MAIL_FROM: ${MAIL_FROM:?}
+  SEARCH_URL: http://meilisearch:7700
+  SEARCH_KEY: ${SEARCH_KEY:?}
+  # Stripe and Razorpay come with task 13.
+  PAYMENT_PROVIDER: none
+
+services:
+  caddy:
+    <<: *service
+    image: caddy:2-alpine
+    cap_add: [NET_BIND_SERVICE]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    networks: [public, private]
+    depends_on:
+      web: { condition: service_healthy }
+      api: { condition: service_healthy }
+
+  postgres:
+    build: { context: ., dockerfile: docker/postgres/Dockerfile }
+    image: dh-postgres:18-3.6
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:?}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?}
+      DB_MARKET_PASSWORD: ${DB_MARKET_PASSWORD:?}
+    volumes: ['postgres-data:/var/lib/postgresql']
+    networks: [private]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres -d dh_market']
+      interval: 5s
+      timeout: 3s
+      retries: 60
+
+  meilisearch:
+    <<: *service
+    image: getmeili/meilisearch:v1.32.0
+    environment:
+      MEILI_ENV: production
+      MEILI_MASTER_KEY: ${SEARCH_KEY:?}
+      MEILI_NO_ANALYTICS: 'true'
+    volumes: ['meilisearch-data:/meili_data']
+    networks: [private]
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://127.0.0.1:7700/health']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    <<: *service
+    build: &api-build { context: ., dockerfile: docker/app/Dockerfile, target: api }
+    image: dh-api
+    restart: 'no'
+    environment:
+      DATABASE_OWNER_URL: postgres://dh_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/dh
+    command: ['sh', '-c', 'node node_modules/@dh/db/dist/cli/migrate.js && node node_modules/@dh/db/dist/cli/seed.js']
+    networks: [private]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *service
+    build: *api-build
+    image: dh-api
+    environment:
+      <<: *app
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+      # Caddy can come from each of the two networks.
+      TRUSTED_PROXIES: 172.30.10.0/24,172.30.20.0/24
+      SMS_ADAPTER: none
+      NETWORK_CHECK: none
+      AI_ANTHROPIC_KEY: ${AI_ANTHROPIC_KEY:-}
+      AI_OPENAI_KEY: ${AI_OPENAI_KEY:-}
+      AI_GROQ_KEY: ${AI_GROQ_KEY:-}
+      AI_AZURE_KEY: ${AI_AZURE_KEY:-}
+      AI_BEDROCK_KEY: ${AI_BEDROCK_KEY:-}
+      AI_CUSTOM_KEY: ${AI_CUSTOM_KEY:-}
+    networks: [public, private]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      meilisearch: { condition: service_healthy }
+    healthcheck: &health
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4000/api/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  worker:
+    <<: *service
+    build: { context: ., dockerfile: docker/app/Dockerfile, target: worker }
+    image: dh-worker
+    environment:
+      <<: *app
+      MARKET_URL: http://market:4002
+      MARKET_SECRET: ${MARKET_SECRET:?}
+    networks: [public, private]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      market: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4001/health/ready').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  web:
+    <<: *service
+    build: { context: ., dockerfile: docker/app/Dockerfile, target: web }
+    image: dh-web
+    environment:
+      API_URL: http://api:4000
+    networks: [private]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      <<: *health
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:3000/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  market-migrate:
+    <<: *service
+    build: &market-build { context: ., dockerfile: docker/app/Dockerfile, target: market }
+    image: dh-market
+    restart: 'no'
+    environment: &market
+      MARKET_DATABASE_URL: postgres://dh_market:${DB_MARKET_PASSWORD:?}@postgres:5432/dh_market
+      MARKET_SECRET: ${MARKET_SECRET:?}
+    command: ['node', '../../scripts/medusa.js', 'db:migrate']
+    networks: [private]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  market:
+    <<: *service
+    build: *market-build
+    image: dh-market
+    environment: *market
+    networks: [private]
+    depends_on:
+      market-migrate: { condition: service_completed_successfully }
+    healthcheck:
+      <<: *health
+      test: ['CMD', 'node', '-e', "fetch('http://127.0.0.1:4002/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+
+  backup:
+    image: dh-postgres:18-3.6
+    restart: unless-stopped
+    init: true
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      BACKUP_DAYS: ${BACKUP_DAYS:-14}
+    entrypoint: ['bash', '/scripts/backup.sh', '--daily']
+    volumes:
+      - ./docker/backup:/scripts:ro
+      - ./backups:/backups
+    networks: [private]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      market-migrate: { condition: service_completed_successfully }
+
+networks:
+  # The fixed ranges are the list of trusted proxies.
+  public:
+    ipam:
+      config: [{ subnet: 172.30.20.0/24 }]
+  # No connection to the internet.
+  private:
+    internal: true
+    ipam:
+      config: [{ subnet: 172.30.10.0/24 }]
+
+volumes:
+  postgres-data:
+  meilisearch-data:
+  caddy-data:
