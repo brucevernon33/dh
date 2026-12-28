@@ -77,7 +77,8 @@ test('a person permits automatic renewal, and stops it', async ({ page }) => {
   await consent.check();
   await page.getByRole('button', { name: 'Buy plan' }).click();
   await page.getByRole('button', { name: 'Pay', exact: true }).click();
-  await page.waitForURL('**/plan');
+  await expect(page.getByText('The payment is complete')).toBeVisible();
+  await page.getByRole('link', { name: 'Continue' }).click();
   await expect(page.getByText('The plan renews automatically.')).toBeVisible();
   await expect(consent).toHaveCount(0);
   await examine(page, '/plan');
