@@ -105,6 +105,8 @@ A `countryCode` of `null` means all countries.
 | `POST /organisations/:id/verification` | Owner | Sends the registration and the tax number for a check (rule 4.3). The status becomes `pending`. |
 | `GET /organisations/:id/members` | Member | The members, with their names and roles |
 | `PATCH /organisations/:id/members/:memberId` | Owner | Changes the role |
+| `PUT /organisations/:id/members/:memberId/budget` | Owner | `{ "monthlyBudget": 500000 }` sets the budget of a buyer (rule 4.7). `null` removes it. |
+| `GET /organisations/:id/agents` | Owner, admin, buyer | The active agents, with the spending limits that are open |
 | `DELETE /organisations/:id/members/:memberId` | Owner, or the member | Removes the member. The records stay with the organisation (rule 4.8). |
 | `GET`, `POST /organisations/:id/invitations` | Owner | The open invitations, and a new one for an email address and a role |
 | `DELETE /organisations/:id/invitations/:invitationId` | Owner | Cancels an open invitation |
@@ -114,6 +116,10 @@ A `countryCode` of `null` means all countries.
 | `POST /admin/organisations/:id/resolve` | `organisations.verify` | Accepts or rejects a `pending` check, with a reason |
 
 - The last owner cannot go and cannot get a different role.
+- A buyer pays for referrals, promotions and agent limits of the organisation. A buyer does not write, close or reject.
+- A buyer without a budget cannot spend. The other roles have no budget.
+- The budget starts again each month, in the time zone and the currency of the organisation. An open checkout counts, and a refund gives the amount back.
+- The trigger `payments_check_budget` refuses a payment above the budget. Thus, simultaneous payments cannot be more than the budget.
 - An invitation ends after 14 days. An organisation can send 50 invitations in one day.
 - An administrator who is a member of the organisation cannot decide its check.
 

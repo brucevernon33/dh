@@ -450,10 +450,16 @@ export const organisationMembers = pgTable(
       .notNull()
       .references(() => users.id),
     role: organisationRole('role').notNull(),
+    /** Only for a buyer, in the currency of the organisation. No value: no spending (rule 4.7). */
+    monthlyBudget: bigint('monthly_budget', { mode: 'number' }),
     removedAt: time('removed_at'),
     createdAt: createdAt(),
   },
   (t) => [
+    check(
+      'organisation_members_budget',
+      sql`${t.monthlyBudget} is null or (${t.role} = 'buyer' and ${t.monthlyBudget} >= 0)`,
+    ),
     uniqueIndex('organisation_members_active_idx')
       .on(t.organisationId, t.userId)
       .where(sql`${t.removedAt} is null`),
@@ -810,6 +816,8 @@ export const payments = pgTable(
     referralId: uuid('referral_id').references(() => referrals.id),
     positionId: uuid('position_id').references((): AnyPgColumn => promotionPositions.id),
     ruleId: uuid('rule_id').references((): AnyPgColumn => agentRules.id),
+    /** The organisation that gets the need or the agent. A trigger sets it. */
+    organisationId: uuid('organisation_id').references(() => organisations.id),
     priceId: uuid('price_id')
       .notNull()
       .references(() => countryPrices.id),
@@ -821,6 +829,8 @@ export const payments = pgTable(
     status: paymentStatus('status').notNull().default('pending'),
     provider: text('provider').notNull(),
     providerRef: text('provider_ref'),
+    /** The charge at the provider. A refund and a reversal need it. */
+    chargeRef: text('charge_ref'),
     checkoutUrl: text('checkout_url'),
     expiresAt: time('expires_at').notNull(),
     paidAt: time('paid_at'),
@@ -828,10 +838,14 @@ export const payments = pgTable(
   },
   (t) => [
     uniqueIndex('payments_provider_ref_idx').on(t.provider, t.providerRef),
+    uniqueIndex('payments_charge_ref_idx').on(t.provider, t.chargeRef),
     index('payments_user_idx').on(t.userId, t.id),
     index('payments_referral_idx').on(t.referralId),
     index('payments_position_idx').on(t.positionId),
     index('payments_rule_idx').on(t.ruleId),
+    index('payments_organisation_idx')
+      .on(t.organisationId, t.userId)
+      .where(sql`${t.organisationId} is not null`),
     index('payments_country_idx').on(t.countryCode, t.id),
     index('payments_pending_idx').on(t.expiresAt).where(sql`${t.status} = 'pending'`),
     check('payments_amount', sql`${t.amount} > 0 and ${t.tax} >= 0 and ${t.tax} < ${t.amount}`),

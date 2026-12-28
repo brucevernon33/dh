@@ -101,6 +101,7 @@ export const auditNames: Record<AuditAction, string> = {
   'organisation.member_joined': 'Joined an organisation',
   'organisation.role_changed': 'Changed the role of a member',
   'organisation.member_removed': 'Removed a member',
+  'organisation.budget_changed': 'Changed the budget of a buyer',
   'organisation.check_requested': 'Asked for a check of an organisation',
   'organisation.verified': 'Verified an organisation',
   'organisation.rejected': 'Refused the check of an organisation',

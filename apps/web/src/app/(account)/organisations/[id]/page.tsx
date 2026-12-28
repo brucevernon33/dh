@@ -1,14 +1,18 @@
+import type { FundableAgent, Member } from '@dh/api/client';
 import { Badge, Notice } from '@dh/ui';
 import type { Metadata } from 'next';
 import { BackLink, Facts, PageHead, Panel, Section } from '@/components/page-head';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
+import { formatMoney } from '@/lib/money';
 import { formatDate, memberRoleNames, statusTone, verificationNames } from '@/lib/text';
+import { PayRule, StartRule, StopItem } from '../../agents/[id]/agent-actions';
 import {
   CancelInvitation,
   ChangeRole,
   InviteMember,
   RemoveMember,
   RequestCheck,
+  SetBudget,
 } from '../member-actions';
 
 const ROW =
@@ -21,10 +25,14 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
   const api = await serverApi();
   const organisation = await orNotFound(api.organisations.get((await params).id));
   const isOwner = organisation.memberRole === 'owner';
-  const [{ data: members }, invitations] = await Promise.all([
+  const isBuyer = organisation.memberRole === 'buyer';
+  const [{ data: members }, invitations, agents, { data: countries }] = await Promise.all([
     api.organisations.members(organisation.id),
     isOwner ? api.organisations.invitations(organisation.id).then(({ data }) => data) : [],
+    isBuyer ? api.organisations.agents(organisation.id).then(({ data }) => data) : [],
+    api.countries(),
   ]);
+  const currency = countries.find(({ code }) => code === organisation.countryCode)?.currency;
   const facts: [string, string][] = [
     ['Your role', memberRoleNames[organisation.memberRole]],
     ['Country', organisation.countryCode],
@@ -79,7 +87,15 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
                     <span className="text-muted">
                       {memberRoleNames[member.role]}, since {formatDate(member.createdAt)}
                     </span>
+                    {currency ? <Budget member={member} currency={currency} /> : null}
                   </span>
+                  {isOwner && member.role === 'buyer' && currency ? (
+                    <SetBudget
+                      organisationId={organisation.id}
+                      member={member}
+                      currency={currency}
+                    />
+                  ) : null}
                   {isOwner ? <ChangeRole organisationId={organisation.id} member={member} /> : null}
                   {isOwner || isMe ? (
                     <RemoveMember organisationId={organisation.id} member={member} isMe={isMe} />
@@ -90,6 +106,19 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
           </ul>
           {isOwner ? <InviteMember organisationId={organisation.id} /> : null}
         </Section>
+        {agents.length > 0 && currency ? (
+          <Section
+            id="agents"
+            title="Agents"
+            intro="You can pay the spending limits of these agents with your budget."
+          >
+            <ul>
+              {agents.map((agent) => (
+                <AgentLimits key={agent.id} agent={agent} currency={currency} />
+              ))}
+            </ul>
+          </Section>
+        ) : null}
         {invitations.length > 0 ? (
           <Section
             id="invitations"
@@ -113,5 +142,39 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
         ) : null}
       </Panel>
     </>
+  );
+}
+
+/** Only an owner and the buyer get these values from the API. */
+function Budget({ member, currency }: { member: Member; currency: string }) {
+  if (member.role !== 'buyer' || member.spent === null) return null;
+  return (
+    <span className="block text-muted">
+      {member.monthlyBudget === null
+        ? 'No budget, thus no spending'
+        : `${formatMoney(member.spent, currency)} of ${formatMoney(member.monthlyBudget, currency)} spent this month`}
+    </span>
+  );
+}
+
+function AgentLimits({ agent, currency }: { agent: FundableAgent; currency: string }) {
+  const { rule } = agent;
+  const isMine = rule?.isOwn === true;
+  return (
+    <li className={ROW}>
+      <span className="min-w-0 flex-1 basis-56">
+        <span className="block break-words">{agent.name}</span>
+        <span className="text-muted">
+          {rule === null
+            ? 'No spending limits'
+            : `${formatMoney(rule.spent, currency)} of ${formatMoney(rule.total, currency)} spent${
+                isMine ? '' : ', paid by a different member'
+              }`}
+        </span>
+      </span>
+      {rule?.status === 'active' ? null : <StartRule agentId={agent.id} currency={currency} />}
+      {isMine && rule.status === 'waiting' ? <PayRule id={rule.id} /> : null}
+      {isMine ? <StopItem kind="rule" agentId="" id={rule.id} name="these limits" /> : null}
+    </li>
   );
 }

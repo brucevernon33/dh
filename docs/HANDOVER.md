@@ -4,8 +4,8 @@ Last update: 2026-12-28
 
 ## Status
 
-Steps 1 to 6 are merged into `main`. Step 7 (Agents and promotions) is complete on `step-7-agents-promotions`, with a pull request.
-Step 8 (Production) is in progress on `step-8-production`.
+Steps 1 to 8 are merged into `main`. The CI job `production` passed (images, start, backup, key change, address header).
+The branch `step-9-budgets-payments` has the buyer budgets and the payment adapters. It is not pushed.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001), `apps/market` (Mercur, port 4002, optional).
@@ -19,20 +19,21 @@ Step 8 (Production) is in progress on `step-8-production`.
 
 ## Last run
 
-- Step 8 code is complete on `step-8-production`, but it is not committed: contact data keys, organisation members and invitations, and organisation checks.
-- Task 9: the real Caddyfile replaced a false `X-Forwarded-For` header in a local test. `docker/test-production.sh` also tests this.
-- Passed: lint, types, 233 unit tests and 722 integration tests (with Meilisearch). All 24 browser tests passed.
-- The changed `docker/test-production.sh` did not run yet. This computer has only 2 GB of free disk. The CI job `production` runs it after a push.
-- `docs/AGENT-GUIDE.md` is the guide for agent owners. `docs/architecture/step-7-agents-promotions.md` is the design of step 7.
+- Task 14 is complete: monthly budget of a buyer. The trigger `payments_check_budget` refuses a payment above it.
+- 13.1 and 13.2 are complete: Stripe and Razorpay adapters (checkout, webhook, refund), and a provider for each country.
+- Passed: lint, types, 247 unit tests, 735 integration tests and all browser tests.
+- The adapters have only simulated tests. No call to a true provider occurred.
+- `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` (Payments) describe them.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 
 ## Next steps
 
-1. Commit and push `step-8-production` when the user asks. Do not add `a.py` and `a.sh`. Then examine the CI job `production`. If it passes, set 8.1 and 8 to `done`.
-2. Merge the pull requests of steps 7 and 8. The user did not approve these merges yet.
-3. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
-4. Task 14 (budget for each buyer) needs a decision of the user: what a buyer pays for, and if the budget is monthly or total.
+1. Push `step-9-budgets-payments` and open its pull request when the user asks. Do not add `a.py` and `a.sh`.
+2. 13.3: payout accounts. Until then, a true provider refuses payout requests.
+3. 13.4: automatic renewal with consent. 13.5: rewards longer than the hold limit.
+4. 13.6: test with the true test accounts. The user must supply the keys.
+5. The user selects a host, an SMS provider and an SMTP service before release.
 
 ## Known problems
 
@@ -57,12 +58,15 @@ Step 8 (Production) is in progress on `step-8-production`.
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T06:13Z, event Stop
+- Saved: 2026-12-28T06:38Z, event Stop
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 12 of 15 done. In progress:
-  - 8 Step 8: Production
-  - 8.1 Deployment files and guide (in-progress)
-- Code graph: updated
+- Tasks: 14 of 15 done. In progress:
+  - 13 Stripe and Razorpay adapters
+  - 13.3 Payout accounts (pending)
+  - 13.4 Automatic renewal with consent and saved payment methods (rules 21.5.3, 24.2, 24.3) (pending)
+  - 13.5 Rewards longer than the hold limit of the provider (pending)
+  - 13.6 Test with the true test accounts (pending)
+- Code graph: the update failed. Run `code-review-graph build`
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0
 <!-- auto:end -->

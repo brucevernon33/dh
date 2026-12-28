@@ -27,6 +27,16 @@ test('an owner invites a member, changes the role and removes the member', async
 
   await open(page, new URL(page.url()).pathname);
   await page.getByRole('button', { name: 'Change role of Gita Guest' }).click();
+  await page.getByRole('combobox', { name: 'Role' }).selectOption('buyer');
+  await page.getByRole('button', { name: 'Save role' }).click();
+  await page.getByRole('button', { name: 'Set budget of Gita Guest' }).click();
+  await page.getByLabel(/^Budget for each month/).fill('5000');
+  await page.getByRole('button', { name: 'Save budget' }).click();
+  await expect(page.getByText('₹0 of ₹5,000 spent this month')).toBeVisible();
+  await examine(guest, new URL(page.url()).pathname);
+  await expect(guest.getByText('₹0 of ₹5,000 spent this month')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Change role of Gita Guest' }).click();
   await page.getByRole('combobox', { name: 'Role' }).selectOption('viewer');
   await page.getByRole('button', { name: 'Save role' }).click();
   await expect(page.getByText(/^Viewer, since/)).toBeVisible();

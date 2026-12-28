@@ -9,7 +9,7 @@ import * as schemas from './schemas.ts';
 export function addMoneyRoutes(
   app: OpenAPIHono<AppEnv>,
   db: Db,
-  provider: money.PaymentProvider,
+  provider: money.PaymentProvider | money.PaymentProviders,
 ): void {
   app.openapi(
     createRoute({
@@ -124,15 +124,19 @@ export function addMoneyRoutes(
       responses: { 200: one(z.object({ received: z.literal(true) })), ...errors },
     }),
     async (c) => {
-      if (c.req.valid('param').provider !== provider.name) throw new NotFoundError();
-      await money.receiveEvent(db, provider, await c.req.text(), c.req.raw.headers);
+      const { provider: name } = c.req.valid('param');
+      const sender = money.asProviders(provider).all.find((item) => item.name === name);
+      if (!sender) throw new NotFoundError();
+      await money.receiveEvent(db, sender, await c.req.text(), c.req.raw.headers);
       return c.json({ data: { received: true as const } }, 200);
     },
   );
 
   // The payment page of the test provider. It needs no session, as the page of a real provider.
   const requireTestProvider = () => {
-    if (provider.name !== 'test') throw new NotFoundError();
+    const found = money.asProviders(provider).all.find(({ name }) => name === 'test');
+    if (!found) throw new NotFoundError();
+    return found;
   };
   app.openapi(
     createRoute({
@@ -154,9 +158,9 @@ export function addMoneyRoutes(
       responses: { 200: one(schemas.testCheckout), ...errors },
     }),
     async (c) => {
-      requireTestProvider();
       const { id } = c.req.valid('param');
-      await money.completeTestCheckout(db, provider, id, c.req.valid('json').outcome);
+      const testProvider = requireTestProvider();
+      await money.completeTestCheckout(db, testProvider, id, c.req.valid('json').outcome);
       return c.json({ data: await money.readTestCheckout(db, id) }, 200);
     },
   );

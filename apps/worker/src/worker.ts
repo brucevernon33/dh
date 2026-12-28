@@ -26,7 +26,7 @@ export type WorkerOptions = {
   log: Log;
   notifications: notifications.NotificationOptions;
   /** Sends the refunds and the payouts. */
-  provider: money.PaymentProvider;
+  provider: money.PaymentProvider | money.PaymentProviders;
   /** Limits for the webhooks of partners and for the seller agents. */
   webhooks?: partners.SendOptions;
   /** `null`: the database does the search. */

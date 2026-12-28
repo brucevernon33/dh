@@ -6,7 +6,7 @@ import type { RequestMeta } from '../meta.ts';
 import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { uuidv7 } from '../uuid.ts';
-import type { PaymentProvider } from './provider.ts';
+import { asProviders, type PaymentProvider, type PaymentProviders } from './provider.ts';
 import { becomeSystem, forEachId, lockPerson, post } from './shared.ts';
 
 const { agentOrders, payments, payouts, refunds, rewards } = schema;
@@ -25,7 +25,7 @@ export const payoutColumns = {
 /** Asks for all available rewards and agent sales in one currency. Each country gets its own payout. */
 export function requestPayout(
   db: Db,
-  provider: PaymentProvider,
+  providers: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
   currency: string,
   meta: RequestMeta,
@@ -52,6 +52,9 @@ export function requestPayout(
       .where(available)
       .union(tx.selectDistinct({ code: agentOrders.countryCode }).from(agentOrders).where(sold));
     const ids = new Map(countries.map(({ code }) => [code, uuidv7()]));
+    if (countries.some(({ code }) => !asProviders(providers).forCountry(code).payOut)) {
+      throw new ConflictError('Payouts are not available yet. Your money stays in your account.');
+    }
     // The audit event needs the context of the person. An error removes it.
     for (const [countryCode, id] of ids) {
       await record(tx, {
@@ -87,7 +90,14 @@ export function requestPayout(
       if (amount === 0) throw new ConflictError('The rewards changed. Try again.');
       const [payout] = await tx
         .insert(payouts)
-        .values({ id, userId, countryCode, amount, currency, provider: provider.name })
+        .values({
+          id,
+          userId,
+          countryCode,
+          amount,
+          currency,
+          provider: asProviders(providers).forCountry(countryCode).name,
+        })
         .returning(payoutColumns);
       await tx
         .update(rewards)
@@ -143,14 +153,14 @@ async function sendRefund(tx: Tx, provider: PaymentProvider, id: string): Promis
   if (!refund) return false;
   const { amount, countryCode, currency, paymentId, rewardId, userId } = refund;
   const [payment] = await tx
-    .select({ ref: payments.providerRef })
+    .select({ chargeRef: payments.chargeRef })
     .from(payments)
     .where(eq(payments.id, paymentId));
   const { ref } = await provider.refund({
     id,
     amount,
     currency,
-    paymentRef: payment?.ref ?? null,
+    chargeRef: payment?.chargeRef ?? null,
   });
   await tx
     .update(refunds)
@@ -174,7 +184,7 @@ async function sendPayout(tx: Tx, provider: PaymentProvider, id: string): Promis
     .from(payouts)
     .where(and(eq(payouts.id, id), eq(payouts.status, 'pending'), eq(payouts.onHold, false)))
     .for('update', { skipLocked: true });
-  if (!payout) return false;
+  if (!payout || !provider.payOut) return false;
   const { amount, countryCode, currency, userId } = payout;
   const { ref } = await provider.payOut({ id, amount, currency, userId });
   await tx
@@ -196,9 +206,22 @@ async function sendPayout(tx: Tx, provider: PaymentProvider, id: string): Promis
 /** Sends the refunds and payouts to the provider. The worker calls this function. */
 export async function sendTransfers(
   db: Db,
-  provider: PaymentProvider,
+  providers: PaymentProvider | PaymentProviders,
   onError?: (error: unknown) => void,
   limit = 200,
+): Promise<number> {
+  let sent = 0;
+  for (const provider of asProviders(providers).all) {
+    sent += await sendFor(db, provider, onError, limit);
+  }
+  return sent;
+}
+
+async function sendFor(
+  db: Db,
+  provider: PaymentProvider,
+  onError: ((error: unknown) => void) | undefined,
+  limit: number,
 ): Promise<number> {
   const waiting = await withContext(db, 'system', async (tx) => ({
     refunds: await tx

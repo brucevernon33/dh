@@ -5,7 +5,7 @@ It covers `mvp.txt` sections 7, 8, 21.1 to 21.3, 21.5.3 to 21.5.5, 21.6, 22, 24 
 
 ## Decisions
 
-1. The core uses one `PaymentProvider` interface. This step has the `test` adapter only. It moves no money, and production refuses it. The Stripe and Razorpay adapters need accounts and test keys from the user (task 13).
+1. The core uses one `PaymentProvider` interface. The `test` adapter moves no money, and production refuses it. `stripe.ts` and `razorpay.ts` are the true adapters. `providers.ts` selects one for each country (rule 24.1).
 2. The requester pays when they accept a referral: the fee for acceptance and the fee for success together. The platform holds the money. Thus, "pays at the start" is the time of acceptance.
 3. Only a paid payment can change a referral to `accepted`. The database applies this rule. Thus, the contact data stays hidden until the payment arrives (rules 7.2 and 7.3).
 4. Only the `system` context can write money tables. A function of the core first examines the actor, then changes the context in the same transaction.
@@ -46,6 +46,16 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 - A reversal before the paid event causes an error, and the provider sends it again.
 - A reversal stops each refund that did not go out, because the person already has the money.
 - A reversal stops the plan, and puts a hold on the rewards and the payouts of the payment.
+
+## Stripe and Razorpay
+
+- Stripe uses a Checkout Session, and Razorpay uses a payment link. The platform never gets card data.
+- The id of the payment is the idempotency key. Razorpay refuses a second link for one payment, so the adapter then looks for the first link.
+- Only a message with a correct signature changes a payment. Stripe messages older than 5 minutes are refused.
+- `payments.charge_ref` is the charge at the provider. A refund uses it, and a dispute message has only this value.
+- A checkout at the provider stays open for one hour, also if the payment ends earlier. The core gives late money back.
+- A provider without `payOut` refuses a payout request, and the rewards stay available.
+- The tests use simulated answers. A test with true test accounts is necessary before release. It must also confirm the search of a payment link by `reference_id`.
 
 ## Reward states
 
@@ -102,7 +112,7 @@ If a dispute supports the referrer, the state changes to `successful`, but there
 
 ## Not in this step
 
-- Stripe and Razorpay adapters, automatic renewal, saved payment methods and payout accounts: task 13.
+- Automatic renewal, saved payment methods and payout accounts: task 13.
 - Rewards that are longer than the hold limit of the provider: task 13.
 - Price levels by number of users, price preview and the 30-day notice: step 5.
 - Different countries of phone number and payment method (rule 21.3.6): step 5.

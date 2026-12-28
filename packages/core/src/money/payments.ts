@@ -2,13 +2,20 @@ import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } 
 import { and, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { applyBudgetPayment, lockRule, reverseBudget } from '../agents/shared.ts';
 import { record } from '../audit/index.ts';
+import { isCheckViolation } from '../database-errors.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../errors.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
 import { applyPromotionPayment, endPosition, lockPosition } from '../promotions/shared.ts';
 import { changeRow, lockReferral, readForDecision, saveEvent } from '../referrals/shared.ts';
 import { isUuid } from '../uuid.ts';
 import { addYear, readOwnPrice, readPlan, stopPlan } from './plans.ts';
-import { type PaymentProvider, signTestEvent } from './provider.ts';
+import {
+  asProviders,
+  type PaymentEvent,
+  type PaymentProvider,
+  type PaymentProviders,
+  signTestEvent,
+} from './provider.ts';
 import {
   addRefund,
   becomeSystem,
@@ -23,6 +30,19 @@ const { needs, partnerShares, payments, payouts, providerEvents, referrals, refu
   schema;
 
 const CHECKOUT_MINUTES = 60;
+type Kind = Payment['kind'];
+const TITLES: Record<Kind, string> = {
+  plan: 'Plan for one year',
+  reward: 'Reward for a referral',
+  promotion: 'Sponsored position',
+  agent_budget: 'Spending limit of an agent',
+};
+const RETURN_PATHS: Record<Kind, string> = {
+  plan: '/plan',
+  reward: '/referrals',
+  promotion: '/promotions',
+  agent_budget: '/agents',
+};
 
 export type Checkout = { paymentId: string; url: string };
 type NewPayment = Pick<
@@ -45,9 +65,10 @@ type NewPayment = Pick<
 /** Gives the open payment for this subject, or a new one. The caller holds the lock. */
 export async function findOrAdd(
   tx: Tx,
-  provider: PaymentProvider,
+  providers: PaymentProvider | PaymentProviders,
   values: NewPayment,
 ): Promise<Payment> {
+  const provider = asProviders(providers).forCountry(values.countryCode);
   const { referralId, positionId, ruleId, userId, kind } = values;
   const subject = referralId
     ? eq(payments.referralId, referralId)
@@ -71,25 +92,43 @@ export async function findOrAdd(
     .orderBy(desc(payments.id))
     .limit(1);
   if (open) return open;
-  const [added] = await tx
-    .insert(payments)
-    .values({
-      ...values,
-      provider: provider.name,
-      expiresAt: values.expiresAt ?? new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
-    })
-    .returning();
-  return added as Payment;
+  try {
+    const [added] = await tx
+      .insert(payments)
+      .values({
+        ...values,
+        provider: provider.name,
+        expiresAt: values.expiresAt ?? new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
+      })
+      .returning();
+    return added as Payment;
+  } catch (error) {
+    // A trigger compares the payment with the budget of the buyer (rule 4.7).
+    if (isCheckViolation(error, 'buyer_budget')) {
+      throw new ConflictError('This payment is above your monthly budget. Ask an owner.');
+    }
+    throw error;
+  }
 }
 
 /** Calls the provider after the commit. A second call for one payment gives the same checkout. */
 export async function openCheckout(
   db: Db,
-  provider: PaymentProvider,
+  providers: PaymentProvider | PaymentProviders,
   payment: Payment,
 ): Promise<Checkout> {
   if (payment.checkoutUrl) return { paymentId: payment.id, url: payment.checkoutUrl };
-  const { ref, url } = await provider.createCheckout(payment);
+  const provider = asProviders(providers).forCountry(payment.countryCode);
+  const { id, amount, currency, createdAt, expiresAt, kind } = payment;
+  const { ref, url } = await provider.createCheckout({
+    id,
+    amount,
+    currency,
+    createdAt,
+    expiresAt,
+    title: TITLES[kind],
+    returnPath: payment.referralId ? `/referrals/${payment.referralId}` : RETURN_PATHS[kind],
+  });
   await withContext(db, 'system', (tx) =>
     tx
       .update(payments)
@@ -101,7 +140,7 @@ export async function openCheckout(
 
 export async function startPlan(
   db: Db,
-  provider: PaymentProvider,
+  provider: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
 ): Promise<Checkout> {
   const { userId } = identity;
@@ -146,7 +185,7 @@ export function acceptTest(db: Db, identity: ActorIdentity, referralId: string):
 /** The requester accepts the preview and the terms, and pays. The payment releases the data. */
 export async function startAcceptance(
   db: Db,
-  provider: PaymentProvider,
+  provider: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
   input: { referralId: string; termsAccepted: boolean },
 ): Promise<Checkout> {
@@ -169,7 +208,7 @@ export async function startAcceptance(
     const [price] = await readPrices(tx, need.countryCode);
     if (!price) throw new ConflictError('Payments are not possible in this country.');
     await becomeSystem(tx);
-    return findOrAdd(tx, provider, {
+    const added = await findOrAdd(tx, provider, {
       userId,
       kind: 'reward',
       referralId: row.id,
@@ -178,6 +217,11 @@ export async function startAcceptance(
       amount: (need.acceptedFee ?? 0) + (need.successFee ?? 0),
       currency: need.currency,
     });
+    // The checkout of a different member does not count in the budget of this buyer.
+    if (row.needRole === 'buyer' && added.userId !== userId) {
+      throw new ConflictError('A different member pays for this referral now.');
+    }
+    return added;
   });
   return openCheckout(db, provider, payment);
 }
@@ -352,6 +396,21 @@ export async function lockPayment(tx: Tx, id: string): Promise<Payment> {
   return payment as Payment;
 }
 
+async function findPaymentId(
+  tx: Tx,
+  { name }: PaymentProvider,
+  { paymentId, chargeRef }: PaymentEvent,
+): Promise<string> {
+  if (paymentId) return paymentId;
+  const [found] = await tx
+    .select({ id: payments.id })
+    .from(payments)
+    .where(and(eq(payments.provider, name), eq(payments.chargeRef, chargeRef ?? '')));
+  // The error makes the provider send the message again, after the message of the payment.
+  if (!found) throw new NotFoundError();
+  return found.id;
+}
+
 /** Completes one message of the provider. A repeated message has no effect (rule 19.3). */
 export async function receiveEvent(
   db: Db,
@@ -360,8 +419,9 @@ export async function receiveEvent(
   headers: Headers,
 ): Promise<void> {
   const event = provider.readEvent(body, headers);
+  if (!event) return;
   await withContext(db, 'system', async (tx) => {
-    const payment = await lockPayment(tx, event.paymentId);
+    const payment = await lockPayment(tx, await findPaymentId(tx, provider, event));
     if (
       payment.provider !== provider.name ||
       payment.amount !== event.amount ||
@@ -387,7 +447,7 @@ export async function receiveEvent(
     } else if (isOpen) {
       await tx
         .update(payments)
-        .set({ status: 'paid', paidAt: new Date() })
+        .set({ status: 'paid', paidAt: new Date(), chargeRef: event.chargeRef ?? null })
         .where(eq(payments.id, payment.id));
       if (payment.referralId) await applyRewardPayment(tx, payment, payment.referralId);
       else if (payment.positionId) {

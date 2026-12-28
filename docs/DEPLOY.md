@@ -71,6 +71,24 @@ If a person possibly got the master key and also a copy of the database, change 
 - A data key change does not replace the secret for keyed hashes. Then also replace client secrets and agent keys.
 - When you select a host, keep the master key in its secret store and not in a file.
 
+## Payments
+
+Without a provider, a person sees that payments are not available. To turn payments on:
+
+1. Put the keys of the provider in `.env.production`. `docker/production.env.example` shows the names.
+2. Set `PAYMENT_PROVIDER` for all countries. Set `PAYMENT_COUNTRIES` for a country with a different provider.
+3. Add a webhook in the dashboard of the provider, with these data:
+
+| Provider | Address | Events |
+|---|---|---|
+| Stripe | `https://<domain>/api/v1/webhooks/payments/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.dispute.funds_withdrawn` |
+| Razorpay | `https://<domain>/api/v1/webhooks/payments/razorpay` | `payment_link.paid`, `payment.dispute.lost` |
+
+- Use test keys first. Do not remove a provider while it has refunds that are not sent.
+- Payouts to persons do not operate yet with a true provider. The money stays in the account of the person.
+- A dispute about a part of a payment causes an error in the log. An administrator must examine it.
+- If a bank gives money back after a dispute, no message changes the payment. An administrator must examine it.
+
 ## Monitoring
 
 | Check | Meaning |
