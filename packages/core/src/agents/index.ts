@@ -41,6 +41,7 @@ const {
   agents,
   agentTasks,
   countries,
+  organisationMembers,
   organisations,
   users,
 } = schema;
@@ -85,8 +86,19 @@ async function readOwn(tx: Tx, id: string): Promise<Agent> {
   if (!agent) throw new NotFoundError();
   return agent;
 }
-async function readActive(tx: Tx, id: string): Promise<Agent> {
-  const agent = await readOwn(tx, id);
+/** Also for a buyer of the organisation. A buyer pays the limits, and changes nothing else. */
+async function readFunded(tx: Tx, id: string): Promise<Agent> {
+  const [agent] = isUuid(id)
+    ? await tx
+        .select()
+        .from(agents)
+        .where(and(eq(agents.id, id), sql`app.funds_agent(${agents.id})`))
+    : [];
+  if (!agent) throw new NotFoundError();
+  return agent;
+}
+async function readActive(tx: Tx, id: string, read = readOwn): Promise<Agent> {
+  const agent = await read(tx, id);
   if (agent.status !== 'active') throw new ConflictError('This agent is stopped.');
   return agent;
 }
@@ -384,7 +396,7 @@ export async function addRule(
   }
   const payment = await withActor(db, identity, async (tx) => {
     await lockPerson(tx, userId);
-    const agent = await readActive(tx, agentId);
+    const agent = await readActive(tx, agentId, readFunded);
     const { rows } = await tx.execute<{ ok: boolean }>(
       sql`select app.agent_can_act(${agentId}) as ok`,
     );
@@ -440,11 +452,12 @@ export async function addRule(
   return openCheckout(db, provider, payment);
 }
 
-/** Reads a rule of an own agent. */
-async function readOwnRule(tx: Tx, id: string) {
+/** Reads a rule of an own agent. A buyer controls only the rules that this buyer pays. */
+async function readOwnRule(tx: Tx, userId: string, id: string) {
   const [rule] = isUuid(id) ? await tx.select().from(agentRules).where(eq(agentRules.id, id)) : [];
   if (!rule) throw new NotFoundError();
-  return { rule, agent: await readOwn(tx, rule.agentId) };
+  const read = rule.userId === userId ? readFunded : readOwn;
+  return { rule, agent: await read(tx, rule.agentId) };
 }
 
 /** Opens the payment of a rule again. */
@@ -455,7 +468,7 @@ export async function payRule(
   id: string,
 ): Promise<Checkout> {
   const payment = await withActor(db, identity, async (tx) => {
-    const { rule } = await readOwnRule(tx, id);
+    const { rule } = await readOwnRule(tx, identity.userId, id);
     if (rule.userId !== identity.userId) {
       throw new ForbiddenError('Only the person who made this rule can pay it.');
     }
@@ -488,7 +501,7 @@ export function stopRule(
   meta: RequestMeta,
 ): Promise<{ id: string }> {
   return withActor(db, identity, async (tx) => {
-    const { agent } = await readOwnRule(tx, id);
+    const { agent } = await readOwnRule(tx, identity.userId, id);
     await save(tx, identity.userId, 'agent.rule_ended', agent, meta);
     await becomeSystem(tx);
     if ((await lockRule(tx, id)).status === 'ended') {
@@ -597,6 +610,20 @@ export function list(db: Db, identity: ActorIdentity, page: PageInput) {
 }
 export type OwnAgent = Awaited<ReturnType<typeof list>>['items'][number];
 
+const ruleColumns = {
+  id: agentRules.id,
+  categories: agentRules.categories,
+  orderLimit: agentRules.orderLimit,
+  total: agentRules.total,
+  approvalAbove: agentRules.approvalAbove,
+  reserved: agentRules.reserved,
+  spent: agentRules.spent,
+  currency: agentRules.currency,
+  status: agentRules.status,
+  endsAt: agentRules.endsAt,
+  settledAt: agentRules.settledAt,
+};
+
 /** One agent with its keys, offers and last rules. */
 export function get(db: Db, identity: ActorIdentity, id: string) {
   return withActor(db, identity, async (tx) => {
@@ -628,19 +655,7 @@ export function get(db: Db, identity: ActorIdentity, id: string) {
       .orderBy(desc(agentOffers.id))
       .limit(100);
     const rules = await tx
-      .select({
-        id: agentRules.id,
-        categories: agentRules.categories,
-        orderLimit: agentRules.orderLimit,
-        total: agentRules.total,
-        approvalAbove: agentRules.approvalAbove,
-        reserved: agentRules.reserved,
-        spent: agentRules.spent,
-        currency: agentRules.currency,
-        status: agentRules.status,
-        endsAt: agentRules.endsAt,
-        settledAt: agentRules.settledAt,
-      })
+      .select(ruleColumns)
       .from(agentRules)
       .where(eq(agentRules.agentId, id))
       .orderBy(desc(agentRules.id))
@@ -649,6 +664,45 @@ export function get(db: Db, identity: ActorIdentity, id: string) {
   });
 }
 export type AgentDetails = Awaited<ReturnType<typeof get>>;
+
+/** The active agents of an organisation, for its buyers, with the rule that did not end. */
+export function listFundable(db: Db, identity: ActorIdentity, organisationId: string) {
+  return withActor(db, identity, async (tx) => {
+    const [member] = isUuid(organisationId)
+      ? await tx
+          .select({ role: organisationMembers.role })
+          .from(organisationMembers)
+          .where(
+            and(
+              eq(organisationMembers.organisationId, organisationId),
+              eq(organisationMembers.userId, identity.userId),
+              isNull(organisationMembers.removedAt),
+            ),
+          )
+      : [];
+    if (!member) throw new NotFoundError();
+    if (!['owner', 'admin', 'buyer'].includes(member.role)) throw new ForbiddenError();
+    const rows = await tx
+      .select({
+        id: agents.id,
+        name: agents.name,
+        rule: {
+          ...ruleColumns,
+          isOwn: sql<boolean>`${agentRules.userId} = ${identity.userId}`,
+        },
+      })
+      .from(agents)
+      .leftJoin(
+        agentRules,
+        and(eq(agentRules.agentId, agents.id), inArray(agentRules.status, ['waiting', 'active'])),
+      )
+      .where(and(eq(agents.organisationId, organisationId), eq(agents.status, 'active')))
+      .orderBy(desc(agents.id))
+      .limit(100);
+    return rows;
+  });
+}
+export type FundableAgent = Awaited<ReturnType<typeof listFundable>>[number];
 
 const party = (id: string) =>
   or(eq(agentOrders.buyerAgentId, id), eq(agentOrders.sellerAgentId, id)) as SQL;

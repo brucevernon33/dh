@@ -859,10 +859,11 @@
         "description": "Needs a decision of the user: what a buyer pays for (for example rewards), and if the budget is monthly or total. The role buyer has no function that spends money now.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T06:25:02.291Z"
       },
       {
         "id": "15",
@@ -879,9 +880,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T06:11:44.295Z",
+      "lastModified": "2026-12-28T06:25:02.291Z",
       "taskCount": 15,
-      "completedCount": 12,
+      "completedCount": 13,
       "tags": [
         "master"
       ]

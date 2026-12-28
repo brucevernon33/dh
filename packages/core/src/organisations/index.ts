@@ -194,6 +194,8 @@ export const requestVerification = (
     return readOne(tx, identity.userId, id);
   });
 
+const asNumber = (value: unknown) => (value === null ? null : Number(value));
+
 export async function members(db: Db, identity: ActorIdentity, id: string) {
   if (!isUuid(id)) throw new NotFoundError();
   return withActor(db, identity, async (tx) => {
@@ -204,6 +206,11 @@ export async function members(db: Db, identity: ActorIdentity, id: string) {
         userId: organisationMembers.userId,
         name: sql<string>`app.member_name(${organisationMembers.id})`,
         role: organisationMembers.role,
+        /** The budget of a buyer. Only an owner and the buyer see it. */
+        monthlyBudget: sql<number | null>`(select b.monthly_budget
+          from app.member_budget(${organisationMembers.id}) b)`.mapWith(asNumber),
+        spent: sql<number | null>`(select b.spent
+          from app.member_budget(${organisationMembers.id}) b)`.mapWith(asNumber),
         createdAt: organisationMembers.createdAt,
       })
       .from(organisationMembers)
@@ -407,7 +414,7 @@ export const changeRole = (
     if (isLastOwner) throw new ConflictError(LAST_OWNER);
     const changed = await tx
       .update(organisationMembers)
-      .set({ role })
+      .set({ role, ...(role !== 'buyer' && { monthlyBudget: null }) })
       .where(eq(organisationMembers.id, memberId))
       .returning({ id: organisationMembers.id });
     if (changed.length === 0) throw new ForbiddenError();
@@ -421,6 +428,38 @@ export const changeRole = (
       metadata: { from: member.role, to: role },
     });
   });
+
+/** Sets the budget of a buyer for each month (rule 4.7). No value: the buyer cannot spend. */
+export async function setBudget(
+  db: Db,
+  identity: ActorIdentity,
+  id: string,
+  memberId: string,
+  monthlyBudget: number | null,
+  meta: RequestMeta,
+): Promise<void> {
+  if (monthlyBudget !== null && !(Number.isSafeInteger(monthlyBudget) && monthlyBudget >= 0)) {
+    throw new ValidationError('The budget is not correct.');
+  }
+  await withActor(db, identity, async (tx) => {
+    const { countryCode } = await requireOwner(tx, identity.userId, id);
+    const { member } = await lockMember(tx, id, memberId);
+    if (member.role !== 'buyer') throw new ConflictError('Only a buyer has a budget.');
+    await tx
+      .update(organisationMembers)
+      .set({ monthlyBudget })
+      .where(eq(organisationMembers.id, memberId));
+    await record(tx, {
+      actorUserId: identity.userId,
+      action: 'organisation.budget_changed',
+      targetType: 'user',
+      targetId: member.userId,
+      countryCode,
+      requestId: meta.requestId,
+      metadata: { monthlyBudget },
+    });
+  });
+}
 
 /** An owner removes a member, or a member goes. The records stay with the organisation. */
 export async function removeMember(

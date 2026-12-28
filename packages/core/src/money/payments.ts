@@ -2,6 +2,7 @@ import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } 
 import { and, desc, eq, gt, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { applyBudgetPayment, lockRule, reverseBudget } from '../agents/shared.ts';
 import { record } from '../audit/index.ts';
+import { isCheckViolation } from '../database-errors.ts';
 import { ConflictError, NotFoundError, ValidationError } from '../errors.ts';
 import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../page.ts';
 import { applyPromotionPayment, endPosition, lockPosition } from '../promotions/shared.ts';
@@ -71,15 +72,23 @@ export async function findOrAdd(
     .orderBy(desc(payments.id))
     .limit(1);
   if (open) return open;
-  const [added] = await tx
-    .insert(payments)
-    .values({
-      ...values,
-      provider: provider.name,
-      expiresAt: values.expiresAt ?? new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
-    })
-    .returning();
-  return added as Payment;
+  try {
+    const [added] = await tx
+      .insert(payments)
+      .values({
+        ...values,
+        provider: provider.name,
+        expiresAt: values.expiresAt ?? new Date(Date.now() + CHECKOUT_MINUTES * 60_000),
+      })
+      .returning();
+    return added as Payment;
+  } catch (error) {
+    // A trigger compares the payment with the budget of the buyer (rule 4.7).
+    if (isCheckViolation(error, 'buyer_budget')) {
+      throw new ConflictError('This payment is above your monthly budget. Ask an owner.');
+    }
+    throw error;
+  }
 }
 
 /** Calls the provider after the commit. A second call for one payment gives the same checkout. */
@@ -169,7 +178,7 @@ export async function startAcceptance(
     const [price] = await readPrices(tx, need.countryCode);
     if (!price) throw new ConflictError('Payments are not possible in this country.');
     await becomeSystem(tx);
-    return findOrAdd(tx, provider, {
+    const added = await findOrAdd(tx, provider, {
       userId,
       kind: 'reward',
       referralId: row.id,
@@ -178,6 +187,11 @@ export async function startAcceptance(
       amount: (need.acceptedFee ?? 0) + (need.successFee ?? 0),
       currency: need.currency,
     });
+    // The checkout of a different member does not count in the budget of this buyer.
+    if (row.needRole === 'buyer' && added.userId !== userId) {
+      throw new ConflictError('A different member pays for this referral now.');
+    }
+    return added;
   });
   return openCheckout(db, provider, payment);
 }

@@ -5,7 +5,9 @@ import { Field, Input, Select } from '@dh/ui';
 import { useRouter } from 'next/navigation';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormDialog } from '@/components/form-dialog';
+import { FormProblem } from '@/components/reason-dialog';
 import { api } from '@/lib/browser-api';
+import { feeInput, parseMoney } from '@/lib/money';
 import { memberRoleNames } from '@/lib/text';
 import { text } from '@/lib/use-form';
 
@@ -15,7 +17,7 @@ const ROLE_TEXT: Record<OrganisationRole, string> = {
   admin: 'writes and approves needs, and controls agents',
   poster: 'writes needs',
   approver: 'approves needs and decides referrals',
-  buyer: 'sees the organisation',
+  buyer: 'pays for referrals, promotions and agents with a monthly budget',
   finance: 'sees the organisation',
   viewer: 'sees the organisation',
 };
@@ -109,6 +111,47 @@ export function ChangeRole({ organisationId, member }: { organisationId: string;
       action={(data) => api.organisations.changeRole(organisationId, member.id, roleOf(data))}
     >
       <RoleField defaultValue={member.role} />
+    </FormDialog>
+  );
+}
+
+export function SetBudget({
+  organisationId,
+  member,
+  currency,
+}: {
+  organisationId: string;
+  member: Member;
+  currency: string;
+}) {
+  return (
+    <FormDialog
+      trigger={`Set budget of ${member.name}`}
+      title="Set the monthly budget"
+      description={`${member.name} can pay this amount for the organisation in each month.`}
+      confirm="Save budget"
+      confirmPending="Saving…"
+      done="Budget saved"
+      action={(data) => {
+        const value = text(data, 'budget').trim();
+        const amount = /^0*$/.test(value) ? null : parseMoney(value, currency);
+        if (amount === null && !/^0*$/.test(value)) {
+          throw new FormProblem('Write the budget as a number.');
+        }
+        return api.organisations.setBudget(organisationId, member.id, amount);
+      }}
+    >
+      <Field
+        label={`Budget for each month in ${currency}`}
+        hint="Without an amount, the buyer cannot spend."
+      >
+        <Input
+          name="budget"
+          inputMode="decimal"
+          autoComplete="off"
+          defaultValue={feeInput(member.monthlyBudget, currency)}
+        />
+      </Field>
     </FormDialog>
   );
 }

@@ -91,7 +91,7 @@ export function selectReferrals(tx: Tx, userId: string) {
 export type ReferralRow = Awaited<ReturnType<typeof selectReferrals>>[number];
 export type ReferralRole = 'candidate' | 'referrer' | 'requester';
 
-const VIEW_ROLES = ['owner', 'admin', 'poster', 'approver'];
+const VIEW_ROLES = ['owner', 'admin', 'poster', 'approver', 'buyer'];
 const DECISION_ROLES = ['owner', 'admin', 'approver'];
 
 /** Returns `null` for an administrator who is not a party. */
@@ -102,6 +102,10 @@ export function roleOf(row: ReferralRow, userId: string): ReferralRole | null {
 }
 export const canDecide = (row: ReferralRow, userId: string) =>
   roleOf(row, userId) === 'requester' && DECISION_ROLES.includes(row.needRole ?? '');
+/** A buyer can accept, because an acceptance is a payment. The other decisions are not for it. */
+const canDo = (row: ReferralRow, userId: string, action: string) =>
+  canDecide(row, userId) ||
+  (action === 'accept' && row.needRole === 'buyer' && roleOf(row, userId) === 'requester');
 
 export type ReferralAction =
   'accept' | 'start' | 'succeed' | 'reject' | 'dispute' | 'remove_consent';
@@ -135,9 +139,9 @@ export const isLate = (row: Pick<ReferralRow, 'status' | 'expiresAt'>) =>
 
 function actionsOf(row: ReferralRow, userId: string): ReferralAction[] {
   const actions: ReferralAction[] = [];
-  if (canDecide(row, userId) && row.dispute?.status !== 'open' && !isLate(row)) {
+  if (row.dispute?.status !== 'open' && !isLate(row)) {
     for (const [action, states] of Object.entries(REQUESTER_ACTIONS)) {
-      if ((states as readonly string[]).includes(row.status)) {
+      if (canDo(row, userId, action) && (states as readonly string[]).includes(row.status)) {
         actions.push(action as RequesterAction);
       }
     }
@@ -201,7 +205,7 @@ export async function readForDecision(
   action: RequesterAction,
 ): Promise<ReferralRow> {
   const row = await readRow(tx, userId, id);
-  if (!canDecide(row, userId)) throw new ForbiddenError('Only the requester can do this.');
+  if (!canDo(row, userId, action)) throw new ForbiddenError('Only the requester can do this.');
   if (row.dispute?.status === 'open') throw new ConflictError('This referral has a dispute.');
   if (isLate(row)) throw new ConflictError('The time for an answer is over.');
   if (!(REQUESTER_ACTIONS[action] as readonly string[]).includes(row.status)) {

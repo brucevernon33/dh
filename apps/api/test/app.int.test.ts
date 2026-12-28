@@ -79,6 +79,8 @@ describe('public endpoints', () => {
         'get /api/v1/organisations/{id}/members',
         'patch /api/v1/organisations/{id}/members/{memberId}',
         'delete /api/v1/organisations/{id}/members/{memberId}',
+        'put /api/v1/organisations/{id}/members/{memberId}/budget',
+        'get /api/v1/organisations/{id}/agents',
         'get /api/v1/organisations/{id}/invitations',
         'post /api/v1/organisations/{id}/invitations',
         'delete /api/v1/organisations/{id}/invitations/{invitationId}',
@@ -320,6 +322,15 @@ describe('general rules', () => {
     await expect(
       guest.client.organisations.changeRole(organisation.id, own, 'owner'),
     ).rejects.toMatchObject({ status: 403 });
+    await owner.client.organisations.changeRole(organisation.id, own, 'buyer');
+    await owner.client.organisations.setBudget(organisation.id, own, 50_000);
+    await expect(
+      guest.client.organisations.setBudget(organisation.id, own, 90_000),
+    ).rejects.toMatchObject({ status: 403 });
+    expect((await guest.client.organisations.members(organisation.id)).data).toContainEqual(
+      expect.objectContaining({ id: own, monthlyBudget: 50_000, spent: 0 }),
+    );
+    expect((await guest.client.organisations.agents(organisation.id)).data).toEqual([]);
     await owner.client.organisations.changeRole(organisation.id, own, 'viewer');
     await guest.client.organisations.removeMember(organisation.id, own);
     expect((await owner.client.organisations.members(organisation.id)).data).toHaveLength(1);

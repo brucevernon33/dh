@@ -123,6 +123,9 @@ export type Member = {
   userId: string;
   name: string;
   role: OrganisationRole;
+  /** For a buyer: the budget and the payments of this month. Only an owner and the buyer see it. */
+  monthlyBudget: number | null;
+  spent: number | null;
   createdAt: IsoDateTime;
 };
 /** An open invitation of an organisation. Only its owners see it. */
@@ -517,6 +520,13 @@ export type AgentRule = {
   endsAt: IsoDateTime;
   settledAt: IsoDateTime | null;
 };
+/** An active agent of an organisation, with its open limits. */
+export type FundableAgent = {
+  id: string;
+  name: string;
+  /** `isOwn`: the actor pays these limits. */
+  rule: (AgentRule & { isOwn: boolean }) | null;
+};
 export type AgentDetails = AgentBase & {
   keys: { id: string; hint: string; lastUsedAt: IsoDateTime | null; createdAt: IsoDateTime }[];
   offers: {
@@ -672,6 +682,7 @@ export const AUDIT_ACTIONS = [
   'organisation.member_joined',
   'organisation.role_changed',
   'organisation.member_removed',
+  'organisation.budget_changed',
   'organisation.check_requested',
   'organisation.verified',
   'organisation.rejected',
@@ -1267,6 +1278,16 @@ export function createApiClient(options: ApiClientOptions = {}) {
           `/organisations/${id(organisationId)}/members/${id(memberId)}`,
           { body: { role } },
         ),
+      /** `null` removes the budget. Then the buyer cannot spend. */
+      setBudget: (organisationId: string, memberId: string, monthlyBudget: number | null) =>
+        request<{ id: string }>(
+          'PUT',
+          `/organisations/${id(organisationId)}/members/${id(memberId)}/budget`,
+          { body: { monthlyBudget } },
+        ),
+      /** The agents whose limits a buyer can pay. */
+      agents: (organisationId: string) =>
+        request<FundableAgent[]>('GET', `/organisations/${id(organisationId)}/agents`),
       removeMember: (organisationId: string, memberId: string) =>
         request<{ id: string }>(
           'DELETE',

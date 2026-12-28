@@ -1,4 +1,4 @@
-import { organisations } from '@dh/core';
+import { agents, organisations } from '@dh/core';
 import type { Db } from '@dh/db';
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { type AppEnv, wire } from './http.ts';
@@ -50,6 +50,35 @@ export function addOrganisationRoutes(app: OpenAPIHono<AppEnv>, db: Db): void {
       const { role } = c.req.valid('json');
       await organisations.changeRole(db, c.get('actor'), id, memberId, role, requestMeta(c));
       return c.json({ data: { id: memberId } }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'put',
+      path: '/api/v1/organisations/{id}/members/{memberId}/budget',
+      ...signedIn,
+      request: { params: schemas.memberParam, body: body(schemas.newBudget) },
+      responses: done,
+    }),
+    async (c) => {
+      const { id, memberId } = c.req.valid('param');
+      const { monthlyBudget } = c.req.valid('json');
+      const actor = c.get('actor');
+      await organisations.setBudget(db, actor, id, memberId, monthlyBudget, requestMeta(c));
+      return c.json({ data: { id: memberId } }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/organisations/{id}/agents',
+      ...signedIn,
+      request: { params: schemas.idParam },
+      responses: { 200: one(z.array(schemas.fundableAgent)), ...errors },
+    }),
+    async (c) => {
+      const data = await agents.listFundable(db, c.get('actor'), c.req.valid('param').id);
+      return c.json({ data: wire(data) }, 200);
     },
   );
   app.openapi(

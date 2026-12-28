@@ -41,7 +41,8 @@ export type NeedInput = {
 const WRITERS: readonly OrganisationRole[] = ['owner', 'admin', 'poster'];
 const APPROVERS: readonly OrganisationRole[] = ['owner', 'admin', 'approver'];
 /** Keep these roles equal to `app.is_requester` in `0004_referral_security.sql`. */
-const REQUESTERS: readonly OrganisationRole[] = ['owner', 'admin', 'poster', 'approver'];
+const REQUESTERS: readonly OrganisationRole[] = ['owner', 'admin', 'poster', 'approver', 'buyer'];
+const CLOSERS: readonly OrganisationRole[] = ['owner', 'admin', 'poster', 'approver'];
 
 const MAX_DAYS = 366;
 const MAX_FEE = 100_000_000_000;
@@ -139,7 +140,7 @@ export function toNeed({ role, authorId, score, hiddenAt, testPartnerId, ...need
       edit: isWriter && isDraft,
       submit: isWriter && isDraft,
       approve: canDecide(row) && need.status === 'pending_approval',
-      close: isRequester(row) && need.status !== 'closed',
+      close: has(CLOSERS, row) && need.status !== 'closed',
       // A member of the organisation cannot earn its reward.
       refer: role === null && isOpen(row),
     },
@@ -440,7 +441,7 @@ export const close = (db: Db, identity: ActorIdentity, id: string, meta: Request
   changeNeed(db, identity, id, meta, {
     action: 'need.closed',
     apply: (need) => {
-      if (!isRequester(need)) throw new ForbiddenError('You cannot close this need.');
+      if (!has(CLOSERS, need)) throw new ForbiddenError('You cannot close this need.');
       if (need.status === 'closed') throw new ConflictError('This need is closed.');
       return { status: 'closed' };
     },

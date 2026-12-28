@@ -37,6 +37,7 @@ import {
   type DraftProposal,
   type Earnings,
   ERASURE_REASONS,
+  type FundableAgent,
   type HeldReward,
   type Invitation,
   ITEM_TYPES,
@@ -168,7 +169,15 @@ export const adminOrganisation = z
   .openapi('AdminOrganisation') satisfies z.ZodType<AdminOrganisation>;
 const memberRole = z.enum(['owner', 'admin', 'poster', 'approver', 'buyer', 'finance', 'viewer']);
 export const member = z
-  .object({ id, userId: id, name: z.string(), role: memberRole, createdAt: time })
+  .object({
+    id,
+    userId: id,
+    name: z.string(),
+    role: memberRole,
+    monthlyBudget: z.int().nullable(),
+    spent: z.int().nullable(),
+    createdAt: time,
+  })
   .openapi('Member') satisfies z.ZodType<Member>;
 export const invitation = z
   .object({ id, email: z.string(), role: memberRole, expiresAt: time })
@@ -178,6 +187,7 @@ export const myInvitation = z
   .openapi('MyInvitation') satisfies z.ZodType<MyInvitation>;
 export const newInvitation = z.strictObject({ email: z.string().max(254), role: memberRole });
 export const newMemberRole = z.strictObject({ role: memberRole });
+export const newBudget = z.strictObject({ monthlyBudget: z.int().min(0).nullable() });
 export const invitationAnswer = z.strictObject({ accept: z.boolean() });
 
 export const organisation = z
@@ -1078,6 +1088,22 @@ const agentBase = z.object({
 export const agent = agentBase
   .extend({ approvals: count })
   .openapi('Agent') satisfies z.ZodType<Agent>;
+const agentRule = z.object({
+  id,
+  categories: z.array(z.string()),
+  orderLimit: money,
+  total: money,
+  approvalAbove: money,
+  reserved: money,
+  spent: money,
+  currency: z.string(),
+  status: z.enum(['waiting', 'active', 'ended']),
+  endsAt: time,
+  settledAt: time.nullable(),
+});
+export const fundableAgent = z
+  .object({ id, name: z.string(), rule: agentRule.extend({ isOwn: z.boolean() }).nullable() })
+  .openapi('FundableAgent') satisfies z.ZodType<FundableAgent>;
 export const agentDetails = agentBase
   .extend({
     keys: z.array(z.object({ id, hint: z.string(), lastUsedAt: time.nullable(), createdAt: time })),
@@ -1092,21 +1118,7 @@ export const agentDetails = agentBase
         isActive: z.boolean(),
       }),
     ),
-    rules: z.array(
-      z.object({
-        id,
-        categories: z.array(z.string()),
-        orderLimit: money,
-        total: money,
-        approvalAbove: money,
-        reserved: money,
-        spent: money,
-        currency: z.string(),
-        status: z.enum(['waiting', 'active', 'ended']),
-        endsAt: time,
-        settledAt: time.nullable(),
-      }),
-    ),
+    rules: z.array(agentRule),
   })
   .openapi('AgentDetails') satisfies z.ZodType<AgentDetails>;
 export const agentOrder = z
