@@ -474,11 +474,111 @@
         "description": "REST API, webhooks, MCP server, OAuth and test access.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": [],
-        "updatedAt": "2026-12-26T15:33:38.654Z"
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Design of step 6",
+            "description": "docs/architecture/step-6-partners.md",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "updatedAt": "2026-12-26T15:35:40.134Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Partner tables and row-level security",
+            "description": "partners, partner_clients, webhooks, webhook_deliveries, idempotency_keys, partner_calls, referrals.partner_id, with database tests",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:04:01.304Z"
+          },
+          {
+            "id": 3,
+            "title": "OAuth server and tokens",
+            "description": "Better Auth mcp and jwt plugins, scopes, one resource for each token, consent page, refusal for a stopped partner",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:08:14.380Z"
+          },
+          {
+            "id": 4,
+            "title": "REST API with tokens",
+            "description": "Scopes for routes, limits, records of calls, idempotency keys",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:19:18.057Z"
+          },
+          {
+            "id": 5,
+            "title": "MCP server",
+            "description": "Ten tools with the core functions, protocol 2026-07-28, no sessions",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:19:23.249Z"
+          },
+          {
+            "id": 6,
+            "title": "Webhooks",
+            "description": "Signature, repeated attempts, protection against private addresses",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T01:19:28.441Z"
+          },
+          {
+            "id": 7,
+            "title": "Commission share and test access",
+            "description": "Ledger entry for the partner, approval by a second administrator, test mode without money and email",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T03:16:21.926Z"
+          },
+          {
+            "id": 8,
+            "title": "Admin and partner pages",
+            "description": "Partners, clients, webhooks, calls and connected applications of a user, with browser tests",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T03:16:27.744Z"
+          },
+          {
+            "id": 9,
+            "title": "Final checks of step 6",
+            "description": "All suites, protection removal in a copy, documents, secret scan, pull request",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 6,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-27T03:16:33.429Z"
+          }
+        ],
+        "updatedAt": "2026-12-27T03:16:33.429Z"
       },
       {
         "id": "7",
@@ -606,9 +706,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-26T15:33:38.654Z",
+      "lastModified": "2026-12-27T03:16:33.430Z",
       "taskCount": 13,
-      "completedCount": 6,
+      "completedCount": 7,
       "tags": [
         "master"
       ]

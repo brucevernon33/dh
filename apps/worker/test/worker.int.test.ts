@@ -1,7 +1,15 @@
-import { type Email, money, outbox, type search } from '@dh/core';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { type Email, money, outbox, partners, type search } from '@dh/core';
 import { contactData, withContext } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
-import { addPlan, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import {
+  addPartner,
+  addPlan,
+  addUser,
+  createTestDatabase,
+  type TestDatabase,
+} from '@dh/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { startWorker, type Worker } from '../src/worker.ts';
 
@@ -57,6 +65,7 @@ const start = async () => {
     notifications,
     provider,
     searchIndex,
+    webhooks: { allowLocal: true },
     pollMilliseconds: 20,
   });
   return worker;
@@ -113,6 +122,15 @@ it('does not mark an event if the queue refuses it, and sends it later', async (
   await vi.waitFor(async () => expect(await jobs()).toHaveLength(1), 5000);
   expect(await pending()).toBe(0);
 });
+
+it('does not wait between the events of a full queue', async () => {
+  await add(...Array.from({ length: 12 }, (_, index) => `fast-${index}`));
+  await start();
+  const completed = async () =>
+    (await database.admin.query("select 1 from pgboss.job where state = 'completed'")).rowCount;
+  // With a wait of two seconds after each event, this takes 24 seconds.
+  await vi.waitFor(async () => expect(await completed()).toBe(12), 8000);
+}, 15_000);
 
 it('stops without a lost event', async () => {
   const running = await start();
@@ -285,3 +303,55 @@ it('puts a new need in the search index, sends alerts, and removes a closed need
   await send('need.closed', needId);
   await vi.waitFor(() => expect(indexed).not.toContain(needId), 10_000);
 }, 40_000);
+
+it('sends a referral event to the webhook of the partner, also without a mail server', async () => {
+  const messages: { headers: Headers; body: string }[] = [];
+  const server = createServer(async (request, response) => {
+    let body = '';
+    for await (const part of request) body += part;
+    messages.push({ headers: new Headers(request.headers as Record<string, string>), body });
+    response.writeHead(204).end();
+  });
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const [author, referrer] = [await addUser(database), await addUser(database)];
+    const partnerId = await addPartner(database, author);
+    const { secret } = await partners.addWebhook(
+      database.app,
+      { userId: author, authStrength: 'password' },
+      { partnerId, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}/` },
+      { requestId: 'request-1' },
+      { allowLocal: true },
+    );
+    const need = await database.admin.query(
+      `insert into needs (author_id, type, title, description, category, country_code, reward_type,
+         success_fee, currency, success_conditions, ends_at, status, payment_confirmed_at, published_at)
+       values ($1, 'job', 'A need', 'Text', 'Software', 'IN', 'success', 1000, 'INR', 'Done',
+         now() + interval '30 days', 'published', now(), now()) returning id`,
+      [author],
+    );
+    const { rows } = await database.admin.query(
+      `insert into referrals (need_id, referrer_id, partner_id, country_code, source, status, candidate_key,
+         consent_key, expires_at, protected_until)
+       values ($1, $2, $3, 'IN', 'direct', 'sent', 'key', 'consent', now() + interval '14 days',
+         now() + interval '90 days') returning id`,
+      [need.rows[0].id, referrer, partnerId],
+    );
+    const referralId = rows[0].id as string;
+    isMailDown = true;
+    await start();
+    await withContext(database.app, 'system', (tx) =>
+      outbox.enqueue(tx, {
+        topic: 'referral.sent',
+        payload: { referralId },
+        idempotencyKey: `sent:${referralId}`,
+      }),
+    );
+    await vi.waitFor(() => expect(messages).toHaveLength(1), 10_000);
+    const [message] = messages as [(typeof messages)[number]];
+    expect(partners.verifyWebhook(secret, message.headers, message.body)).toBe(true);
+    expect(JSON.parse(message.body).data).toEqual({ referralId, status: 'sent' });
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}, 30_000);

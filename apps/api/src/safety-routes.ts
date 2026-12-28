@@ -68,7 +68,10 @@ export function addSafetyRoutes(app: OpenAPIHono<AppEnv>, db: Db, identity: Iden
       responses: { 200: one(z.record(z.string(), z.unknown())), ...errors },
     }),
     async (c) => {
-      const data = await privacy.exportData(db, c.get('actor'), requestMeta(c));
+      const data = {
+        ...(await privacy.exportData(db, c.get('actor'), requestMeta(c))),
+        connections: await identity.listConnections(c.get('actor').userId),
+      };
       return c.json({ data: wire(data) }, 200);
     },
   );

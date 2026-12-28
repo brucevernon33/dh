@@ -24,6 +24,7 @@ export const PERMISSIONS = [
   'content.delete',
   'privacy.manage',
   'sign_ups.manage',
+  'partners.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 

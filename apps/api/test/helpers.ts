@@ -27,6 +27,8 @@ export function startApi(database: TestDatabase, { rateLimit = false } = {}) {
   });
   const app = createApp({
     appName: 'DH',
+    baseUrl: ORIGIN,
+    allowLocal: false,
     mailer: outbox.mailer,
     provider: money.createTestProvider(ORIGIN),
     searchIndex: null,

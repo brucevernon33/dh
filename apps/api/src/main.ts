@@ -63,6 +63,8 @@ const app = createApp({
     allowLocal: !env.isPublic,
   }),
   appName: env.APP_NAME,
+  baseUrl: env.APP_URL,
+  allowLocal: !env.isPublic,
   trustedOrigins: env.trustedOrigins,
   trustedProxies: env.TRUSTED_PROXIES,
   log,

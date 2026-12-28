@@ -17,7 +17,8 @@ async function readDocuments(tx: Tx, filter: SQL | undefined): Promise<NeedDocum
     })
     .from(needs)
     .leftJoin(places, eq(places.id, needs.placeId))
-    .where(and(isPublicNeed(), filter))
+    // Test needs are not in the index (rule 10.17).
+    .where(and(isPublicNeed(), isNull(needs.testPartnerId), filter))
     .orderBy(asc(needs.id))
     .limit(BATCH);
   return rows.map(({ need, state, lat, lng }) => ({

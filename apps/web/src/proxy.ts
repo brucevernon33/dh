@@ -5,7 +5,8 @@ import { contentSecurityPolicy } from '@/lib/policy';
 export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
 
-  if (pathname === '/api' || pathname.startsWith('/api/')) {
+  // The OAuth server gives its public documents at `/.well-known`.
+  if (/^\/(api|\.well-known)(\/|$)/.test(pathname)) {
     return NextResponse.rewrite(new URL(`${apiUrl()}${pathname}${search}`));
   }
 

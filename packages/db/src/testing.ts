@@ -126,18 +126,25 @@ let counter = 0;
 /** Adds a verified user directly. The caller can change each value. */
 export async function addUser(
   database: TestDatabase,
-  values: { email?: string; name?: string; countryCode?: string; emailVerified?: boolean } = {},
+  values: {
+    email?: string;
+    name?: string;
+    countryCode?: string;
+    emailVerified?: boolean;
+    testPartnerId?: string;
+  } = {},
 ): Promise<string> {
   counter += 1;
   const email = values.email ?? `user${counter}.${randomUUID().slice(0, 8)}@example.com`;
   const result = await database.admin.query<{ id: string }>(
-    `insert into users (name, email, country_code, email_verified, age_confirmed)
-     values ($1, $2, $3, $4, true) returning id`,
+    `insert into users (name, email, country_code, email_verified, age_confirmed, test_partner_id)
+     values ($1, $2, $3, $4, true, $5) returning id`,
     [
       values.name ?? `User ${counter}`,
       encryptForLookup('users.email', email),
       values.countryCode ?? 'IN',
       values.emailVerified ?? true,
+      values.testPartnerId ?? null,
     ],
   );
   return (result.rows[0] as { id: string }).id;
@@ -192,6 +199,21 @@ export async function addPlan(
     `insert into subscriptions (user_id, payment_id, country_code, starts_at, ends_at)
      select id, $2, country_code, $3, $4 from users where id = $1 returning id`,
     [userId, payment.rows[0]?.id, startsAt, endsAt],
+  );
+  return (result.rows[0] as { id: string }).id;
+}
+
+/** Adds a partner directly, without the approval of an administrator. */
+export async function addPartner(
+  database: TestDatabase,
+  ownerId: string,
+  values: { mode?: 'live' | 'test'; status?: 'waiting' | 'active' | 'stopped' } = {},
+): Promise<string> {
+  const result = await database.admin.query<{ id: string }>(
+    `insert into partners (name, website, country_code, owner_id, mode, status)
+     select 'Partner', 'https://partner.example', country_code, id, $2, $3 from users where id = $1
+     returning id`,
+    [ownerId, values.mode ?? 'live', values.status ?? 'active'],
   );
   return (result.rows[0] as { id: string }).id;
 }

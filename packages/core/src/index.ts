@@ -15,6 +15,11 @@ export {
   type Identity,
   type Mailer,
   type NetworkCheck,
+  OAUTH_SERVER_PATHS,
+  type PartnerAccess,
+  type PartnerCaller,
+  type PartnerChannel,
+  RESOURCE_PATHS,
   type SmsSender,
   type TextMessage,
 } from './identity/index.ts';
@@ -26,6 +31,7 @@ export * as notifications from './notifications/index.ts';
 export * as organisations from './organisations/index.ts';
 export * as outbox from './outbox/index.ts';
 export { MAX_LIMIT, type Page } from './page.ts';
+export * as partners from './partners/index.ts';
 export * as privacy from './privacy/index.ts';
 export * as referrals from './referrals/index.ts';
 export * as reviews from './reviews/index.ts';

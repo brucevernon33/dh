@@ -37,6 +37,7 @@ export const PERMISSIONS = [
   'content.delete',
   'privacy.manage',
   'sign_ups.manage',
+  'partners.manage',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -223,6 +224,8 @@ export type Referral = {
   id: string;
   /** The function of the signed-in user in this referral. */
   role: 'candidate' | 'referrer' | 'requester';
+  /** A test of a partner. No money moves. */
+  isTest: boolean;
   need: { id: string; title: string; requesterName: string };
   referrerName: string;
   status: ReferralStatus;
@@ -482,6 +485,18 @@ export const AUDIT_ACTIONS = [
   'sign_up.refused',
   'network.exception_added',
   'network.exception_removed',
+  'partner.requested',
+  'partner.approved',
+  'partner.stopped',
+  'partner.client_requested',
+  'partner.client_approved',
+  'partner.client_stopped',
+  'partner.share_proposed',
+  'partner.share_approved',
+  'partner.share_cancelled',
+  'partner.webhook_added',
+  'partner.webhook_stopped',
+  'partner.test_user_added',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -721,6 +736,107 @@ export type NetworkException = {
   reason: string;
   createdAt: IsoDateTime;
 };
+export const PARTNER_SCOPES = [
+  'needs:read',
+  'needs:write',
+  'referrals:read',
+  'referrals:write',
+  'earnings:read',
+] as const;
+export type PartnerScope = (typeof PARTNER_SCOPES)[number];
+export const PARTNER_STATUSES = ['waiting', 'active', 'stopped'] as const;
+export type PartnerStatus = (typeof PARTNER_STATUSES)[number];
+export type PartnerMode = 'live' | 'test';
+export type Partner = {
+  id: string;
+  name: string;
+  website: string;
+  countryCode: string;
+  mode: PartnerMode;
+  status: PartnerStatus;
+  /** The reason of the administrator. */
+  decision: string | null;
+  createdAt: IsoDateTime;
+};
+export type PartnerApplication = {
+  id: string;
+  name: string;
+  redirectUris: string[];
+  scopes: string[];
+  hasSecret: boolean;
+  status: PartnerStatus;
+  createdAt: IsoDateTime;
+};
+export type PartnerDetails = Partner & {
+  clients: (PartnerApplication & { clientId: string })[];
+  webhooks: { id: string; url: string; status: 'active' | 'stopped'; createdAt: IsoDateTime }[];
+  /** The part of the platform commission, in 1/100 of one percent. */
+  shareBps: number;
+  earnings: { currency: string; pending: number; earned: number }[];
+};
+export type NewPartner = { name: string; website: string; mode: PartnerMode };
+export type NewPartnerApplication = {
+  name: string;
+  redirectUris: string[];
+  scopes: PartnerScope[];
+  hasSecret: boolean;
+};
+/** The page shows the secret one time. */
+export type PartnerCredentials = { id: string; clientId: string; clientSecret: string | null };
+export type WebhookDelivery = {
+  id: string;
+  eventId: string;
+  url: string;
+  referralId: string;
+  referralStatus: ReferralStatus;
+  status: 'pending' | 'sent' | 'failed';
+  attempts: number;
+  nextAttemptAt: IsoDateTime;
+  result: string | null;
+  createdAt: IsoDateTime;
+};
+export type PartnerCall = {
+  id: string;
+  clientId: string;
+  channel: 'api' | 'mcp';
+  operation: string;
+  result: string;
+  milliseconds: number;
+  createdAt: IsoDateTime;
+};
+export type TestUser = { id: string; name: string; email: string; password: string };
+/** An application that can act for the person. */
+export type Connection = {
+  clientId: string;
+  clientName: string;
+  partnerName: string;
+  scopes: string[];
+  createdAt: IsoDateTime;
+};
+/** The data of the consent page. */
+export type OAuthClient = {
+  clientName: string;
+  partnerName: string;
+  website: string;
+  mode: PartnerMode;
+  canConnect: boolean;
+};
+export type AdminPartner = Partner & {
+  ownerName: string | null;
+  /** `false`: the partner belongs to this administrator. */
+  canDecide: boolean;
+  clients: PartnerApplication[];
+  shareBps: number;
+  proposals: {
+    id: string;
+    shareBps: number;
+    reason: string;
+    createdAt: IsoDateTime;
+    canApprove: boolean;
+  }[];
+};
+export type PartnerDecision = 'approve' | 'stop';
+
 export type HeldReward = {
   id: string;
   userName: string | null;
@@ -833,6 +949,37 @@ export function createApiClient(options: ApiClientOptions = {}) {
       list: () => request<SessionSummary[]>('GET', '/me/sessions'),
       revoke: (sessionId: string) =>
         request<{ id: string }>('DELETE', `/me/sessions/${id(sessionId)}`),
+    },
+    connections: {
+      list: () => request<Connection[]>('GET', '/me/connections'),
+      remove: (clientId: string) =>
+        request<{ clientId: string }>('DELETE', `/me/connections/${id(clientId)}`),
+      describe: (clientId: string) =>
+        request<OAuthClient>('GET', `/me/oauth-clients/${id(clientId)}`),
+    },
+    partners: {
+      list: () => request<Partner[]>('GET', '/partners'),
+      get: (partnerId: string) => request<PartnerDetails>('GET', `/partners/${id(partnerId)}`),
+      request: (body: NewPartner) => request<{ id: string }>('POST', '/partners', { body }),
+      addClient: (partnerId: string, body: NewPartnerApplication) =>
+        request<PartnerCredentials>('POST', `/partners/${id(partnerId)}/clients`, { body }),
+      stopClient: (partnerId: string, clientId: string) =>
+        request<{ id: string }>('POST', `/partners/${id(partnerId)}/clients/${id(clientId)}/stop`),
+      addWebhook: (partnerId: string, url: string) =>
+        request<{ id: string; secret: string }>('POST', `/partners/${id(partnerId)}/webhooks`, {
+          body: { url },
+        }),
+      stopWebhook: (partnerId: string, webhookId: string) =>
+        request<{ id: string }>(
+          'POST',
+          `/partners/${id(partnerId)}/webhooks/${id(webhookId)}/stop`,
+        ),
+      deliveries: (partnerId: string, query: PageQuery = {}) =>
+        request<WebhookDelivery[]>('GET', `/partners/${id(partnerId)}/deliveries`, { query }),
+      calls: (partnerId: string, query: PageQuery = {}) =>
+        request<PartnerCall[]>('GET', `/partners/${id(partnerId)}/calls`, { query }),
+      addTestUser: (partnerId: string) =>
+        request<TestUser>('POST', `/partners/${id(partnerId)}/test-users`),
     },
     organisations: {
       list: (query: PageQuery = {}) => request<Organisation[]>('GET', '/organisations', { query }),
@@ -1038,6 +1185,22 @@ export function createApiClient(options: ApiClientOptions = {}) {
           request<AdminSignUp[]>('GET', '/admin/sign-ups', { query }),
         resolve: (signUpId: string, body: DecisionInput) =>
           request<{ id: string }>('POST', `/admin/sign-ups/${id(signUpId)}/resolve`, { body }),
+      },
+      partners: {
+        list: (query: PageQuery & { status?: PartnerStatus | undefined } = {}) =>
+          request<AdminPartner[]>('GET', '/admin/partners', { query }),
+        decide: (partnerId: string, body: { decision: PartnerDecision; reason: string }) =>
+          request<{ id: string }>('POST', `/admin/partners/${id(partnerId)}/decide`, { body }),
+        decideClient: (clientId: string, decision: PartnerDecision) =>
+          request<{ id: string }>('POST', `/admin/partner-clients/${id(clientId)}/decide`, {
+            body: { decision },
+          }),
+        proposeShare: (partnerId: string, body: { shareBps: number; reason: string }) =>
+          request<{ id: string }>('POST', `/admin/partners/${id(partnerId)}/shares`, { body }),
+        approveShare: (shareId: string) =>
+          request<{ id: string }>('POST', `/admin/partner-shares/${id(shareId)}/approve`),
+        cancelShare: (shareId: string) =>
+          request<{ id: string }>('POST', `/admin/partner-shares/${id(shareId)}/cancel`),
       },
       networkExceptions: {
         list: () => request<NetworkException[]>('GET', '/admin/network-exceptions'),

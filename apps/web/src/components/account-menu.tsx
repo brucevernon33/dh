@@ -48,6 +48,9 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
           <Link href="/organisations">Organisations</Link>
         </MenuItem>
         <MenuItem asChild>
+          <Link href="/partner">Partner access</Link>
+        </MenuItem>
+        <MenuItem asChild>
           <Link href="/my-data">Your data</Link>
         </MenuItem>
         <MenuItem asChild>

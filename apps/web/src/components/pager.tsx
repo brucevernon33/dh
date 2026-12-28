@@ -14,10 +14,13 @@ export function Pager({
   path,
   query,
   nextCursor,
+  cursorName = 'cursor',
 }: {
   path: string;
   query: Query;
   nextCursor: string | undefined;
+  /** For a page with two lists. */
+  cursorName?: string;
 }) {
   if (!nextCursor && !query.cursor) return null;
   return (
@@ -29,7 +32,9 @@ export function Pager({
       ) : null}
       {nextCursor ? (
         <Button asChild variant="outline">
-          <Link href={hrefWith(path, { ...query, cursor: nextCursor })}>Next page</Link>
+          <Link href={hrefWith(path, { ...query, cursor: undefined, [cursorName]: nextCursor })}>
+            Next page
+          </Link>
         </Button>
       ) : null}
     </nav>

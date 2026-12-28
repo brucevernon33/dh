@@ -66,7 +66,15 @@ describe.skipIf(!url)('Meilisearch', () => {
     const first = await publish('Plumber for a hotel', 'Mumbai');
     await publish('Painter for a house', 'Pune', { remote: true, successFee: 900_000 });
     expect(await search.rebuild(database.app, index)).toBe(2);
-    await vi.waitFor(async () => expect(await find({ words: 'plumbr' })).toHaveLength(1), 8000);
+    // The index applies its settings later. Until then, it refuses a filter and the database answers.
+    await vi.waitFor(
+      async () =>
+        expect(
+          await index.search({ filters: { words: 'plumbr' }, offset: 0, limit: 5 }),
+        ).toHaveLength(1),
+      8000,
+    );
+    expect(await find({ words: 'plumbr' })).toHaveLength(1);
 
     expect(await find({})).toEqual(['Painter for a house', 'Plumber for a hotel']);
     const placeId = (await needs.get(database.app, author, first)).placeId as string;

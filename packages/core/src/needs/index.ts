@@ -73,6 +73,8 @@ const columns = {
   hiddenAt: needs.hiddenAt,
   createdAt: needs.createdAt,
   authorId: needs.authorId,
+  /** Only for test data (rule 10.17). */
+  testPartnerId: needs.testPartnerId,
   score: scoreColumns,
 };
 
@@ -117,8 +119,8 @@ export const isRequester = (need: NeedRow) => has(REQUESTERS, need);
 export const isOpen = (need: NeedRow) =>
   need.status === 'published' && need.hiddenAt === null && need.endsAt.getTime() > Date.now();
 
-export function toNeed({ role, authorId, score, hiddenAt, ...need }: NeedRow) {
-  const row = { ...need, role, authorId, score, hiddenAt };
+export function toNeed({ role, authorId, score, hiddenAt, testPartnerId, ...need }: NeedRow) {
+  const row = { ...need, role, authorId, score, hiddenAt, testPartnerId };
   const isDraft = need.status === 'draft';
   const isWriter = has(WRITERS, row);
   return {

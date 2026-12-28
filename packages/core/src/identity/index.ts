@@ -1,12 +1,15 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
+import { mcp } from '@better-auth/mcp';
 import { passkey } from '@better-auth/passkey';
 import { type AuthStrength, type Db, schema } from '@dh/db';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api';
-import { phoneNumber, twoFactor } from 'better-auth/plugins';
+import { jwt, phoneNumber, twoFactor } from 'better-auth/plugins';
 import { and, desc, eq, gt } from 'drizzle-orm';
 import { z } from 'zod';
 import { NotFoundError, TooManyRequestsError } from '../errors.ts';
+import { PARTNER_SCOPES } from '../partners/scopes.ts';
+import { hashClientSecret } from '../partners/secrets.ts';
 import { redactText, type SafeError, safeError } from '../safe-error.ts';
 import { isUuid, uuidv7 } from '../uuid.ts';
 import { consumeLimit, limitKey } from './limits.ts';
@@ -19,9 +22,26 @@ import {
   verificationEmail,
 } from './messages.ts';
 import { type NetworkCheck, reserveSignUp } from './network.ts';
+import {
+  addTestUser,
+  createPartnerGuard,
+  describeClient,
+  listConnections,
+  type PartnerAccess,
+  type PartnerChannel,
+  RESOURCE_PATHS,
+  removeConnection,
+  resourceOf,
+} from './oauth.ts';
 
 export type { Email, Mailer, SmsSender, TextMessage } from './messages.ts';
 export { createNoNetworkCheck, createTestNetworkCheck, type NetworkCheck } from './network.ts';
+export {
+  type PartnerAccess,
+  type PartnerCaller,
+  type PartnerChannel,
+  RESOURCE_PATHS,
+} from './oauth.ts';
 
 /**
  * The header with the address of the client. The API sets it after it examines the proxies.
@@ -32,6 +52,7 @@ export const CLIENT_IP_HEADER = 'x-dh-client-ip';
 /** A session is fresh for 15 minutes after the sign-in. */
 export const FRESH_SECONDS = 15 * 60;
 const SESSION_SECONDS = 7 * 24 * 60 * 60;
+const ACCESS_TOKEN_SECONDS = 10 * 60;
 
 export type LogLevel = 'error' | 'warn';
 export type IdentityOptions = {
@@ -76,11 +97,26 @@ export type Identity = {
   revokeSession(userId: string, sessionId: string): Promise<void>;
   /** Counts one use by a person. Throws a `TooManyRequestsError` above the limit. */
   limit(name: string, userId: string, limit: { max: number; windowSeconds: number }): Promise<void>;
+  /** The public documents of the OAuth server. Returns 404 for all other paths. */
+  discover(request: Request): Promise<Response>;
+  /** Examines the token of a partner, and the state of the partner and the person. */
+  authorizePartner(request: Request, channel: PartnerChannel): Promise<PartnerAccess>;
+  describeClient(userId: string, clientId: string): ReturnType<typeof describeClient>;
+  listConnections(userId: string): ReturnType<typeof listConnections>;
+  removeConnection(userId: string, clientId: string): Promise<void>;
+  /** The caller must examine the rights first: `partners.requireTestPartner`. */
+  addTestUser(partner: { partnerId: string; countryCode: string }): ReturnType<typeof addTestUser>;
   /** Waits until all messages are out. Use it before the process stops. */
   flush(): Promise<void>;
 };
 
 const BASE_PATH = '/api/auth';
+const API_METADATA_PATH = `/.well-known/oauth-protected-resource${RESOURCE_PATHS.api}`;
+const DISCOVERY_PATHS = new Set([
+  `/.well-known/oauth-authorization-server${BASE_PATH}`,
+  '/.well-known/oauth-protected-resource',
+  `/.well-known/oauth-protected-resource${RESOURCE_PATHS.mcp}`,
+]);
 
 /** All other endpoints of Better Auth give 404. */
 const PERMITTED_PATHS = new Set([
@@ -109,7 +145,17 @@ const PERMITTED_PATHS = new Set([
   '/passkey/update-passkey',
   '/phone-number/send-otp',
   '/phone-number/verify',
+  // The OAuth server. A partner cannot register its own client (rule 10.7).
+  '/oauth2/authorize',
+  '/oauth2/consent',
+  '/oauth2/token',
+  '/oauth2/revoke',
+  '/jwks',
 ]);
+/** A partner calls these paths from its server, without an origin and without a cookie. */
+export const OAUTH_SERVER_PATHS = ['/oauth2/token', '/oauth2/revoke'].map(
+  (path) => `${BASE_PATH}${path}`,
+);
 const RESET_LINK = /^\/reset-password\/[A-Za-z0-9_-]+$/;
 
 /** These paths add, change or remove a sign-in factor. */
@@ -358,6 +404,8 @@ export function createIdentity(options: IdentityOptions): Identity {
   }
 
   const auth = betterAuth({
+    // An OAuth request that is not correct shows this page.
+    onAPIError: { errorURL: new URL('/oauth/error', options.baseUrl).href },
     appName,
     baseURL: options.baseUrl,
     basePath: BASE_PATH,
@@ -386,6 +434,14 @@ export function createIdentity(options: IdentityOptions): Identity {
         twoFactor: schema.twoFactors,
         passkey: schema.passkeys,
         rateLimit: schema.rateLimits,
+        jwks: schema.jwks,
+        oauthClient: schema.oauthClients,
+        oauthResource: schema.oauthResources,
+        oauthClientResource: schema.oauthClientResources,
+        oauthRefreshToken: schema.oauthRefreshTokens,
+        oauthAccessToken: schema.oauthAccessTokens,
+        oauthConsent: schema.oauthConsents,
+        oauthClientAssertion: schema.oauthClientAssertions,
       },
     }),
     user: {
@@ -456,6 +512,22 @@ export function createIdentity(options: IdentityOptions): Identity {
         sendOTP: ({ phoneNumber: to, code }) =>
           options.sms.send(phoneCodeMessage(appName, to, code)),
       }),
+      jwt({ disableSettingJwtHeader: true }),
+      mcp({
+        loginPage: '/oauth/start',
+        consentPage: '/oauth/consent',
+        resource: resourceOf(options.baseUrl, 'mcp'),
+        resources: [resourceOf(options.baseUrl, 'api')],
+        // An administrator approves each client. A client can then use both resources.
+        enforcePerClientResources: false,
+        scopes: [...PARTNER_SCOPES, 'offline_access'],
+        grantTypes: ['authorization_code', 'refresh_token'],
+        accessTokenExpiresIn: ACCESS_TOKEN_SECONDS,
+        // Nobody can manage clients or resources through Better Auth.
+        clientPrivileges: () => false,
+        resourcePrivileges: () => false,
+        storeClientSecret: { hash: async (secret) => hashClientSecret(secret) },
+      }),
     ],
     rateLimit: {
       enabled: options.rateLimit,
@@ -473,6 +545,9 @@ export function createIdentity(options: IdentityOptions): Identity {
         '/reset-password': { window: 60, max: 10 },
         // The browser calls this for each page. It changes nothing.
         '/get-session': false,
+        // The server of a partner sends the requests of many persons.
+        '/oauth2/token': { window: 60, max: 600 },
+        '/jwks': false,
       },
     },
     advanced: {
@@ -519,6 +594,31 @@ export function createIdentity(options: IdentityOptions): Identity {
   });
 
   return {
+    async discover(request) {
+      const { pathname } = new URL(request.url);
+      const url = new URL(pathname, options.baseUrl);
+      if (pathname === API_METADATA_PATH) {
+        return Response.json({
+          resource: resourceOf(options.baseUrl, 'api'),
+          authorization_servers: [new URL(BASE_PATH, options.baseUrl).href],
+          bearer_methods_supported: ['header'],
+          scopes_supported: PARTNER_SCOPES,
+        });
+      }
+      if (!DISCOVERY_PATHS.has(pathname)) {
+        return Response.json({ error: 'not_found' }, { status: 404 });
+      }
+      return auth.handler(new Request(url));
+    },
+    authorizePartner: createPartnerGuard(db, auth, options.baseUrl),
+    describeClient: (userId, clientId) => describeClient(db, userId, clientId),
+    listConnections: (userId) => listConnections(db, userId),
+    removeConnection: (userId, clientId) => removeConnection(db, userId, clientId),
+    async addTestUser(partner) {
+      const { password } = await auth.$context;
+      return addTestUser(db, password.hash, partner);
+    },
+
     async handle(request) {
       const { pathname } = new URL(request.url);
       const path = pathname.startsWith(`${BASE_PATH}/`) ? pathname.slice(BASE_PATH.length) : '';

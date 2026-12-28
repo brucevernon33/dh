@@ -24,6 +24,8 @@ const SIGNED_IN = [
   '/searches',
   '/my-data',
   '/moderation',
+  '/partner',
+  '/partner/new',
 ];
 
 function watchErrors(page: Page): string[] {

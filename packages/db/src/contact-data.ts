@@ -14,7 +14,8 @@ export type EncryptedColumn =
   | 'verifications.value'
   | 'referral_candidates.name'
   | 'referral_candidates.email'
-  | 'referral_candidates.phone_number';
+  | 'referral_candidates.phone_number'
+  | 'webhooks.secret';
 
 const PREFIX = 'v1.';
 const NONCE_BYTES = 12;

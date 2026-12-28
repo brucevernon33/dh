@@ -39,14 +39,17 @@ const selectDue = (tx: Tx, filter?: SQL) =>
 
 async function release(tx: Tx, reward: Reward): Promise<void> {
   const { id, amount, commission, countryCode, currency, paymentId, userId } = reward;
+  const { partnerId, partnerShare } = reward;
   await tx
     .update(rewards)
     .set({ status: 'available', availableAt: new Date() })
     .where(eq(rewards.id, id));
-  await post(tx, { countryCode, currency, paymentId, rewardId: id, userId }, [
+  await post(tx, { countryCode, currency, paymentId, rewardId: id, userId, partnerId }, [
     ['held_rewards', amount],
     ['referrer_payable', commission - amount],
-    ['commission_income', -commission],
+    // The partner gets a part of the commission, not of the reward (rule 10.10).
+    ['commission_income', partnerShare - commission],
+    ['partner_payable', -partnerShare],
   ]);
   await enqueue(tx, {
     topic: 'reward.available',

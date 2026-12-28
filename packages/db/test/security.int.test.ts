@@ -67,6 +67,21 @@ const PROTECTED = [
   'rewards',
   'refunds',
   'ledger_entries',
+  'partners',
+  'partner_shares',
+  'partner_clients',
+  'webhooks',
+  'webhook_deliveries',
+  'idempotency_keys',
+  'partner_calls',
+  'jwks',
+  'oauth_clients',
+  'oauth_resources',
+  'oauth_client_resources',
+  'oauth_refresh_tokens',
+  'oauth_access_tokens',
+  'oauth_consents',
+  'oauth_client_assertions',
 ];
 
 async function addOrganisation(ownerId: string, country: string): Promise<string> {

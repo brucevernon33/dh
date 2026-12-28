@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { PageHead, Panel, Section } from '@/components/page-head';
 import { requireMe, serverApi } from '@/lib/api';
+import { ConnectionList } from './connection-list';
 import { FreshNotice } from './fresh-notice';
 import { PasskeyList } from './passkey-list';
 import { PasswordForm } from './password-form';
@@ -12,7 +13,11 @@ export const metadata: Metadata = { title: 'Security' };
 
 export default async function SecurityPage() {
   const me = await requireMe();
-  const sessions = (await (await serverApi()).sessions.list()).data;
+  const api = await serverApi();
+  const [{ data: sessions }, { data: connections }] = await Promise.all([
+    api.sessions.list(),
+    api.connections.list(),
+  ]);
   return (
     <>
       <PageHead
@@ -55,6 +60,13 @@ export default async function SecurityPage() {
           intro="These devices are signed in now. End a session that you do not know."
         >
           <SessionList sessions={sessions} />
+        </Section>
+        <Section
+          id="connections"
+          title="Connected applications"
+          intro="These applications can act for you. Remove one that you do not use."
+        >
+          <ConnectionList connections={connections} />
         </Section>
       </Panel>
     </>

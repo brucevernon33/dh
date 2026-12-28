@@ -57,6 +57,18 @@ const METADATA_KEYS = {
   'sign_up.refused': ['reason'],
   'network.exception_added': ['maxAccounts', 'reason'],
   'network.exception_removed': [],
+  'partner.requested': ['mode'],
+  'partner.approved': ['reason'],
+  'partner.stopped': ['reason'],
+  'partner.client_requested': [],
+  'partner.client_approved': [],
+  'partner.client_stopped': [],
+  'partner.share_proposed': ['shareBps', 'reason'],
+  'partner.share_approved': ['shareBps'],
+  'partner.share_cancelled': [],
+  'partner.webhook_added': [],
+  'partner.webhook_stopped': [],
+  'partner.test_user_added': [],
 } as const satisfies Record<string, readonly string[]>;
 
 export type AuditAction = keyof typeof METADATA_KEYS;
@@ -87,7 +99,8 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'assistant'
     | 'removal'
     | 'privacy_request'
-    | 'network';
+    | 'network'
+    | 'partner';
   targetId: string;
   countryCode: string | null;
   requestId: string | null;
