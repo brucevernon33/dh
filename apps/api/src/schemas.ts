@@ -458,6 +458,7 @@ export const referral = z
     acceptedAt: time.nullable(),
     statusChangedAt: time,
     createdAt: time,
+    contactSeenAt: time.nullable(),
     actions: z.array(z.enum(REFERRAL_ACTIONS)),
   })
   .openapi('Referral') satisfies z.ZodType<Referral>;
@@ -1282,6 +1283,7 @@ export const agentCall = z
 export const agentOffer = z
   .object({
     id,
+    agentId: id,
     agentName: z.string(),
     title: z.string(),
     description: z.string(),

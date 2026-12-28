@@ -60,6 +60,7 @@ export function ItemTitle({
 }) {
   if (!label) return `${itemTypeNames[type]} that you cannot see`;
   if (type === 'review') return `“${label}”`;
+  if (type === 'agent') return label;
   const href =
     type === 'need'
       ? `/needs/${itemId}`

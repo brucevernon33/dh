@@ -113,6 +113,7 @@ export const moderationTarget = pgEnum('moderation_target', [
   'user',
   'organisation',
   'opportunity',
+  'agent',
 ]);
 export const removalKind = pgEnum('removal_kind', ['hidden', 'deleted']);
 export const reportReason = pgEnum('report_reason', [
@@ -713,6 +714,23 @@ export const referralCandidates = pgTable(
         and coalesce(${t.phoneNumber}, 'v1.') ~ '^v1[.]'`,
     ),
   ],
+);
+
+/** Who saw the contact data of a referral (rule 21.5.11). Only a database function writes it. */
+export const contactViews = pgTable(
+  'contact_views',
+  {
+    referralId: uuid('referral_id')
+      .notNull()
+      .references(() => referrals.id),
+    viewerId: uuid('viewer_id')
+      .notNull()
+      .references(() => users.id),
+    views: integer('views').notNull().default(1),
+    firstViewedAt: time('first_viewed_at').notNull().defaultNow(),
+    lastViewedAt: time('last_viewed_at').notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.referralId, t.viewerId] })],
 );
 
 export const consentCodes = pgTable('consent_codes', {

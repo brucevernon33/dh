@@ -300,6 +300,7 @@ export const itemTypeNames: Record<ItemType, string> = {
   user: 'Person',
   organisation: 'Organisation',
   opportunity: 'Opportunity',
+  agent: 'Agent',
 };
 export const opportunityStatusNames = {
   waiting: 'Waiting for consent',

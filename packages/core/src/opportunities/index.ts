@@ -279,6 +279,13 @@ export const request = (
       throw new ConflictError('You sent too many requests today. Try again tomorrow.');
     }
     await becomeSystem(tx);
+    // A stop at the same time waits for this lock. Then it also refuses this request.
+    const [open] = await tx
+      .select({ id: opportunities.id })
+      .from(opportunities)
+      .where(and(eq(opportunities.id, row.id), eq(opportunities.status, 'public')))
+      .for('share');
+    if (!open) throw new ConflictError('This opportunity accepts no requests.');
     const id = uuidv7();
     await tx
       .insert(opportunityRequests)

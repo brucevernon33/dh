@@ -40,6 +40,11 @@ async function ownersOf(tx: Tx, { type, id }: Item): Promise<string[]> {
     const rows = await tx.select({ id: needs.authorId }).from(needs).where(eq(needs.id, id));
     return rows.map((row) => row.id);
   }
+  if (type === 'agent') {
+    const { agents } = schema;
+    const rows = await tx.select({ id: agents.userId }).from(agents).where(eq(agents.id, id));
+    return rows.map((row) => row.id);
+  }
   if (type === 'opportunity') {
     const { opportunities } = schema;
     const rows = await tx
@@ -125,7 +130,7 @@ const audit = (tx: Tx, actor: Actor, { action, item, country, reason, meta }: Au
   });
 
 /** Closes the open reports of an item. A person cannot decide their own report. */
-async function closeReports(
+export async function closeReports(
   tx: Tx,
   actor: Actor,
   item: Item,
@@ -259,6 +264,9 @@ export async function removeItem(
   const { kind } = input;
   const item: Item = { type: input.type, id: input.id };
   const permission = kind === 'deleted' ? 'content.delete' : 'moderation.hide';
+  if (item.type === 'agent') {
+    throw new ValidationError('Stop the agent on the page "Agents".');
+  }
   if (kind === 'hidden' && !['need', 'review', 'opportunity'].includes(item.type)) {
     throw new ValidationError('You can suspend or delete an account, but you cannot hide it.');
   }

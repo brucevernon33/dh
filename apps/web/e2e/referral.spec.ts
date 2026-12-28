@@ -88,6 +88,8 @@ test('a referral goes from the need to a confirmed success', async ({ browser, p
   const reviewPage = new URL(author.url()).pathname;
   await open(referrer, '/referrals');
   await expect(referrer.getByText('Successful', { exact: true })).toBeVisible();
+  await referrer.getByRole('link', { name: candidate.name }).click();
+  await expect(referrer.getByText('Contact data seen by the requester')).toBeVisible();
   await open(referrer, '/earnings');
   await expect(referrer.getByText('less ₹6,000 commission')).toBeVisible();
   await open(author, '/payments');

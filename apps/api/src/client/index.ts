@@ -287,6 +287,8 @@ export type Referral = {
   acceptedAt: IsoDateTime | null;
   statusChangedAt: IsoDateTime;
   createdAt: IsoDateTime;
+  /** The first time that the requester saw the contact data. A requester gets `null`. */
+  contactSeenAt: IsoDateTime | null;
   actions: ReferralAction[];
 };
 
@@ -717,6 +719,7 @@ export type AgentCall = {
 };
 export type AgentOffer = {
   id: string;
+  agentId: string;
   agentName: string;
   title: string;
   description: string;
@@ -1093,7 +1096,14 @@ export type AssistantSettings = {
   providers: AiProvider[];
   current: (AssistantInput & { updatedByName: string | null; createdAt: IsoDateTime }) | null;
 };
-export const ITEM_TYPES = ['need', 'review', 'user', 'organisation', 'opportunity'] as const;
+export const ITEM_TYPES = [
+  'need',
+  'review',
+  'user',
+  'organisation',
+  'opportunity',
+  'agent',
+] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 export const REPORT_REASONS = [
   'spam',

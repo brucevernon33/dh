@@ -73,6 +73,7 @@ const PROTECTED = [
   'opportunities',
   'opportunity_candidates',
   'opportunity_requests',
+  'contact_views',
   'partner_reports',
   'country_shares',
   'price_levels',
