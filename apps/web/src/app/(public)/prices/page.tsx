@@ -29,8 +29,8 @@ export default async function PricesPage() {
           One plan, one price each year
         </h1>
         <p className="mt-5 max-w-[60ch] text-lg">
-          The plan does not renew automatically. We take a commission only from a reward that a
-          referrer earns.
+          The plan renews automatically only if you permit it. We take a commission only from a
+          reward that a referrer earns.
         </p>
         {prices.length === 0 ? (
           <EmptyState title="There are no prices now">

@@ -10,8 +10,20 @@ export {
   startAcceptance,
   startPlan,
 } from './payments.ts';
+export {
+  listPayoutAccounts,
+  openPayoutAccount,
+  type PayoutAccount,
+} from './payout-accounts.ts';
 export { listPayouts, type Payout, requestPayout, sendTransfers } from './payouts.ts';
-export { getPlan, listPrices, type Plan, type PlanStatus, remindPlans } from './plans.ts';
+export {
+  getPlan,
+  listPrices,
+  type Plan,
+  type PlanStatus,
+  remindPlans,
+  stopRenewal,
+} from './plans.ts';
 export {
   asProviders,
   createNoProvider,
@@ -22,5 +34,6 @@ export {
   signTestEvent,
 } from './provider.ts';
 export { createProviders, type PaymentSettings } from './providers.ts';
+export { renewPlans } from './renewals.ts';
 export { type Earnings, getEarnings, listRewards, settleRewards } from './rewards.ts';
 export type { Price } from './shared.ts';

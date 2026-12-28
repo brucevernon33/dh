@@ -81,11 +81,11 @@ Without a provider, a person sees that payments are not available. To turn payme
 
 | Provider | Address | Events |
 |---|---|---|
-| Stripe | `https://<domain>/api/v1/webhooks/payments/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.dispute.funds_withdrawn` |
+| Stripe | `https://<domain>/api/v1/webhooks/payments/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.dispute.funds_withdrawn`, `payment_intent.succeeded`, `payment_intent.payment_failed` |
 | Razorpay | `https://<domain>/api/v1/webhooks/payments/razorpay` | `payment_link.paid`, `payment.dispute.lost` |
 
 - Use test keys first. Do not remove a provider while it has refunds that are not sent.
-- Payouts to persons do not operate yet with a true provider. The money stays in the account of the person.
+- For payouts with Stripe, turn on Connect in its dashboard. Payouts in India and with Razorpay do not operate yet. The money stays in the account of the person.
 - A dispute about a part of a payment causes an error in the log. An administrator must examine it.
 - If a bank gives money back after a dispute, no message changes the payment. An administrator must examine it.
 

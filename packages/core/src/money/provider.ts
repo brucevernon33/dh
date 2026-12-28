@@ -21,6 +21,8 @@ export type CheckoutInput = Money & {
   title: string;
   /** The page of the application after the payment. */
   returnPath: string;
+  /** The person permits later charges with the same payment method. */
+  savesMethod: boolean;
 };
 
 /**
@@ -37,7 +39,25 @@ export type PaymentProvider = {
   readEvent(body: string, headers: Headers): PaymentEvent | null;
   refund(refund: Money & { id: string; chargeRef: string | null }): Promise<{ ref: string }>;
   /** A provider without this function cannot pay a person yet. */
-  payOut?(payout: Money & { id: string; userId: string }): Promise<{ ref: string }>;
+  payOut?(
+    payout: Money & { id: string; userId: string; accountRef: string | null },
+  ): Promise<{ ref: string }>;
+  /** Without this part, `payOut` needs no account. */
+  accounts?: {
+    isPossible(countryCode: string): boolean;
+    create(person: { userId: string; countryCode: string }): Promise<{ ref: string }>;
+    /** The page of the provider where the person gives the bank data. */
+    open(ref: string, returnPath: string): Promise<{ url: string }>;
+    isReady(ref: string): Promise<boolean>;
+  };
+  /** Charges a person who is not present, with the payment method of an earlier charge. */
+  renewals?: {
+    isPossible(countryCode: string): boolean;
+    /** `waiting`: a message of the provider gives the result later. */
+    charge(
+      payment: Money & { id: string; chargeRef: string },
+    ): Promise<{ status: 'paid'; chargeRef: string } | { status: 'failed' | 'waiting' }>;
+  };
 };
 
 /** Each country can have its own provider (rule 24.1). */
@@ -55,6 +75,7 @@ const testEvent = z.strictObject({
   id: z.string().min(1).max(200),
   type: z.enum(['paid', 'failed', 'reversed']),
   paymentId: z.uuid(),
+  chargeRef: z.string().max(200).optional(),
   amount: z.int().positive(),
   currency: z.string().length(3),
 });
@@ -81,6 +102,10 @@ export function createTestProvider(baseUrl: string): PaymentProvider {
     },
     refund: async ({ id }) => ({ ref: `test_${id}` }),
     payOut: async ({ id }) => ({ ref: `test_${id}` }),
+    renewals: {
+      isPossible: () => true,
+      charge: async ({ id }) => ({ status: 'paid', chargeRef: `test_${id}` }),
+    },
   };
 }
 

@@ -7,9 +7,11 @@ const TIMEOUT = 10_000;
 export class ProviderError extends Error {
   override readonly name = 'ProviderError';
   readonly status: number;
+  readonly reason: string;
   constructor(provider: string, status: number, reason: string) {
     super(`${provider} answered ${status} (${reason}).`);
     this.status = status;
+    this.reason = reason;
   }
 }
 

@@ -7,6 +7,7 @@ import { requireMe, serverApi } from '@/lib/api';
 import { formatMoney, formatPercent } from '@/lib/money';
 import { formatDate } from '@/lib/text';
 import { CheckoutButton } from './checkout-button';
+import { StopRenewal } from './stop-renewal';
 
 export const metadata: Metadata = { title: 'Plan' };
 
@@ -19,7 +20,7 @@ const freeActionText: Record<Plan['freeAction'], string> = {
 export default async function PlanPage() {
   await requireMe();
   const { data: plan } = await (await serverApi()).plan.get();
-  const { price, endsAt } = plan;
+  const { price, endsAt, renewal } = plan;
   const hasPlan = plan.status !== 'none';
   return (
     <>
@@ -41,12 +42,25 @@ export default async function PlanPage() {
         <Section
           id="year"
           title={hasPlan ? 'Current year' : 'One year'}
-          intro="The plan does not renew automatically. We send you an email 30 days before the end."
+          intro={
+            renewal
+              ? 'The plan renews automatically. We send you an email 30 days before the end.'
+              : 'The plan does not renew automatically. We send you an email 30 days before the end.'
+          }
         >
           {endsAt ? (
             <p className="mb-4 text-lg">
               {plan.status === 'grace' ? 'Ended' : 'Ends'} on {formatDate(endsAt)}
             </p>
+          ) : null}
+          {renewal && endsAt ? (
+            <div className="mb-5 grid justify-items-start gap-3">
+              <p>
+                We charge a maximum of {formatMoney(renewal.maxAmount, renewal.currency)} one day
+                before the end. If the price is higher then, we charge nothing and ask you first.
+              </p>
+              <StopRenewal endsAt={formatDate(endsAt)} />
+            </div>
           ) : null}
           {price ? (
             <>
@@ -59,7 +73,15 @@ export default async function PlanPage() {
                 {price.countryName}.
               </p>
               {plan.canPay ? (
-                <CheckoutButton>{hasPlan ? 'Renew plan' : 'Buy plan'}</CheckoutButton>
+                <CheckoutButton
+                  renewal={
+                    plan.canRenew && !renewal
+                      ? `Renew my plan automatically each year. I permit a charge of a maximum of ${formatMoney(price.total, price.currency)} each year with this payment method. I can stop this at any time.`
+                      : undefined
+                  }
+                >
+                  {hasPlan ? 'Renew plan' : 'Buy plan'}
+                </CheckoutButton>
               ) : (
                 <p className="mt-3 text-muted">You can renew in the last 30 days.</p>
               )}

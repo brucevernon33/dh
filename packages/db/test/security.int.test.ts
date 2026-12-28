@@ -64,6 +64,8 @@ const PROTECTED = [
   'payments',
   'provider_events',
   'subscriptions',
+  'plan_renewals',
+  'payout_accounts',
   'free_actions',
   'payouts',
   'rewards',

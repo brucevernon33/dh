@@ -17,7 +17,9 @@ const {
   partnerCalls,
   partners,
   payments,
+  payoutAccounts,
   payouts,
+  planRenewals,
   privacyRequests,
   referrals,
   reports,
@@ -116,6 +118,23 @@ export const exportData = (db: Db, identity: ActorIdentity, meta: RequestMeta) =
         })
         .from(payouts)
         .where(eq(payouts.userId, userId)),
+      planRenewal: await tx
+        .select({
+          maxAmount: planRenewals.maxAmount,
+          currency: planRenewals.currency,
+          consentedAt: planRenewals.consentedAt,
+          stoppedAt: planRenewals.stoppedAt,
+        })
+        .from(planRenewals)
+        .where(eq(planRenewals.userId, userId)),
+      payoutAccounts: await tx
+        .select({
+          provider: payoutAccounts.provider,
+          isReady: payoutAccounts.isReady,
+          createdAt: payoutAccounts.createdAt,
+        })
+        .from(payoutAccounts)
+        .where(eq(payoutAccounts.userId, userId)),
       partners: await tx
         .select({
           name: partners.name,

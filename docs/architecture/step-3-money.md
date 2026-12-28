@@ -11,7 +11,7 @@ It covers `mvp.txt` sections 7, 8, 21.1 to 21.3, 21.5.3 to 21.5.5, 21.6, 22, 24 
 4. Only the `system` context can write money tables. A function of the core first examines the actor, then changes the context in the same transaction.
 5. Each money movement is a balanced set of ledger entries. The database refuses a set that does not add to zero, and refuses each change of an entry.
 6. A plan belongs to one person. Thus, each member of an organisation who posts or refers needs a plan (rule 21.5.9).
-7. A plan does not renew automatically in this step, because the test adapter keeps no payment method. The person gets a reminder and pays again.
+7. A plan renews automatically only if the person permits it at a payment (rule 24.2). If not, the person gets a reminder and pays again.
 
 ## Tables
 
@@ -23,6 +23,8 @@ It covers `mvp.txt` sections 7, 8, 21.1 to 21.3, 21.5.3 to 21.5.5, 21.6, 22, 24 
 - `provider_events`: the events that the core completed. A repeated event has no effect (rule 19.3).
 - `rewards`: referral, type (`accepted` or `success`), amount, commission, state and hold.
 - `refunds` and `payouts`: amount, state and provider reference.
+- `plan_renewals`: the consent of a person, the charge that saved the payment method, the highest amount and the next attempt.
+- `payout_accounts`: the account of a person at a provider. The bank data stay at the provider.
 - `ledger_entries`: transaction, account, person, amount and currency. A positive amount is a debit.
 
 All amounts are whole numbers in the smallest unit of the currency. Commission and tax are in basis points. The core rounds down.
@@ -34,6 +36,23 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 - A plan is necessary to send a need to other people, to send a referral and to get a referral link. A candidate needs no plan.
 - The free action is one need. A returned need can go again without a second action (rule 21.6.5).
 - The price does not change during a paid year, because the payment is complete.
+
+## Automatic renewal
+
+- The person selects it before the payment. The page shows the highest amount for each year.
+- The worker charges one day before the end, then one time each day until 3 days after the end (rule 21.5.3).
+- The payment row comes before the call. After an error, the next call has the same idempotency key for 20 hours.
+- A higher price, a different provider or a different currency ends the consent. The person gets an email, and pays nothing.
+- The person can stop the renewal at any time (rule 24.3). A refund or a reversal of the plan stops it too.
+- Stripe in India needs a mandate of the bank, which is not built. Razorpay has no renewal. There, the page does not offer it.
+
+## Payout accounts
+
+- With Stripe, the person makes an Express account on the page of Stripe. The worker then sends a transfer to it.
+- The core asks Stripe for the state when the person opens the earnings page. A payout request needs an account that is ready.
+- Stripe in India and Razorpay cannot pay a person yet. The rewards stay available.
+- Stripe permits a transfer only between some regions. A refused transfer stays `pending` and causes an error in the log.
+- The erasure of a person removes both rows. An administrator must remove the data at the provider.
 
 ## Payment states
 
@@ -54,7 +73,6 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 - Only a message with a correct signature changes a payment. Stripe messages older than 5 minutes are refused.
 - `payments.charge_ref` is the charge at the provider. A refund uses it, and a dispute message has only this value.
 - A checkout at the provider stays open for one hour, also if the payment ends earlier. The core gives late money back.
-- A provider without `payOut` refuses a payout request, and the rewards stay available.
 - The tests use simulated answers. A test with true test accounts is necessary before release. It must also confirm the search of a payment link by `reference_id`.
 
 ## Reward states
@@ -96,7 +114,8 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 ## HTTP API
 
 - `GET /api/v1/prices`: public.
-- `GET /api/v1/me/plan`, `POST /api/v1/me/plan/checkout`.
+- `GET /api/v1/me/plan`, `POST /api/v1/me/plan/checkout` (`renews`: consent to renewal), `POST /api/v1/me/plan/stop-renewal`.
+- `GET /api/v1/me/payout-accounts`, `POST /api/v1/me/payout-accounts/:provider/open`.
 - `POST /api/v1/referrals/:id/accept` gives a checkout.
 - `GET /api/v1/me/payments`, `GET /api/v1/me/rewards`, `GET /api/v1/me/earnings`, `GET|POST /api/v1/me/payouts`.
 - `POST /api/v1/webhooks/payments/:provider`: no session and no origin check. The signature is necessary.
@@ -112,8 +131,8 @@ If a dispute supports the referrer, the state changes to `successful`, but there
 
 ## Not in this step
 
-- Automatic renewal, saved payment methods and payout accounts: task 13.
-- Rewards that are longer than the hold limit of the provider: task 13.
+- Payouts and automatic renewal in India: they need Razorpay Route or a mandate of the bank (task 13).
+- Rewards that are longer than the hold limit of the provider: task 13. The provider must confirm its limit.
 - Price levels by number of users, price preview and the 30-day notice: step 5.
 - Different countries of phone number and payment method (rule 21.3.6): step 5.
 - The tax values are examples. An accountant must confirm them for each country before release.

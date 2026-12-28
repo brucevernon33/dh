@@ -6,6 +6,7 @@ import type { RequestMeta } from '../meta.ts';
 import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { uuidv7 } from '../uuid.ts';
+import { readAccount } from './payout-accounts.ts';
 import { asProviders, type PaymentProvider, type PaymentProviders } from './provider.ts';
 import { becomeSystem, forEachId, lockPerson, post } from './shared.ts';
 
@@ -52,8 +53,14 @@ export function requestPayout(
       .where(available)
       .union(tx.selectDistinct({ code: agentOrders.countryCode }).from(agentOrders).where(sold));
     const ids = new Map(countries.map(({ code }) => [code, uuidv7()]));
-    if (countries.some(({ code }) => !asProviders(providers).forCountry(code).payOut)) {
-      throw new ConflictError('Payouts are not available yet. Your money stays in your account.');
+    for (const { code } of countries) {
+      const provider = asProviders(providers).forCountry(code);
+      if (!provider.payOut) {
+        throw new ConflictError('Payouts are not available yet. Your money stays in your account.');
+      }
+      if (provider.accounts && !(await readAccount(tx, userId, provider.name))?.isReady) {
+        throw new ConflictError('Set up your payout account first.');
+      }
     }
     // The audit event needs the context of the person. An error removes it.
     for (const [countryCode, id] of ids) {
@@ -186,7 +193,8 @@ async function sendPayout(tx: Tx, provider: PaymentProvider, id: string): Promis
     .for('update', { skipLocked: true });
   if (!payout || !provider.payOut) return false;
   const { amount, countryCode, currency, userId } = payout;
-  const { ref } = await provider.payOut({ id, amount, currency, userId });
+  const accountRef = (await readAccount(tx, userId, provider.name))?.accountRef ?? null;
+  const { ref } = await provider.payOut({ id, amount, currency, userId, accountRef });
   await tx
     .update(payouts)
     .set({ status: 'sent', providerRef: ref, sentAt: new Date() })
