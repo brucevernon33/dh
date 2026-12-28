@@ -32,7 +32,8 @@
     "test:integration": "vitest run --project integration",
     "generate": "drizzle-kit generate",
     "migrate": "tsx --env-file-if-exists=../../.env --conditions=dh-source src/cli/migrate.ts",
-    "seed": "tsx --env-file-if-exists=../../.env --conditions=dh-source src/cli/seed.ts"
+    "seed": "tsx --env-file-if-exists=../../.env --conditions=dh-source src/cli/seed.ts",
+    "contact-key": "tsx --env-file-if-exists=../../.env --conditions=dh-source src/cli/contact-key.ts"
   },
   "dependencies": {
     "@dh/config": "workspace:*",

@@ -1,0 +1,96 @@
+# Deployment
+
+All services operate on one Linux server with Docker. The images are also usable on a different container host.
+
+## What you need
+
+1. A server with 4 CPU cores, 8 GB of memory and 80 GB of disk.
+2. A domain name. Its DNS record must have the address of the server.
+3. Open ports 80 and 443. Close all other ports, but keep SSH for your own address.
+4. An SMTP service.
+
+## First start
+
+1. Get the code: `git clone <repository>`.
+2. Copy `docker/production.env.example` to `.env.production`. Give each empty password and key a new value.
+3. Run `chmod 600 .env.production` and `mkdir -p backups`.
+4. Save a copy of `CONTACT_DATA_KEY` in a different safe place. Without it, nobody can sign in and nobody can read the contact data.
+5. Build and start:
+
+   ```sh
+   alias dhc='docker compose -f docker-compose.production.yml --env-file .env.production'
+   dhc build
+   dhc up -d --wait
+   ```
+
+6. Open the domain and sign up.
+7. Make the first superadmin: `dhc exec api node dist/cli/bootstrap.js --email <email>`.
+
+The migrations operate before each start of the API. Caddy gets the TLS certificate automatically.
+
+## Update
+
+1. Make a backup: `dhc exec backup bash /scripts/backup.sh`.
+2. Get the new code, then run `dhc build` and `dhc up -d --wait`.
+
+If the update fails, start the images of the old version. A migration does not go back. Thus, restore the backup if the old version cannot use the new tables.
+
+## Backup and restoration
+
+- The service `backup` saves the databases each day in `backups/`, and keeps the files for 14 days.
+- Copy this folder to a different place each day. A backup on the same server does not help if the server is lost.
+- Restore to a new database, and examine it before you use it:
+
+  ```sh
+  dhc exec backup bash /scripts/restore.sh /backups/<file> dh_restored
+  ```
+
+- Do this test each month.
+
+## Change the keys of the contact data
+
+`CONTACT_DATA_KEY` is the master key. It opens the data key, which is in the database. The data key encrypts the contact data. Make a backup before each change. Define this first:
+
+```sh
+key() { dhc run --rm "${@:2}" migrate node node_modules/@dh/db/dist/cli/contact-key.js "$1"; }
+```
+
+To change the master key, for example each year or when a person with access leaves:
+
+1. Make a new key: `NEW=$(openssl rand -base64 32)`. Save it in a safe place.
+2. Run `key change-master -e CONTACT_DATA_NEW_KEY="$NEW"`.
+3. Put the new key in `.env.production`, then run `dhc up -d --wait`.
+
+If a person possibly got the master key and also a copy of the database, change the data key too:
+
+1. Run `dhc stop api worker`. The application is not available during the change.
+2. Run `key change-data`. It changes all values in one transaction. If it fails, nothing changes.
+3. Change the master key with the steps above.
+
+- An old backup needs the master key of its date. Keep the old key until you delete that backup.
+- A data key change does not replace the secret for keyed hashes. Then also replace client secrets and agent keys.
+- When you select a host, keep the master key in its secret store and not in a file.
+
+## Monitoring
+
+| Check | Meaning |
+|---|---|
+| `https://<domain>/api/health/ready` | The API and its database operate |
+| `dhc ps` | The state of each service |
+| `dhc logs --since 1h api worker` | The logs, as JSON without contact data |
+
+- Use an external service to call the first address each minute, and to send you an alert.
+- Set an alert for a disk that is more than 80% full.
+- This query shows events that failed many times. The answer must be 0:
+
+  ```sh
+  dhc exec postgres psql -U postgres -d dh -c "select count(*) from pgboss.job where name = 'domain-events-failed'"
+  ```
+
+## Limits of this release
+
+- Payments are off until task 13 is complete. Thus, nobody can buy a plan, a promotion or a spending rule.
+- No SMS service exists yet. Thus, phone checks are off, and nobody can add an agent.
+- The check for a VPN is off until you select a service.
+- One server has no reserve. For more users, move PostgreSQL to a managed service first.
+- Operate one `market` instance only.

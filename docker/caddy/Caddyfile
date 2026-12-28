@@ -1,0 +1,26 @@
+# Caddy gets the TLS certificate automatically. It replaces an `X-Forwarded-For` header of a
+# visitor, because it trusts no proxy before it (task 9).
+{$APP_DOMAIN} {
+	encode zstd gzip
+	request_body {
+		max_size 2MB
+	}
+	@api path /api /api/* /.well-known/*
+	handle @api {
+		reverse_proxy api:4000
+	}
+	handle {
+		reverse_proxy web:3000
+	}
+	log {
+		output stdout
+		format filter {
+			request>headers delete
+			request>uri query {
+				replace token REMOVED
+				replace code REMOVED
+				replace state REMOVED
+			}
+		}
+	}
+}

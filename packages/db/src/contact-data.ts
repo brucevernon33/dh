@@ -22,16 +22,32 @@ const PREFIX = 'v1.';
 const NONCE_BYTES = 12;
 const TAG_BYTES = 16;
 
+/** The secrets of the contact data. A key change replaces `cipher` and keeps `hash`. */
+export type DataKey = { cipher: Buffer; hash: Buffer };
 type Keys = { cipher: Buffer; nonce: Buffer; hash: Buffer };
 let keys: Keys | undefined;
 
-/** Sets the key for this process: 32 bytes as base64. Call it before the first query. */
-export function setContactDataKey(base64: string): void {
+export function readKey(base64: string): Buffer {
   const secret = Buffer.from(base64, 'base64');
   if (secret.length !== 32) throw new Error('The contact data key must have 32 bytes.');
-  const derive = (name: string) =>
+  return secret;
+}
+
+function derive({ cipher, hash }: DataKey): Keys {
+  const make = (secret: Buffer, name: string) =>
     Buffer.from(hkdfSync('sha256', secret, '', `dh.contact-data.v1.${name}`, 32));
-  keys = { cipher: derive('cipher'), nonce: derive('nonce'), hash: derive('hash') };
+  return { cipher: make(cipher, 'cipher'), nonce: make(cipher, 'nonce'), hash: make(hash, 'hash') };
+}
+
+/** Sets the key for this process. Call it before the first query. */
+export function setDataKey(key: DataKey): void {
+  keys = derive(key);
+}
+
+/** Uses one key of 32 bytes (base64) for all purposes, without a wrapped data key. */
+export function setContactDataKey(base64: string): void {
+  const secret = readKey(base64);
+  setDataKey({ cipher: secret, hash: secret });
 }
 
 function currentKeys(): Keys {
@@ -39,8 +55,8 @@ function currentKeys(): Keys {
   return keys;
 }
 
-function encrypt(column: EncryptedColumn, text: string, nonce: Buffer): string {
-  const cipher = createCipheriv('aes-256-gcm', currentKeys().cipher, nonce);
+function encrypt(key: Buffer, column: EncryptedColumn, text: string, nonce: Buffer): string {
+  const cipher = createCipheriv('aes-256-gcm', key, nonce);
   // The name of the column is part of the tag. Thus, a value cannot move to a different column.
   cipher.setAAD(Buffer.from(column));
   const body = Buffer.concat([cipher.update(text, 'utf8'), cipher.final()]);
@@ -51,17 +67,33 @@ function encrypt(column: EncryptedColumn, text: string, nonce: Buffer): string {
  * Gives the same value for the same text. Thus, `=` and a unique constraint operate.
  * The nonce is a keyed hash of the text, so two different texts do not use the same nonce.
  */
-export function encryptForLookup(column: EncryptedColumn, text: string): string {
-  const nonce = createHmac('sha256', currentKeys().nonce).update(`${column}\0${text}`).digest();
-  return encrypt(column, text, nonce.subarray(0, NONCE_BYTES));
+export const encryptForLookup = (column: EncryptedColumn, text: string): string =>
+  encryptSame(currentKeys(), column, text);
+
+function encryptSame(key: Keys, column: EncryptedColumn, text: string): string {
+  const nonce = createHmac('sha256', key.nonce).update(`${column}\0${text}`).digest();
+  return encrypt(key.cipher, column, text, nonce.subarray(0, NONCE_BYTES));
 }
 
 /** Gives a different value each time. Use it if no query looks for the value. */
 export const encryptRandom = (column: EncryptedColumn, text: string): string =>
-  encrypt(column, text, randomBytes(NONCE_BYTES));
+  encrypt(currentKeys().cipher, column, text, randomBytes(NONCE_BYTES));
 
-export function decrypt(column: EncryptedColumn, stored: string): string {
-  const { cipher: key } = currentKeys();
+/** Makes a function that changes a stored value from one data key to a different one. */
+export function createReencrypt(from: DataKey, to: DataKey) {
+  const [old, next] = [derive(from), derive(to)];
+  return (column: EncryptedColumn, stored: string, isLookup: boolean): string => {
+    const text = decryptWith(old.cipher, column, stored);
+    return isLookup
+      ? encryptSame(next, column, text)
+      : encrypt(next.cipher, column, text, randomBytes(NONCE_BYTES));
+  };
+}
+
+export const decrypt = (column: EncryptedColumn, stored: string): string =>
+  decryptWith(currentKeys().cipher, column, stored);
+
+function decryptWith(key: Buffer, column: EncryptedColumn, stored: string): string {
   try {
     if (!stored.startsWith(PREFIX)) throw new Error('unknown version');
     const bytes = Buffer.from(stored.slice(PREFIX.length), 'base64url');

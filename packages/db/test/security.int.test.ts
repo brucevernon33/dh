@@ -28,6 +28,7 @@ const pgCode = async (work: Promise<unknown>) => {
 const RLS_VIOLATION = '42501';
 
 const PROTECTED = [
+  'contact_data_keys',
   'users',
   'sessions',
   'accounts',
@@ -38,6 +39,7 @@ const PROTECTED = [
   'role_assignments',
   'organisations',
   'organisation_members',
+  'organisation_invitations',
   'audit_events',
   'outbox_events',
   'needs',

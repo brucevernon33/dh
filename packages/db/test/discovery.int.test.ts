@@ -171,3 +171,31 @@ describe('scores and AI settings', () => {
     expect(await system(sql`select 1 from ai_settings`)).toHaveLength(1);
   });
 });
+
+describe('the word search', () => {
+  const find = (word: string) => sql`select need_id from app.find_needs(${word}, false)`;
+  const addNeed = async (word: string, columns = '', values = '') =>
+    (
+      await query(
+        `insert into needs (author_id, type, title, description, category, country_code, reward_type,
+           success_fee, currency, success_conditions, ends_at, status, payment_confirmed_at${columns})
+         values ($1, 'service', $2, 'A description', 'Software', 'IN', 'success', 50000, 'INR',
+           'The work is complete.', now() + interval '9 days', 'published', now()${values})
+         returning id`,
+        [author, word],
+      )
+    )[0].id as string;
+
+  it('gives only the needs that each person can see', async () => {
+    const shown = await addNeed('zebra');
+    await addNeed('zebra', ', hidden_at', ', now()');
+    const closed = await addNeed('zebra');
+    await query("update needs set status = 'closed' where id = $1", [closed]);
+    const ended = await addNeed('zebra');
+    await query("update needs set ends_at = now() - interval '1 day' where id = $1", [ended]);
+
+    expect(await as(stranger, find('zebra'))).toEqual([{ need_id: shown }]);
+    expect(await as(author, find('zebra'))).toEqual([{ need_id: shown }]);
+    expect(await system(find('zebra'))).toEqual([]);
+  });
+});

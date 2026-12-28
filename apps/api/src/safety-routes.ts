@@ -230,11 +230,25 @@ export function addSafetyRoutes(app: OpenAPIHono<AppEnv>, db: Db, identity: Iden
     async (c) =>
       c.json(wirePage(await admin.listSignUps(db, c.get('actor'), c.req.valid('query'))), 200),
   );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/admin/organisations',
+      ...signedIn,
+      request: { query: schemas.organisationsQuery },
+      responses: { 200: many(schemas.adminOrganisation), ...errors },
+    }),
+    async (c) => {
+      const page = await admin.listOrganisations(db, c.get('actor'), c.req.valid('query'));
+      return c.json(wirePage(page), 200);
+    },
+  );
   for (const [path, decide] of [
     ['appeals', admin.resolveAppeal],
     ['review-appeals', admin.resolveReviewAppeal],
     ['privacy-requests', admin.resolvePrivacyRequest],
     ['sign-ups', admin.resolveSignUp],
+    ['organisations', admin.resolveOrganisation],
   ] as [string, typeof admin.resolveAppeal][]) {
     app.openapi(
       createRoute({

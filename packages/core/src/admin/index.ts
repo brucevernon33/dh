@@ -45,6 +45,12 @@ export {
   resolveReviewAppeal,
   restoreItem,
 } from './moderation.ts';
+export {
+  type AdminOrganisation,
+  listOrganisations,
+  resolveOrganisation,
+  type VerificationStatus,
+} from './organisations.ts';
 export { type AdminOverview, overview } from './overview.ts';
 export {
   holdPayout,

@@ -19,22 +19,20 @@ Step 8 (Production) is in progress on `step-8-production`.
 
 ## Last run
 
-- Step 7, promotions: complete (auctions, purchase, payment, refund, lists and `/admin/promotions`).
-- Step 7, agents: tables, spending rules, orders, money, the A2A endpoint `/api/a2a` and the sender of tasks are complete, with tests.
-- `docs/architecture/step-7-agents-promotions.md` is the design of step 7.
-- The owner pages (`/agents`), the administrator page (`/admin/agents`) and the API routes of agents are complete, with a browser test.
-- 7.8 is complete: `apps/market` keeps copies of the offers and orders in Mercur. The integration suites passed (694 tests).
-- `docs/AGENT-GUIDE.md` is the guide for agent owners.
-- 7.10 is complete: all browser tests passed, and the tests found each protection that was removed.
+- Step 8 code is complete on `step-8-production`, but it is not committed: contact data keys, organisation members and invitations, and organisation checks.
+- Task 9: the real Caddyfile replaced a false `X-Forwarded-For` header in a local test. `docker/test-production.sh` also tests this.
+- Passed: lint, types, 233 unit tests and 722 integration tests (with Meilisearch). All 24 browser tests passed.
+- The changed `docker/test-production.sh` did not run yet. This computer has only 2 GB of free disk. The CI job `production` runs it after a push.
+- `docs/AGENT-GUIDE.md` is the guide for agent owners. `docs/architecture/step-7-agents-promotions.md` is the design of step 7.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 
 ## Next steps
 
-1. Merge the pull request of step 7. The user did not approve this merge yet.
-2. Step 8: the CI job `production` tests the images, the start and the backup. Then do the load test and the security test.
+1. Commit and push `step-8-production` when the user asks. Do not add `a.py` and `a.sh`. Then examine the CI job `production`. If it passes, set 8.1 and 8 to `done`.
+2. Merge the pull requests of steps 7 and 8. The user did not approve these merges yet.
 3. Task 13 (Stripe and Razorpay) needs accounts and test keys from the user.
-4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
+4. Task 14 (budget for each buyer) needs a decision of the user: what a buyer pays for, and if the budget is monthly or total.
 
 ## Known problems
 
@@ -43,12 +41,12 @@ Step 8 (Production) is in progress on `step-8-production`.
 - This Codespace stops after 30 minutes without activity (`gh api /user/codespaces/$CODESPACE_NAME`). A new default in the GitHub settings applies only to a new Codespace. Work of Claude in the background does not keep it on.
 - If Docker reports `container with given ID already exists` or `RWLayer ... is unexpectedly nil`, run `docker compose --profile search up -d --wait --force-recreate`. The data stays in its volume.
 - If a Docker layer is `not found` after a restart, run `docker pull postgis/postgis:18-3.6`. Then run `DOCKER_BUILDKIT=0 docker build --no-cache -t dh-postgres:18-3.6 -f docker/postgres/Dockerfile .` and the command above.
-- Next.js keeps an `X-Forwarded-For` value from a visitor. The host must replace this header (task 9). Vercel does this.
+- Next.js keeps an `X-Forwarded-For` value from a visitor. Caddy replaces this header. A different host must do this too.
 - No SMS provider is set. Production refuses the console adapter, so phone checks do not operate there.
 - The MCP servers `task-master-ai` and `code-review-graph` had a connection timeout. Their CLIs operate correctly.
 - `.mcp.json` and the graph hooks contain paths for this computer. On a new computer, run `code-review-graph install --platform claude-code --no-instructions`.
 - `NETWORK_CHECK` has only `none` and `test`. A true VPN service needs an account and a key from the user.
-- A memory guard outside the container stops browser tabs (SIGTERM) below about 850 MB. Run `pnpm --filter @dh/web test:e2e --workers=1` here, and do no other work at the same time. CI runs all browser tests.
+- A memory guard outside the container stops browser tabs (SIGTERM) below about 850 MB. On 2026-12-28 the full run with two workers passed in 11 minutes (lowest free memory: 1155 MB). Do no other large work at the same time. Use `--workers=1` if a tab stops. CI runs all browser tests.
 - Remove protections for a test only in a copy. Do not link its `node_modules` to the project. `pnpm exec` installs packages and changes the project through the link. Run `node_modules/.bin/vitest` of the root folder directly. Change `PREFIX` in `testing.ts`, so that the copy has its own databases.
 - To use Mercur locally with an old database volume, make its role first: `docker compose exec -T -e DB_MARKET_PASSWORD=dh_market_local postgres bash < docker/postgres/init/30-market.sh`. Then run `pnpm market:migrate` and `pnpm market:start`, and set `MARKET_URL`.
 - Mercur does not name all its packages. `packageExtensions` in `pnpm-workspace.yaml` adds them. Medusa must stay below 2.24.
@@ -59,11 +57,11 @@ Step 8 (Production) is in progress on `step-8-production`.
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T02:10Z, event PreCompact (auto)
-- Continue the session: `claude --resume 04fc59dc-8952-48b7-943b-395975421d45`
-- Tasks: 7 of 13 done. In progress:
-  - 7 Step 7: Agents and promotions
-  - 7.10 Final checks of step 7 (in-progress)
+- Saved: 2026-12-28T06:13Z, event Stop
+- Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
+- Tasks: 12 of 15 done. In progress:
+  - 8 Step 8: Production
+  - 8.1 Deployment files and guide (in-progress)
 - Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0

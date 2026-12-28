@@ -1,4 +1,5 @@
 import { existsSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 import type { NextConfig } from 'next';
 
@@ -13,6 +14,11 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   reactStrictMode: true,
   typedRoutes: false,
+  // The Docker image needs a folder with its own packages.
+  ...(process.env.NEXT_STANDALONE && {
+    output: 'standalone',
+    outputFileTracingRoot: fileURLToPath(new URL('../../', import.meta.url)),
+  }),
   // These packages supply TypeScript source files.
   transpilePackages: ['@dh/ui', '@dh/api'],
   headers: async () => [

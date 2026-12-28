@@ -1,5 +1,5 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor } from '@dh/db';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { ValidationError } from '../errors.ts';
 import { isPublicNeed, type Need, selectNeeds, toNeed } from '../needs/index.ts';
 import { type Page, type PageInput, pageLimit } from '../page.ts';
@@ -66,28 +66,42 @@ function readOffset(cursor: string | undefined): number {
   return offset;
 }
 
+/**
+ * The rank of a need is slow to calculate. With many matches, only the newest get a rank.
+ * This must be more than `MAX_OFFSET` and one page.
+ */
+const MAX_RANKED = 2000;
+
 async function searchDatabase(tx: Tx, { filters, offset, limit }: IndexQuery): Promise<string[]> {
-  const run = async (any: boolean) => {
-    const words = filters.words === undefined ? undefined : wordQuery(filters.words, any);
-    const rows = await tx
+  const newest = [desc(needsTable.publishedAt), desc(needsTable.id)];
+  const find = (words?: SQL) =>
+    tx
       .select({ id: needsTable.id })
       .from(needsTable)
       .leftJoin(placesTable, eq(placesTable.id, needsTable.placeId))
-      .where(
-        and(isPublicNeed(), conditions(filters), words ? sql`${document} @@ ${words}` : undefined),
-      )
-      .orderBy(
-        ...(words ? [sql`ts_rank(${document}, ${words}) desc`] : []),
-        desc(needsTable.publishedAt),
-        desc(needsTable.id),
-      )
+      .where(and(isPublicNeed(), conditions(filters), words))
+      .orderBy(...newest)
+      .$dynamic();
+  const run = async (words: string, any: boolean) => {
+    // Row-level security prevents the use of the word index here. The function can use it.
+    const matches = find(
+      sql`${needsTable.id} in (select need_id from app.find_needs(${words}, ${any}))`,
+    ).limit(MAX_RANKED);
+    const rows = await tx
+      .select({ id: needsTable.id })
+      .from(needsTable)
+      .where(inArray(needsTable.id, matches))
+      .orderBy(sql`ts_rank(${document}, ${wordQuery(words, any)}) desc`, ...newest)
       .offset(offset)
       .limit(limit);
     return rows.map((row) => row.id);
   };
-  const ids = await run(false);
+  if (filters.words === undefined) {
+    return (await find().offset(offset).limit(limit)).map((row) => row.id);
+  }
+  const ids = await run(filters.words, false);
   // A question contains words that no need has. Then one word is sufficient.
-  return ids.length === 0 && filters.words !== undefined ? run(true) : ids;
+  return ids.length === 0 ? run(filters.words, true) : ids;
 }
 
 async function readPoint(db: Db, placeId: string): Promise<Point> {

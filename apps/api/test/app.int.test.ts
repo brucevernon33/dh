@@ -2,6 +2,7 @@ import { addRole, addUser, createTestDatabase, type TestDatabase } from '@dh/db/
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ORIGIN, PASSWORD, startApi } from './helpers.ts';
 
+const UNKNOWN_ID = '00000000-0000-7000-8000-000000000000';
 let database: TestDatabase;
 let api: ReturnType<typeof startApi>;
 type Member = Awaited<ReturnType<typeof api.member>>;
@@ -75,6 +76,17 @@ describe('public endpoints', () => {
         'get /api/v1/me',
         'get /api/v1/me/sessions',
         'delete /api/v1/me/sessions/{id}',
+        'get /api/v1/organisations/{id}/members',
+        'patch /api/v1/organisations/{id}/members/{memberId}',
+        'delete /api/v1/organisations/{id}/members/{memberId}',
+        'get /api/v1/organisations/{id}/invitations',
+        'post /api/v1/organisations/{id}/invitations',
+        'delete /api/v1/organisations/{id}/invitations/{invitationId}',
+        'get /api/v1/me/invitations',
+        'post /api/v1/organisations/{id}/verification',
+        'get /api/v1/admin/organisations',
+        'post /api/v1/admin/organisations/{id}/resolve',
+        'post /api/v1/me/invitations/{id}/answer',
         'get /api/v1/needs',
         'post /api/v1/needs',
         'get /api/v1/needs/{id}',
@@ -255,6 +267,74 @@ describe('general rules', () => {
       expect(headers.get('x-content-type-options')).toBe('nosniff');
       expect(headers.get('content-security-policy')).toContain("default-src 'none'");
       expect(headers.get('cache-control')).toBe('no-store');
+    }
+  });
+
+  it('needs a session for each endpoint that is not in the public list', async () => {
+    const document = await read(await api.send('/api/openapi.json'));
+    const open: string[] = [];
+    for (const [path, methods] of Object.entries(document.paths as Record<string, object>)) {
+      for (const method of Object.keys(methods)) {
+        const response = await api.send(path.replace(/\{\w+\}/g, UNKNOWN_ID), {
+          method: method.toUpperCase(),
+          headers: { origin: ORIGIN, 'content-type': 'application/json' },
+          ...(method !== 'get' && { body: '{}' }),
+        });
+        if (response.status !== 401) open.push(`${method} ${path}`);
+      }
+    }
+    // Examine the data of an endpoint before you add it to this list. A token opens the consent
+    // endpoints, a signature proves a payment message, and production has no test checkout.
+    expect(open.sort()).toEqual([
+      'get /api/health/live',
+      'get /api/health/ready',
+      'get /api/v1/consent/{token}',
+      'get /api/v1/countries',
+      'get /api/v1/places',
+      'get /api/v1/prices',
+      'get /api/v1/test-checkout/{id}',
+      'post /api/v1/consent/{token}',
+      'post /api/v1/consent/{token}/code',
+      'post /api/v1/test-checkout/{id}',
+      'post /api/v1/webhooks/payments/{provider}',
+    ]);
+  });
+
+  it('lets an owner invite a member, who accepts and gets a role', async () => {
+    const [owner, guest] = [await api.member(), await api.member()];
+    const { data: organisation } = await owner.client.organisations.create({
+      name: 'Acme',
+      countryCode: 'IN',
+    });
+    await owner.client.organisations.invite(organisation.id, {
+      email: guest.email,
+      role: 'poster',
+    });
+    expect((await owner.client.organisations.invitations(organisation.id)).data).toHaveLength(1);
+    const [invitation] = (await guest.client.organisations.myInvitations()).data;
+    expect(invitation).toMatchObject({ organisationName: 'Acme', role: 'poster' });
+    await guest.client.organisations.answerInvitation(invitation?.id as string, true);
+    const { data: list } = await guest.client.organisations.members(organisation.id);
+    const member = list.find((item) => item.userId === guest.id);
+    const own = member?.id as string;
+    await expect(
+      guest.client.organisations.changeRole(organisation.id, own, 'owner'),
+    ).rejects.toMatchObject({ status: 403 });
+    await owner.client.organisations.changeRole(organisation.id, own, 'viewer');
+    await guest.client.organisations.removeMember(organisation.id, own);
+    expect((await owner.client.organisations.members(organisation.id)).data).toHaveLength(1);
+  });
+
+  it('refuses each administrator list to a usual member', async () => {
+    const { browser } = await api.member();
+    const document = await read(await api.send('/api/openapi.json'));
+    const lists = Object.entries(document.paths as Record<string, object>)
+      .filter(([path, methods]) => path.startsWith('/api/v1/admin/') && 'get' in methods)
+      .map(([path]) => path.replace(/\{\w+\}/g, UNKNOWN_ID));
+    expect(lists.length).toBeGreaterThan(5);
+    for (const path of lists) {
+      const response = await api.send(path, { headers: browser.headers() });
+      expect([path, response.status]).toEqual([path, 403]);
     }
   });
 

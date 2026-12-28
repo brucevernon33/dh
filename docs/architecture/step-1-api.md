@@ -98,6 +98,25 @@ A `countryCode` of `null` means all countries.
 }
 ```
 
+### Members, invitations and the check of an organisation (step 8)
+
+| Path under `/api/v1` | Who | Function |
+|---|---|---|
+| `POST /organisations/:id/verification` | Owner | Sends the registration and the tax number for a check (rule 4.3). The status becomes `pending`. |
+| `GET /organisations/:id/members` | Member | The members, with their names and roles |
+| `PATCH /organisations/:id/members/:memberId` | Owner | Changes the role |
+| `DELETE /organisations/:id/members/:memberId` | Owner, or the member | Removes the member. The records stay with the organisation (rule 4.8). |
+| `GET`, `POST /organisations/:id/invitations` | Owner | The open invitations, and a new one for an email address and a role |
+| `DELETE /organisations/:id/invitations/:invitationId` | Owner | Cancels an open invitation |
+| `GET /me/invitations` | User | The open invitations for the verified email address of the user |
+| `POST /me/invitations/:id/answer` | User | `{ "accept": true }` makes the user a member |
+| `GET /admin/organisations?status` | `organisations.verify` | The organisations in the scope |
+| `POST /admin/organisations/:id/resolve` | `organisations.verify` | Accepts or rejects a `pending` check, with a reason |
+
+- The last owner cannot go and cannot get a different role.
+- An invitation ends after 14 days. An organisation can send 50 invitations in one day.
+- An administrator who is a member of the organisation cannot decide its check.
+
 ## Admin endpoints
 
 All admin endpoints need a session with a strong factor.

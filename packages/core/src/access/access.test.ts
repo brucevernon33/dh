@@ -37,6 +37,7 @@ const ADMIN: Permission[] = [
   'payments.manage',
   'appeals.decide',
   'sign_ups.manage',
+  'organisations.verify',
 ];
 const sorted = (list: Permission[]) =>
   PERMISSIONS.filter((permission) => list.includes(permission));

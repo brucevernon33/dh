@@ -5,7 +5,8 @@ import type { OutboxEvent } from '../outbox/index.ts';
 import { consentToken } from '../referrals/shared.ts';
 import { consentRequestEmail, noticeEmail } from './messages.ts';
 
-const { eventDeliveries, needs, referralCandidates, referrals, users } = schema;
+const { eventDeliveries, needs, organisationInvitations, referralCandidates, referrals, users } =
+  schema;
 
 export type NotificationOptions = { appName: string; baseUrl: string; mailer: Mailer };
 
@@ -105,6 +106,11 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     subject: 'Your account is ready',
     line: 'An administrator examined your account. You can sign in now.',
     path: '/sign-in',
+  },
+  'organisation.resolved': {
+    subject: 'The check of your organisation is complete',
+    line: 'An administrator examined your organisation. The page shows the result.',
+    path: '/organisations',
   },
   'partner.resolved': {
     subject: 'Your partner request has a decision',
@@ -224,6 +230,26 @@ async function referralEmails(
   return emails;
 }
 
+/** The message contains no name, because a person can write a message in the name. */
+async function invitationEmails(
+  tx: Tx,
+  id: string,
+  { appName, baseUrl }: NotificationOptions,
+): Promise<Email[]> {
+  const [invitation] = await tx
+    .select({ email: organisationInvitations.email, invitedBy: organisationInvitations.invitedBy })
+    .from(organisationInvitations)
+    .where(eq(organisationInvitations.id, id));
+  // The email is empty after the end. Test data and a suspended person send no email.
+  if (!invitation?.email || !(await activeEmail(tx, invitation.invitedBy))) return [];
+  const notice = {
+    subject: 'An organisation invited you',
+    line: 'An organisation asks you to become a member. Sign in with this email address, or make an account with it. The page then shows the invitation for 14 days.',
+    path: '/organisations',
+  };
+  return [noticeEmail(appName, baseUrl, invitation.email, notice)];
+}
+
 async function activeEmail(tx: Tx, userId: string): Promise<string | null> {
   const [user] = await tx
     .select({ email: users.email, status: users.status, testPartnerId: users.testPartnerId })
@@ -260,23 +286,25 @@ export function deliver(
   event: Pick<OutboxEvent, 'id' | 'topic' | 'payload'>,
   options: NotificationOptions,
 ): Promise<void> {
-  const { needId, referralId, userId } = event.payload;
+  const { invitationId, needId, referralId, userId } = event.payload;
   const isAlert = event.topic === 'search.matched';
   return withContext(db, 'system', async (tx) => {
     const emails =
-      typeof referralId === 'string'
-        ? await referralEmails(tx, event.topic, referralId, options, event.payload.writtenBy)
-        : typeof needId === 'string' && !isAlert
-          ? await needEmails(tx, event.topic, needId, options)
-          : typeof userId === 'string'
-            ? await personEmails(
-                tx,
-                event.topic,
-                userId,
-                options,
-                isAlert ? `/needs/${needId}` : undefined,
-              )
-            : [];
+      typeof invitationId === 'string'
+        ? await invitationEmails(tx, invitationId, options)
+        : typeof referralId === 'string'
+          ? await referralEmails(tx, event.topic, referralId, options, event.payload.writtenBy)
+          : typeof needId === 'string' && !isAlert
+            ? await needEmails(tx, event.topic, needId, options)
+            : typeof userId === 'string'
+              ? await personEmails(
+                  tx,
+                  event.topic,
+                  userId,
+                  options,
+                  isAlert ? `/needs/${needId}` : undefined,
+                )
+              : [];
     if (emails.length === 0) return;
     const isFirst = await tx
       .insert(eventDeliveries)

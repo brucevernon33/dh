@@ -5,6 +5,7 @@ import {
   type AdminAppeal,
   type AdminCountry,
   type AdminDispute,
+  type AdminOrganisation,
   type AdminOverview,
   type AdminPartner,
   type AdminPayment,
@@ -37,8 +38,11 @@ import {
   type Earnings,
   ERASURE_REASONS,
   type HeldReward,
+  type Invitation,
   ITEM_TYPES,
   type Me,
+  type Member,
+  type MyInvitation,
   NEED_TYPES,
   type Need,
   type NetworkException,
@@ -148,6 +152,34 @@ export const session = z
   })
   .openapi('Session') satisfies z.ZodType<SessionSummary>;
 
+const verificationStatus = z.enum(['unverified', 'pending', 'verified', 'rejected']);
+export const adminOrganisation = z
+  .object({
+    id,
+    name: z.string(),
+    countryCode,
+    registrationNumber: z.string().nullable(),
+    taxNumber: z.string().nullable(),
+    verificationStatus,
+    verificationReason: z.string().nullable(),
+    isOwn: z.boolean(),
+    createdAt: time,
+  })
+  .openapi('AdminOrganisation') satisfies z.ZodType<AdminOrganisation>;
+const memberRole = z.enum(['owner', 'admin', 'poster', 'approver', 'buyer', 'finance', 'viewer']);
+export const member = z
+  .object({ id, userId: id, name: z.string(), role: memberRole, createdAt: time })
+  .openapi('Member') satisfies z.ZodType<Member>;
+export const invitation = z
+  .object({ id, email: z.string(), role: memberRole, expiresAt: time })
+  .openapi('Invitation') satisfies z.ZodType<Invitation>;
+export const myInvitation = z
+  .object({ id, organisationName: z.string(), role: memberRole, expiresAt: time })
+  .openapi('MyInvitation') satisfies z.ZodType<MyInvitation>;
+export const newInvitation = z.strictObject({ email: z.string().max(254), role: memberRole });
+export const newMemberRole = z.strictObject({ role: memberRole });
+export const invitationAnswer = z.strictObject({ accept: z.boolean() });
+
 export const organisation = z
   .object({
     id,
@@ -155,9 +187,10 @@ export const organisation = z
     countryCode,
     registrationNumber: z.string().nullable(),
     taxNumber: z.string().nullable(),
-    verificationStatus: z.enum(['unverified', 'pending', 'verified', 'rejected']),
+    verificationStatus,
+    verificationReason: z.string().nullable(),
     status: z.enum(['active', 'suspended', 'deleted']),
-    memberRole: z.enum(['owner', 'admin', 'poster', 'approver', 'buyer', 'finance', 'viewer']),
+    memberRole,
     createdAt: time,
   })
   .openapi('Organisation') satisfies z.ZodType<Organisation>;
@@ -781,6 +814,8 @@ export const auditQuery = z.strictObject({
 
 // The core gives 404 for an id that has an incorrect format.
 export const idParam = z.object({ id: z.string() });
+export const memberParam = z.object({ id: z.string(), memberId: z.string() });
+export const invitationParam = z.object({ id: z.string(), invitationId: z.string() });
 export const codeParam = z.object({ code: z.string() });
 
 const optionalNumber = z.string().trim().min(1).max(50).optional();
@@ -828,6 +863,14 @@ export const disputesQuery = z.strictObject({ ...page, status: disputeStatus.opt
 export const openQuery = z.strictObject({ ...page, status: openStatus.optional() });
 export const removalsQuery = z.strictObject({ ...page, kind: removalKind.optional() });
 export const signUpsQuery = z.strictObject({ ...page, status: signUpStatus.optional() });
+export const organisationsQuery = z.strictObject({
+  ...page,
+  status: verificationStatus.optional(),
+});
+export const newVerification = z.strictObject({
+  registrationNumber: z.string().trim().min(1).max(50),
+  taxNumber: z.string().trim().min(1).max(50),
+});
 export const decisionBody = z.strictObject({ isAccepted: z.boolean(), reason });
 export const newReport = z.strictObject({
   type: itemType,

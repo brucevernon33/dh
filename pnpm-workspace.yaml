@@ -16,9 +16,15 @@ packageExtensions:
       '@medusajs/core-flows': 2.23.2
       '@mercurjs/types': 2.5.1
       cors: 2.8.6
-      http-proxy-middleware: 3.0.5
+      http-proxy-middleware: 3.0.11
       jsonwebtoken: 9.0.3
       multer: 2.5.0
 # Two versions of this package make two copies of drizzle-orm, and their types do not agree.
 overrides:
   '@opentelemetry/api': 1.10.0
+  # Security corrections for packages that Medusa and Mercur use.
+  dompurify@3: 3.5.2
+  glob@14: 14.0.6
+  http-proxy-middleware@3: 3.0.11
+  sanitize-html@2: 2.19.0
+  tar@7: 8.0.2

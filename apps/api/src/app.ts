@@ -23,6 +23,7 @@ import { createClientIp } from './client-ip.ts';
 import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
 import { addMoneyRoutes } from './money-routes.ts';
+import { addOrganisationRoutes } from './organisation-routes.ts';
 import { addPartnerAccess, isPartnerPath, missingScopeHeader } from './partner-access.ts';
 import { addPartnerRoutes } from './partner-routes.ts';
 import { addPromotionRoutes } from './promotion-routes.ts';
@@ -162,6 +163,7 @@ export function createApp(options: AppOptions) {
   }
 
   addRoutes(app, db, identity);
+  addOrganisationRoutes(app, db);
   addReferralRoutes(app, db, options);
   addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);

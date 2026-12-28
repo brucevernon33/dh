@@ -431,6 +431,8 @@ export const organisations = pgTable(
     registrationNumber: text('registration_number'),
     taxNumber: text('tax_number'),
     verificationStatus: verificationStatus('verification_status').notNull().default('unverified'),
+    /** Why an administrator refused the check. */
+    verificationReason: text('verification_reason'),
     status: organisationStatus('status').notNull().default('active'),
     createdAt: createdAt(),
   },
@@ -456,6 +458,42 @@ export const organisationMembers = pgTable(
       .on(t.organisationId, t.userId)
       .where(sql`${t.removedAt} is null`),
     index('organisation_members_user_idx').on(t.userId, t.organisationId),
+  ],
+);
+
+export const invitationStatus = pgEnum('invitation_status', [
+  'pending',
+  'accepted',
+  'declined',
+  'cancelled',
+]);
+
+/** Asks a person with a verified address to become a member. */
+export const organisationInvitations = pgTable(
+  'organisation_invitations',
+  {
+    id: id(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id),
+    /** Encrypted as `users.email`, so the database can compare the two. Empty after the end. */
+    email: encryptedText('email', 'users.email', (email) => email.toLowerCase()),
+    role: organisationRole('role').notNull(),
+    status: invitationStatus('status').notNull().default('pending'),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references(() => users.id),
+    expiresAt: time('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('organisation_invitations_pending_idx').on(t.organisationId, t.email),
+    index('organisation_invitations_email_idx').on(t.email),
+    check(
+      'organisation_invitations_email',
+      sql`(${t.status} = 'pending') = (${t.email} is not null)`,
+    ),
+    check('organisation_invitations_encrypted', sql`${t.email} ~ '^v1[.]'`),
   ],
 );
 
@@ -546,6 +584,8 @@ export const needs = pgTable(
     index('needs_status_id_idx').on(t.status, t.id),
     index('needs_country_status_id_idx').on(t.countryCode, t.status, t.id),
     index('needs_place_idx').on(t.placeId),
+    // The list of the newest needs reads this index in its order.
+    index('needs_newest_idx').on(t.publishedAt.desc().nullsFirst(), t.id.desc().nullsFirst()),
     index('needs_words_idx').using(
       'gin',
       sql`to_tsvector('simple', ${t.title} || ' ' || ${t.category} || ' ' || ${t.description})`,
@@ -2043,5 +2083,23 @@ export const agentCalls = pgTable(
   (t) => [
     index('agent_calls_agent_idx').on(t.agentId, t.id),
     index('agent_calls_created_idx').on(t.createdAt),
+  ],
+);
+
+/**
+ * One row: the data key of the contact data, wrapped with the master key `CONTACT_DATA_KEY`.
+ * `contact-key.ts` explains it.
+ */
+export const contactDataKeys = pgTable(
+  'contact_data_keys',
+  {
+    id: integer('id').primaryKey().default(1),
+    wrapped: text('wrapped').notNull(),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    check('contact_data_keys_one', sql`${t.id} = 1`),
+    check('contact_data_keys_wrapped', sql`${t.wrapped} ~ '^k1[.]'`),
   ],
 );

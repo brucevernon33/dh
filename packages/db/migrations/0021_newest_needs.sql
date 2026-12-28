@@ -1,0 +1,1 @@
+CREATE INDEX "needs_newest_idx" ON "needs" USING btree ("published_at" DESC NULLS FIRST,"id" DESC NULLS FIRST);

@@ -7,6 +7,7 @@ export {
   type Tx,
 } from './client.ts';
 export * as contactData from './contact-data.ts';
+export { loadContactDataKey } from './contact-key.ts';
 export {
   type Actor,
   type ActorIdentity,
