@@ -56,6 +56,9 @@ import {
   type NetworkException,
   type OAuthClient,
   type OpenedLink,
+  type Opportunity,
+  type OpportunityConsentView,
+  type OpportunityDetails,
   type Organisation,
   type OwnPromotions,
   type OwnRemoval,
@@ -1408,3 +1411,76 @@ export const newCountryShare = z.strictObject({
   shareBps: z.int().min(0).max(10_000),
   reason,
 });
+
+const opportunityStatus = z.enum(['waiting', 'public', 'stopped']);
+const opportunityFields = {
+  id,
+  author: z.object({ id, name: z.string() }),
+  countryCode,
+  title: z.string(),
+  description: z.string(),
+  category: z.string(),
+  city: z.string().nullable(),
+  namesPerson: z.boolean(),
+  status: opportunityStatus,
+  stoppedBy: z.string().nullable(),
+  endsAt: time,
+  createdAt: time,
+  isAuthor: z.boolean(),
+  isHidden: z.boolean(),
+  permissions: z.object({ stop: z.boolean(), request: z.boolean() }),
+};
+export const opportunity = z
+  .object(opportunityFields)
+  .openapi('Opportunity') satisfies z.ZodType<Opportunity>;
+export const opportunityDetails = z
+  .object({
+    ...opportunityFields,
+    requests: z.array(
+      z.object({
+        id,
+        needId: id,
+        needTitle: z.string().nullable(),
+        status: z.enum(['waiting', 'accepted', 'refused']),
+        referralId: id.nullable(),
+        createdAt: time,
+      }),
+    ),
+  })
+  .openapi('OpportunityDetails') satisfies z.ZodType<OpportunityDetails>;
+export const opportunitiesQuery = pageQuery.extend({ countryCode: countryCode.optional() });
+export const openNeed = z.object({ id, title: z.string() });
+const opportunityPerson = z
+  .strictObject({ name: z.string().max(200), email: z.string().max(254) })
+  .nullable()
+  .optional();
+export const newOpportunity = z.strictObject({
+  title: text,
+  description: text,
+  category: text,
+  city: text.nullable().optional(),
+  endsAt: z.iso.datetime(),
+  person: opportunityPerson,
+  permissionConfirmed: z.boolean().optional(),
+});
+export const opportunityRequest = z.strictObject({ needId: z.string() });
+export const requestParams = z.object({ id: z.string(), requestId: z.string() });
+export const opportunityAnswer = z.strictObject({
+  accept: z.boolean(),
+  person: opportunityPerson,
+  note: text.nullable().optional(),
+  permissionConfirmed: z.boolean().optional(),
+});
+export const answeredRequest = z.object({ referralId: id.nullable() });
+export const opportunityConsentView = z
+  .object({
+    status: opportunityStatus,
+    title: z.string(),
+    description: z.string(),
+    authorName: z.string(),
+    maskedEmail: z.string(),
+    consentRemoved: z.boolean(),
+    endsAt: time,
+    actions: z.array(consentDecision),
+  })
+  .openapi('OpportunityConsentView') satisfies z.ZodType<OpportunityConsentView>;

@@ -4,6 +4,7 @@ import {
   moderation,
   money,
   notifications,
+  opportunities,
   outbox,
   partners,
   promotions,
@@ -156,6 +157,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   /** Each task finds its own rows. Thus, a task that failed continues at the next time. */
   const chores: [name: string, work: () => Promise<number>][] = [
     ['close old referrals', () => referrals.expireOverdue(db)],
+    ['close old opportunities', () => opportunities.closeOld(db)],
     ['close old checkouts', () => money.expirePayments(db)],
     // The close comes first. Thus, a winner gets the full time to pay.
     ['close promotion bids', () => promotions.closePeriods(db, onMoneyError)],

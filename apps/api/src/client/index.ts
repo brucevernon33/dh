@@ -318,6 +318,60 @@ export type ConsentView = {
   actions: ConsentDecision[];
 };
 
+/** A referrer offers an opportunity before a requester asks for it. */
+export type Opportunity = {
+  id: string;
+  author: { id: string; name: string };
+  countryCode: string;
+  title: string;
+  description: string;
+  category: string;
+  city: string | null;
+  /** It is about a person. The person gives consent before it is public. */
+  namesPerson: boolean;
+  status: 'waiting' | 'public' | 'stopped';
+  stoppedBy: string | null;
+  endsAt: IsoDateTime;
+  createdAt: IsoDateTime;
+  isAuthor: boolean;
+  isHidden: boolean;
+  permissions: { stop: boolean; request: boolean };
+};
+export type OpportunityRequest = {
+  id: string;
+  needId: string;
+  needTitle: string | null;
+  status: 'waiting' | 'accepted' | 'refused';
+  referralId: string | null;
+  createdAt: IsoDateTime;
+};
+export type OpportunityDetails = Opportunity & { requests: OpportunityRequest[] };
+export type OpportunityInput = {
+  title: string;
+  description: string;
+  category: string;
+  city?: string | null;
+  endsAt: IsoDateTime;
+  person?: { name: string; email: string } | null;
+  permissionConfirmed?: boolean;
+};
+export type OpportunityAnswer = {
+  accept: boolean;
+  person?: { name: string; email: string } | null;
+  note?: string | null;
+  permissionConfirmed?: boolean;
+};
+export type OpportunityConsentView = {
+  status: 'waiting' | 'public' | 'stopped';
+  title: string;
+  description: string;
+  authorName: string;
+  maskedEmail: string;
+  consentRemoved: boolean;
+  endsAt: IsoDateTime;
+  actions: ConsentDecision[];
+};
+
 export type AdminDispute = Dispute & {
   referralId: string;
   referralStatus: ReferralStatus;
@@ -1038,7 +1092,7 @@ export type AssistantSettings = {
   providers: AiProvider[];
   current: (AssistantInput & { updatedByName: string | null; createdAt: IsoDateTime }) | null;
 };
-export const ITEM_TYPES = ['need', 'review', 'user', 'organisation'] as const;
+export const ITEM_TYPES = ['need', 'review', 'user', 'organisation', 'opportunity'] as const;
 export type ItemType = (typeof ITEM_TYPES)[number];
 export const REPORT_REASONS = [
   'spam',
@@ -1690,6 +1744,36 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<Referral>('POST', `/links/${id(code)}/respond`, { body }),
     },
     /** These calls need no session. The token comes from the email. */
+    opportunities: {
+      list: (query: PageQuery & { countryCode?: string | undefined } = {}) =>
+        request<Opportunity[]>('GET', '/opportunities', { query }),
+      mine: (query: PageQuery = {}) =>
+        request<Opportunity[]>('GET', '/me/opportunities', { query }),
+      openNeeds: () => request<{ id: string; title: string }[]>('GET', '/me/open-needs'),
+      get: (opportunityId: string) =>
+        request<OpportunityDetails>('GET', `/opportunities/${id(opportunityId)}`),
+      create: (body: OpportunityInput) => request<Opportunity>('POST', '/opportunities', { body }),
+      stop: (opportunityId: string) =>
+        request<{ id: string }>('POST', `/opportunities/${id(opportunityId)}/stop`),
+      request: (opportunityId: string, needId: string) =>
+        request<{ id: string }>('POST', `/opportunities/${id(opportunityId)}/requests`, {
+          body: { needId },
+        }),
+      answer: (opportunityId: string, requestId: string, body: OpportunityAnswer) =>
+        request<{ referralId: string | null }>(
+          'POST',
+          `/opportunities/${id(opportunityId)}/requests/${id(requestId)}/answer`,
+          { body },
+        ),
+    },
+    opportunityConsent: {
+      get: (token: string) =>
+        request<OpportunityConsentView>('GET', `/opportunity-consent/${id(token)}`),
+      requestCode: (token: string) =>
+        request<{ maskedEmail: string }>('POST', `/opportunity-consent/${id(token)}/code`),
+      decide: (token: string, body: { code: string; decision: ConsentDecision }) =>
+        request<OpportunityConsentView>('POST', `/opportunity-consent/${id(token)}`, { body }),
+    },
     consent: {
       get: (token: string) => request<ConsentView>('GET', `/consent/${id(token)}`),
       requestCode: (token: string) =>

@@ -27,6 +27,18 @@ export const consentRequestEmail = (appName: string, to: string, url: string) =>
     link: { label: 'See the opportunity', url },
   });
 
+export const opportunityConsentEmail = (appName: string, to: string, url: string) =>
+  composeEmail({
+    to,
+    subject: `A person wants to recommend you on ${appName}`,
+    lines: [
+      'A person wants to tell companies about you, and gave us your contact data.',
+      'Open the link to read the text. It stays hidden without your consent, and nobody gets your contact data.',
+      'If you do nothing, we delete your data after 14 days. You do not need an account.',
+    ],
+    link: { label: 'Read the text', url },
+  });
+
 type Notice = { subject: string; line: string; path: string };
 
 export const noticeEmail = (appName: string, baseUrl: string, to: string, notice: Notice) =>

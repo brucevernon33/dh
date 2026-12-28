@@ -25,6 +25,7 @@ import { addDiscoveryRoutes } from './discovery-routes.ts';
 import { type AppEnv, AUTH_PATH, fail, type Log } from './http.ts';
 import { addImageRoutes } from './image-routes.ts';
 import { addMoneyRoutes } from './money-routes.ts';
+import { addOpportunityRoutes } from './opportunity-routes.ts';
 import { addOrganisationRoutes } from './organisation-routes.ts';
 import { addPartnerAccess, isPartnerPath, missingScopeHeader } from './partner-access.ts';
 import { addPartnerRoutes } from './partner-routes.ts';
@@ -67,7 +68,10 @@ const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const logPath = (path: string) =>
   path
     .replace(/^(\/api\/auth\/reset-password)\/.+/, '$1/[token]')
-    .replace(/^(\/api\/v1\/(?:consent|links|test-checkout))\/[^/]+/, '$1/[token]')
+    .replace(
+      /^(\/api\/v1\/(?:consent|opportunity-consent|links|test-checkout))\/[^/]+/,
+      '$1/[token]',
+    )
     .slice(0, 200);
 
 export function createApp(options: AppOptions) {
@@ -164,6 +168,7 @@ export function createApp(options: AppOptions) {
     'promotions',
     'agent-offers',
     'trades',
+    'opportunities',
     'images',
   ];
   for (const path of [...closed, 'assistant', 'reports', 'admin']) {
@@ -174,6 +179,7 @@ export function createApp(options: AppOptions) {
   addOrganisationRoutes(app, db);
   addImageRoutes(app, db, identity, { allowLocal: options.allowLocal });
   addReferralRoutes(app, db, options);
+  addOpportunityRoutes(app, db, options);
   addDiscoveryRoutes(app, db, options);
   addMoneyRoutes(app, db, options.provider);
   addSafetyRoutes(app, db, identity);

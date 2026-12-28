@@ -40,6 +40,14 @@ async function ownersOf(tx: Tx, { type, id }: Item): Promise<string[]> {
     const rows = await tx.select({ id: needs.authorId }).from(needs).where(eq(needs.id, id));
     return rows.map((row) => row.id);
   }
+  if (type === 'opportunity') {
+    const { opportunities } = schema;
+    const rows = await tx
+      .select({ id: opportunities.authorId })
+      .from(opportunities)
+      .where(eq(opportunities.id, id));
+    return rows.map((row) => row.id);
+  }
   if (type === 'review') {
     const rows = await tx.select({ id: reviews.authorId }).from(reviews).where(eq(reviews.id, id));
     return rows.map((row) => row.id);
@@ -251,7 +259,7 @@ export async function removeItem(
   const { kind } = input;
   const item: Item = { type: input.type, id: input.id };
   const permission = kind === 'deleted' ? 'content.delete' : 'moderation.hide';
-  if (kind === 'hidden' && item.type !== 'need' && item.type !== 'review') {
+  if (kind === 'hidden' && !['need', 'review', 'opportunity'].includes(item.type)) {
     throw new ValidationError('You can suspend or delete an account, but you cannot hide it.');
   }
   return asAdmin(db, identity, permission, (tx, actor) =>

@@ -63,7 +63,9 @@ export function ItemTitle({
   const href =
     type === 'need'
       ? `/needs/${itemId}`
-      : `/profiles/${type === 'user' ? 'person' : 'organisation'}/${itemId}`;
+      : type === 'opportunity'
+        ? `/opportunities/${itemId}`
+        : `/profiles/${type === 'user' ? 'person' : 'organisation'}/${itemId}`;
   return (
     <Link href={href} className="underline-offset-4 hover:underline">
       {label}

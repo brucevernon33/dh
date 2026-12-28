@@ -15,6 +15,8 @@ export type EncryptedColumn =
   | 'referral_candidates.name'
   | 'referral_candidates.email'
   | 'referral_candidates.phone_number'
+  | 'opportunity_candidates.name'
+  | 'opportunity_candidates.email'
   | 'webhooks.secret'
   | 'agents.secret';
 

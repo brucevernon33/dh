@@ -1,6 +1,6 @@
 'use client';
 
-import type { ConsentDecision, ConsentView } from '@dh/api/client';
+import type { ConsentDecision, ConsentView, OpportunityConsentView } from '@dh/api/client';
 import { Button, Field, Input, Notice } from '@dh/ui';
 import { useState } from 'react';
 import { api, apiMessage } from '@/lib/browser-api';
@@ -12,7 +12,22 @@ const choices: Record<ConsentDecision, { label: string; confirm: string }> = {
   remove: { label: 'Remove my consent', confirm: 'Remove consent' },
 };
 
-function stateText(view: ConsentView): { tone: 'ok' | 'neutral'; title: string; text: string } {
+type View = ConsentView | OpportunityConsentView;
+
+function stateText(view: View): { tone: 'ok' | 'neutral'; title: string; text: string } {
+  if (!('need' in view)) {
+    return view.status === 'public'
+      ? {
+          tone: 'ok',
+          title: 'You gave your consent',
+          text: 'Requesters can read the text. They do not see your name or your contact data.',
+        }
+      : {
+          tone: 'neutral',
+          title: 'This text is not public',
+          text: 'We deleted your name and your email address from it.',
+        };
+  }
   if (view.consentRemoved) {
     return {
       tone: 'neutral',
@@ -49,10 +64,11 @@ export function ConsentPanel({
   lastDay,
 }: {
   token: string;
-  initial: ConsentView;
+  initial: View;
   lastDay: string;
 }) {
-  const [view, setView] = useState(initial);
+  const [view, setView] = useState<View>(initial);
+  const consent = 'need' in initial ? api.consent : api.opportunityConsent;
   const [decision, setDecision] = useState<ConsentDecision | null>(null);
   const [sending, setSending] = useState<ConsentDecision | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +78,7 @@ export function ConsentPanel({
     setSending(next);
     setError(null);
     try {
-      await api.consent.requestCode(token);
+      await consent.requestCode(token);
       setDecision(next);
     } catch (problem) {
       setError(apiMessage(problem));
@@ -77,7 +93,7 @@ export function ConsentPanel({
     submit: async (data) => {
       if (!decision) return;
       try {
-        const result = await api.consent.decide(token, { code: text(data, 'code'), decision });
+        const result = await consent.decide(token, { code: text(data, 'code'), decision });
         setView(result.data);
         setDecision(null);
       } catch (problem) {
@@ -130,10 +146,20 @@ export function ConsentPanel({
       {error ? <Notice tone="danger">{error}</Notice> : null}
       {isNew ? (
         <p>
-          If you agree, the requester can see your{' '}
-          {view.sharesPhone ? 'name, email address and phone number' : 'name and email address'}{' '}
-          after they accept the referral. You pay nothing, and you can remove your consent later.
-          Answer before {lastDay}.
+          {'need' in view ? (
+            <>
+              If you agree, the requester can see your{' '}
+              {view.sharesPhone ? 'name, email address and phone number' : 'name and email address'}{' '}
+              after they accept the referral. You pay nothing, and you can remove your consent
+              later. Answer before {lastDay}.
+            </>
+          ) : (
+            <>
+              If you agree, requesters can read this text. They do not see your name or your contact
+              data. For each need, we ask you again before a requester gets your data. You pay
+              nothing, and you can remove your consent later.
+            </>
+          )}
         </p>
       ) : (
         <Notice tone={state.tone} title={state.title}>

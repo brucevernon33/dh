@@ -112,6 +112,7 @@ export const moderationTarget = pgEnum('moderation_target', [
   'review',
   'user',
   'organisation',
+  'opportunity',
 ]);
 export const removalKind = pgEnum('removal_kind', ['hidden', 'deleted']);
 export const reportReason = pgEnum('report_reason', [
@@ -726,6 +727,100 @@ export const consentCodes = pgTable('consent_codes', {
   windowEndsAt: time('window_ends_at').notNull(),
   createdAt: createdAt(),
 });
+
+export const opportunityStatus = pgEnum('opportunity_status', ['waiting', 'public', 'stopped']);
+export const opportunityRequestStatus = pgEnum('opportunity_request_status', [
+  'waiting',
+  'accepted',
+  'refused',
+]);
+
+/** A referrer offers an opportunity before a requester asks for it (rules 2.3 and 5.4 to 5.6). */
+export const opportunities = pgTable(
+  'opportunities',
+  {
+    id: id(),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    category: text('category').notNull(),
+    city: text('city'),
+    /** The opportunity is about a person. It is hidden until this person gives consent. */
+    namesPerson: boolean('names_person').notNull(),
+    status: opportunityStatus('status').notNull(),
+    /** The hash of the consent link. */
+    consentKey: text('consent_key').unique(),
+    consentedAt: time('consented_at'),
+    endsAt: time('ends_at').notNull(),
+    stoppedAt: time('stopped_at'),
+    /** The party that stopped it: `author`, `candidate` or `system`. */
+    stoppedBy: text('stopped_by'),
+    /** Only the trigger of `removals` changes this value. */
+    hiddenAt: time('hidden_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('opportunities_status_idx').on(t.status, t.id),
+    index('opportunities_author_idx').on(t.authorId, t.id),
+    check(
+      'opportunities_consent',
+      sql`not ${t.namesPerson} or ${t.status} <> 'public' or ${t.consentedAt} is not null`,
+    ),
+    check('opportunities_stopped', sql`(${t.status} = 'stopped') = (${t.stoppedAt} is not null)`),
+  ],
+);
+
+/** The person of an opportunity, and the code of the consent page. The row goes away at the stop. */
+export const opportunityCandidates = pgTable(
+  'opportunity_candidates',
+  {
+    opportunityId: uuid('opportunity_id')
+      .primaryKey()
+      .references(() => opportunities.id),
+    name: encryptedValue('name', 'opportunity_candidates.name').notNull(),
+    email: encryptedValue('email', 'opportunity_candidates.email').notNull(),
+    codeHash: text('code_hash'),
+    codeExpiresAt: time('code_expires_at'),
+    codeAttempts: integer('code_attempts').notNull().default(0),
+    codesSent: integer('codes_sent').notNull().default(0),
+    codesUntil: time('codes_until'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check('opportunity_candidates_encrypted', sql`${t.name} ~ '^v1[.]' and ${t.email} ~ '^v1[.]'`),
+  ],
+);
+
+/** A requester asks for an opportunity with one of the published needs. */
+export const opportunityRequests = pgTable(
+  'opportunity_requests',
+  {
+    id: id(),
+    opportunityId: uuid('opportunity_id')
+      .notNull()
+      .references(() => opportunities.id),
+    needId: uuid('need_id')
+      .notNull()
+      .references(() => needs.id),
+    createdBy: uuid('created_by')
+      .notNull()
+      .references(() => users.id),
+    status: opportunityRequestStatus('status').notNull().default('waiting'),
+    /** The referral that the accepted request made. */
+    referralId: uuid('referral_id').references(() => referrals.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('opportunity_requests_need_idx').on(t.opportunityId, t.needId),
+    index('opportunity_requests_person_idx').on(t.createdBy, t.createdAt),
+  ],
+);
 
 export const disputes = pgTable(
   'disputes',
@@ -1479,7 +1574,10 @@ export const removals = pgTable(
     index('removals_erasure_idx')
       .on(t.createdAt)
       .where(sql`${t.erasureApprovedBy} is not null and ${t.erasedAt} is null`),
-    check('removals_kind', sql`${t.kind} = 'deleted' or ${t.targetType} in ('need', 'review')`),
+    check(
+      'removals_kind',
+      sql`${t.kind} = 'deleted' or ${t.targetType}::text in ('need', 'review', 'opportunity')`,
+    ),
     check(
       'removals_erasure',
       sql`(${t.erasureReason} is null) = (${t.erasureRequestedBy} is null)

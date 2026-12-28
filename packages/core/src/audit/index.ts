@@ -141,6 +141,7 @@ export type AuditEventInput<Action extends AuditAction = AuditAction> = {
     | 'partner'
     | 'promotion'
     | 'agent'
+    | 'opportunity'
     | 'place';
   targetId: string;
   countryCode: string | null;

@@ -126,7 +126,7 @@ async function insertReferral(
   return { id, countryCode };
 }
 
-const refuseDuplicate = (error: unknown): never => {
+export const refuseDuplicate = (error: unknown): never => {
   if (isUniqueViolation(error, 'referrals_candidate_idx')) throw new ConflictError(CANNOT_REFER);
   throw error;
 };
@@ -162,6 +162,65 @@ async function checkDailyLimit(tx: Tx, userId: string): Promise<void> {
   }
 }
 
+function checkCandidate(input: SendInput) {
+  const address = email.safeParse(input.email.trim().toLowerCase());
+  if (!address.success) throw new ValidationError('The email address is not correct.');
+  const phoneNumber = input.phoneNumber?.trim() || null;
+  if (phoneNumber !== null && !E164.test(phoneNumber)) {
+    throw new ValidationError('The phone number is not correct.');
+  }
+  if (!input.permissionConfirmed) {
+    throw new ValidationError('Confirm that the person permits this referral.');
+  }
+  return {
+    candidate: {
+      name: publicText('name', input.name, { max: 100 }),
+      email: address.data,
+      phoneNumber,
+    },
+    note: optionalPublicText('note', input.note, 1000),
+  };
+}
+
+/** Sends a referral in the transaction of the caller. The caller uses `refuseDuplicate`. */
+export async function sendIn(
+  tx: Tx,
+  identity: ActorIdentity,
+  needId: string,
+  input: SendInput,
+  meta: RequestMeta,
+): Promise<Referral> {
+  const { userId } = identity;
+  const { candidate, note } = checkCandidate(input);
+  const need = await readOpenNeed(tx, userId, needId);
+  if (need.testPartnerId !== null && !TEST_EMAIL.test(candidate.email)) {
+    throw new ValidationError('Test access permits only addresses such as name@example.com.');
+  }
+  const own = await readOwnUser(tx, userId);
+  const { phoneNumber } = candidate;
+  if (own.email === candidate.email || (phoneNumber && own.phoneNumber === phoneNumber)) {
+    throw new ValidationError('You cannot refer yourself.');
+  }
+  await checkDailyLimit(tx, userId);
+  // The lock of the daily limit is active. Thus, two referrals cannot use one free action.
+  await requireReferralRight(tx, userId, need.id);
+  const referral = await insertReferral(
+    tx,
+    need,
+    {
+      referrerId: userId,
+      status: 'sent',
+      source: 'direct',
+      partnerId: identity.partnerId ?? null,
+      note,
+      expiresAt: inDays(CONSENT_DAYS),
+    },
+    candidate,
+  );
+  await saveEvent(tx, 'referral.sent', referral, identity, meta);
+  return toReferral(await readRow(tx, userId, referral.id), userId);
+}
+
 /** Sends a referral. The worker then asks the person for consent. */
 export async function send(
   db: Db,
@@ -170,50 +229,11 @@ export async function send(
   input: SendInput,
   meta: RequestMeta,
 ): Promise<Referral> {
-  const { userId } = identity;
-  const address = email.safeParse(input.email.trim().toLowerCase());
-  if (!address.success) throw new ValidationError('The email address is not correct.');
-  const phoneNumber = input.phoneNumber?.trim() || null;
-  if (phoneNumber !== null && !E164.test(phoneNumber)) {
-    throw new ValidationError('The phone number is not correct.');
-  }
-  const candidate = {
-    name: publicText('name', input.name, { max: 100 }),
-    email: address.data,
-    phoneNumber,
-  };
-  const note = optionalPublicText('note', input.note, 1000);
-  if (!input.permissionConfirmed) {
-    throw new ValidationError('Confirm that the person permits this referral.');
-  }
-  return withActor(db, identity, async (tx) => {
-    const need = await readOpenNeed(tx, userId, needId);
-    if (need.testPartnerId !== null && !TEST_EMAIL.test(candidate.email)) {
-      throw new ValidationError('Test access permits only addresses such as name@example.com.');
-    }
-    const own = await readOwnUser(tx, userId);
-    if (own.email === candidate.email || (phoneNumber && own.phoneNumber === phoneNumber)) {
-      throw new ValidationError('You cannot refer yourself.');
-    }
-    await checkDailyLimit(tx, userId);
-    // The lock of the daily limit is active. Thus, two referrals cannot use one free action.
-    await requireReferralRight(tx, userId, need.id);
-    const referral = await insertReferral(
-      tx,
-      need,
-      {
-        referrerId: userId,
-        status: 'sent',
-        source: 'direct',
-        partnerId: identity.partnerId ?? null,
-        note,
-        expiresAt: inDays(CONSENT_DAYS),
-      },
-      candidate,
-    );
-    await saveEvent(tx, 'referral.sent', referral, identity, meta);
-    return toReferral(await readRow(tx, userId, referral.id), userId);
-  }).catch(refuseDuplicate);
+  // An input error needs no transaction.
+  checkCandidate(input);
+  return withActor(db, identity, (tx) => sendIn(tx, identity, needId, input, meta)).catch(
+    refuseDuplicate,
+  );
 }
 
 export type ReferralLink = { code: string; needId: string };

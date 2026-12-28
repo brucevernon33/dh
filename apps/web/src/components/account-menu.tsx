@@ -38,6 +38,9 @@ export function AccountMenu({ name, email, image }: AccountMenuProps) {
           <Link href="/earnings">Earnings</Link>
         </MenuItem>
         <MenuItem asChild>
+          <Link href="/opportunities/mine">Opportunities</Link>
+        </MenuItem>
+        <MenuItem asChild>
           <Link href="/promotions">Promotions</Link>
         </MenuItem>
         <MenuItem asChild>

@@ -1,12 +1,21 @@
 import { type Db, schema, type Tx, withContext } from '@dh/db';
 import { eq } from 'drizzle-orm';
 import type { Email, Mailer } from '../identity/messages.ts';
+import { opportunityToken } from '../opportunities/shared.ts';
 import type { OutboxEvent } from '../outbox/index.ts';
 import { consentToken } from '../referrals/shared.ts';
-import { consentRequestEmail, noticeEmail } from './messages.ts';
+import { consentRequestEmail, noticeEmail, opportunityConsentEmail } from './messages.ts';
 
-const { eventDeliveries, needs, organisationInvitations, referralCandidates, referrals, users } =
-  schema;
+const {
+  eventDeliveries,
+  needs,
+  organisationInvitations,
+  referralCandidates,
+  referrals,
+  users,
+  opportunities,
+  opportunityCandidates,
+} = schema;
 
 export type NotificationOptions = { appName: string; baseUrl: string; mailer: Mailer };
 
@@ -76,6 +85,31 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     subject: 'A new need agrees with your search',
     line: 'A new need agrees with a search that you saved. You can stop these messages on the page of your saved searches.',
     path: '/searches',
+  },
+  'opportunity.consented': {
+    subject: 'Your opportunity is public',
+    line: 'The person gave consent. Requesters can see your opportunity now.',
+    path: '/opportunities/mine',
+  },
+  'opportunity.stopped': {
+    subject: 'Your opportunity stopped',
+    line: 'The person did not give consent, or removed it. We deleted the data of the person.',
+    path: '/opportunities/mine',
+  },
+  'opportunity.requested': {
+    subject: 'A requester asks for your opportunity',
+    line: 'A requester wants your opportunity for a need. Accept or refuse the request on the page.',
+    path: '/opportunities/mine',
+  },
+  'opportunity.accepted': {
+    subject: 'A referrer accepted your request',
+    line: 'The referrer sent a referral for your need. You see it after the person gives consent.',
+    path: '/opportunities',
+  },
+  'opportunity.refused': {
+    subject: 'A referrer refused your request',
+    line: 'The referrer refused your request for an opportunity. You can look for a different one.',
+    path: '/opportunities',
   },
   'item.removed': {
     subject: 'We removed an item from public view',
@@ -250,6 +284,23 @@ async function referralEmails(
   return emails;
 }
 
+/** Asks the person of an opportunity for consent (rule 5.4). */
+async function opportunityEmails(
+  tx: Tx,
+  id: string,
+  { appName, baseUrl }: NotificationOptions,
+): Promise<Email[]> {
+  const [row] = await tx
+    .select({ status: opportunities.status, email: opportunityCandidates.email })
+    .from(opportunities)
+    .innerJoin(opportunityCandidates, eq(opportunityCandidates.opportunityId, opportunities.id))
+    .where(eq(opportunities.id, id));
+  // The event can come late. Do not ask a person who already answered.
+  if (row?.status !== 'waiting') return [];
+  const url = new URL(`/consent/opportunity/${opportunityToken(id)}`, baseUrl).href;
+  return [opportunityConsentEmail(appName, row.email, url)];
+}
+
 /** The message contains no name, because a person can write a message in the name. */
 async function invitationEmails(
   tx: Tx,
@@ -306,7 +357,7 @@ export function deliver(
   event: Pick<OutboxEvent, 'id' | 'topic' | 'payload'>,
   options: NotificationOptions,
 ): Promise<void> {
-  const { invitationId, needId, referralId, userId } = event.payload;
+  const { invitationId, needId, opportunityId, referralId, userId } = event.payload;
   const isAlert = event.topic === 'search.matched';
   return withContext(db, 'system', async (tx) => {
     const emails =
@@ -322,9 +373,15 @@ export function deliver(
                   event.topic,
                   userId,
                   options,
-                  isAlert ? `/needs/${needId}` : undefined,
+                  isAlert
+                    ? `/needs/${needId}`
+                    : opportunityId
+                      ? `/opportunities/${opportunityId}`
+                      : undefined,
                 )
-              : [];
+              : typeof opportunityId === 'string'
+                ? await opportunityEmails(tx, opportunityId, options)
+                : [];
     if (emails.length === 0) return;
     const isFirst = await tx
       .insert(eventDeliveries)

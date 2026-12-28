@@ -30,6 +30,7 @@ export * as moderation from './moderation/index.ts';
 export * as money from './money/index.ts';
 export * as needs from './needs/index.ts';
 export * as notifications from './notifications/index.ts';
+export * as opportunities from './opportunities/index.ts';
 export * as organisations from './organisations/index.ts';
 export * as outbox from './outbox/index.ts';
 export { MAX_LIMIT, type Page } from './page.ts';

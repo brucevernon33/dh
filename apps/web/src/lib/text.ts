@@ -299,7 +299,13 @@ export const itemTypeNames: Record<ItemType, string> = {
   review: 'Review',
   user: 'Person',
   organisation: 'Organisation',
+  opportunity: 'Opportunity',
 };
+export const opportunityStatusNames = {
+  waiting: 'Waiting for consent',
+  public: 'Public',
+  stopped: 'Stopped',
+} as const;
 export const reportReasonNames: Record<ReportReason, string> = {
   spam: 'Spam or advertising',
   false_information: 'False information',
