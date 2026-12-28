@@ -4,8 +4,8 @@ Last update: 2026-12-28
 
 ## Status
 
-Steps 1 to 10 are merged into `main`. The CI job `production` passed (images, start, backup, key change, address header).
-Step 10 has the payout accounts, the automatic renewal and the SMS adapter. The next branch is `step-11-release`.
+Steps 1 to 11 are merged into `main` (PR 11, 2026-12-28). The CI job `production` passed (images, start, backup, key change, address header).
+Step 10 has the payout accounts, the automatic renewal and the SMS adapter.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -29,7 +29,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Next steps
 
-1. Read the CI of PR 11, then ask the user about the merge into `main`. Do not add `a.py` and `a.sh`.
+1. The user examines the local app (built API, worker and web on port 3000). Correct what they find. Do not add `a.py` and `a.sh`.
 2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
 3. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
 4. 13.6: test with the true test accounts. The user must supply the keys.
@@ -58,13 +58,12 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T09:11Z, event PreCompact (auto)
+- Saved: 2026-12-28T09:51Z, event Stop
 - Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 23 of 28 done. In progress:
+- Tasks: 26 of 28 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.5 Rewards longer than the hold limit of the provider (pending)
   - 13.6 Test with the true test accounts (pending)
-  - 26 Partner payment reports
 - Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0
