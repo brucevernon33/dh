@@ -1,0 +1,121 @@
+@import "tailwindcss" source(none);
+@import "@dh/ui/styles.css";
+@source "../";
+@source "../../../../packages/ui/src";
+
+@utility shell {
+  width: 100%;
+  max-width: 1240px;
+  margin-inline: auto;
+  padding-inline: max(16px, 3vw);
+}
+
+@utility text-link {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+  &:hover {
+    text-decoration-thickness: 2px;
+  }
+}
+
+@layer components {
+  /* The five steps are on one line of threads. */
+  .path > li {
+    position: relative;
+    padding: 0 0 34px 72px;
+  }
+
+  .path-bead {
+    position: absolute;
+    top: -6px;
+    left: 0;
+    width: 44px;
+    height: 44px;
+  }
+
+  .path > li:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    top: 38px;
+    bottom: 6px;
+    left: 16px;
+    width: 13px;
+    background: repeating-linear-gradient(90deg, var(--thread) 0 1px, transparent 1px 4px);
+    opacity: 0.55;
+  }
+
+  @media (min-width: 1024px) {
+    .path > li {
+      padding: 72px 0 0;
+    }
+
+    .path-bead {
+      top: 0;
+    }
+
+    .path > li:not(:last-child)::before {
+      top: 15px;
+      bottom: auto;
+      left: 44px;
+      width: calc(100% - 12px);
+      height: 13px;
+      background: repeating-linear-gradient(180deg, var(--thread) 0 1px, transparent 1px 4px);
+    }
+  }
+
+  .start-orb {
+    position: absolute;
+    top: 50%;
+    right: -90px;
+    width: 460px;
+    translate: 0 -50%;
+  }
+
+  @media (max-width: 1023px) {
+    .start-orb {
+      top: auto;
+      right: -110px;
+      bottom: -190px;
+      width: 330px;
+      translate: 0;
+      opacity: 0.55;
+    }
+  }
+}
+
+@layer components {
+  .auth-orb {
+    position: absolute;
+    top: 50%;
+    left: calc(50% - 50vw - 150px);
+    width: clamp(420px, 44vw, 600px);
+    translate: 0 -50%;
+  }
+
+  .auth-threads {
+    position: absolute;
+    top: calc(50% - 170px);
+    left: 0;
+    width: calc(100% - 25rem);
+    height: 340px;
+    overflow: visible;
+    fill: none;
+    stroke-width: 1.6;
+    opacity: 0.85;
+  }
+
+  @media (max-width: 1023px) {
+    .auth-orb {
+      top: -16px;
+      left: auto;
+      right: -64px;
+      width: 250px;
+      translate: 0;
+    }
+
+    .auth-threads {
+      display: none;
+    }
+  }
+}

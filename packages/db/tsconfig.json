@@ -1,0 +1,5 @@
+{
+  "extends": "../../packages/config/tsconfig.node.json",
+  "compilerOptions": { "customConditions": ["dh-source"], "noEmit": true },
+  "include": ["src", "test", "*.config.ts", "*.shared.ts"]
+}

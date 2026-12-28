@@ -1,0 +1,25 @@
+{
+  "name": "@dh/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration",
+    "dev": "tsx watch --env-file-if-exists=../../.env --conditions=dh-source src/main.ts",
+    "start": "node dist/main.js"
+  },
+  "dependencies": {
+    "@dh/config": "workspace:*",
+    "@dh/core": "workspace:*",
+    "@dh/db": "workspace:*",
+    "@hono/node-server": "2.1.13",
+    "drizzle-orm": "0.45.4",
+    "hono": "5.0.5",
+    "pg-boss": "12.43.0",
+    "pino": "10.4.0",
+    "zod": "4.6.7"
+  }
+}

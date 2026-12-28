@@ -1,0 +1,146 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import pg from 'pg';
+import { closeDb, createDb, type Db } from './client.ts';
+import { encryptForLookup, setContactDataKey } from './contact-data.ts';
+import { migrateDatabase } from './migrate.ts';
+import { seedDatabase } from './seed.ts';
+
+/*
+ * Helpers for integration tests. Each test file gets its own database, a copy of one
+ * migrated template. Tests use `dh_app`. Only the arrange steps can use the superuser.
+ */
+
+const DEFAULT_ADMIN_URL = 'postgres://postgres:postgres_local@localhost:5432/postgres';
+const TEMPLATE = 'dh_test_template';
+
+/** 32 bytes, for tests only. */
+setContactDataKey(Buffer.alloc(32, 'test-key').toString('base64'));
+
+export type TestDatabase = {
+  /** The application role, without a context. */
+  app: Db;
+  /** The application role with the identity context, as Better Auth uses it. */
+  identity: Db;
+  appUrl: string;
+  ownerUrl: string;
+  /** A superuser. Use it only to prepare data and to examine results. */
+  admin: pg.Pool;
+  drop: () => Promise<void>;
+};
+
+function databaseUrl(base: string, database: string, user?: string, password?: string): string {
+  const url = new URL(base);
+  url.pathname = `/${database}`;
+  if (user) url.username = user;
+  if (password) url.password = password;
+  return url.href;
+}
+
+function urls(database: string) {
+  const base = process.env.TEST_DATABASE_ADMIN_URL || DEFAULT_ADMIN_URL;
+  return {
+    maintenance: base,
+    admin: databaseUrl(base, database),
+    app: databaseUrl(base, database, 'dh_app', process.env.DB_APP_PASSWORD || 'dh_app_local'),
+    owner: databaseUrl(
+      base,
+      database,
+      'dh_owner',
+      process.env.DB_OWNER_PASSWORD || 'dh_owner_local',
+    ),
+  };
+}
+
+async function asAdmin<T>(url: string, fn: (client: pg.Client) => Promise<T>): Promise<T> {
+  const client = new pg.Client({ connectionString: url });
+  await client.connect();
+  try {
+    return await fn(client);
+  } finally {
+    await client.end();
+  }
+}
+
+/** Makes the template database again. Vitest calls it one time for each run. */
+export async function prepareTemplate(): Promise<void> {
+  const target = urls(TEMPLATE);
+  await asAdmin(target.maintenance, async (client) => {
+    const old = await client.query<{ datname: string }>(
+      `select datname from pg_database where datname like 'dh\\_test\\_%'`,
+    );
+    for (const { datname } of old.rows) {
+      await client.query(`drop database if exists "${datname}" with (force)`);
+    }
+    await client.query(`create database "${TEMPLATE}" owner dh_owner`);
+  });
+  const prepare = await readFile(new URL('../sql/prepare-database.sql', import.meta.url), 'utf8');
+  await asAdmin(target.admin, (client) => client.query(prepare));
+  await migrateDatabase(target.owner);
+  await seedDatabase(target.owner);
+}
+
+export async function createTestDatabase(
+  suffix = randomUUID().replaceAll('-', '').slice(0, 16),
+): Promise<TestDatabase> {
+  const name = `dh_test_${suffix}`;
+  const target = urls(name);
+  await asAdmin(target.maintenance, async (client) => {
+    await client.query(`create database "${name}" template "${TEMPLATE}" owner dh_owner`);
+    // A copy of a database does not contain its grants.
+    await client.query(`revoke all on database "${name}" from public`);
+    await client.query(`grant connect on database "${name}" to dh_app`);
+  });
+  const app = createDb(target.app, { max: 8 });
+  const identity = createDb(target.app, { max: 8, connectionContext: 'identity' });
+  const admin = new pg.Pool({ connectionString: target.admin, max: 2 });
+  return {
+    app,
+    identity,
+    appUrl: target.app,
+    ownerUrl: target.owner,
+    admin,
+    drop: async () => {
+      await Promise.all([closeDb(app), closeDb(identity), admin.end()]);
+      await asAdmin(target.maintenance, (client) =>
+        client.query(`drop database if exists "${name}" with (force)`),
+      );
+    },
+  };
+}
+
+let counter = 0;
+
+/** Adds a verified user directly. The caller can change each value. */
+export async function addUser(
+  database: TestDatabase,
+  values: { email?: string; name?: string; countryCode?: string; emailVerified?: boolean } = {},
+): Promise<string> {
+  counter += 1;
+  const email = values.email ?? `user${counter}.${randomUUID().slice(0, 8)}@example.com`;
+  const result = await database.admin.query<{ id: string }>(
+    `insert into users (name, email, country_code, email_verified, age_confirmed)
+     values ($1, $2, $3, $4, true) returning id`,
+    [
+      values.name ?? `User ${counter}`,
+      encryptForLookup('users.email', email),
+      values.countryCode ?? 'IN',
+      values.emailVerified ?? true,
+    ],
+  );
+  return (result.rows[0] as { id: string }).id;
+}
+
+/** Adds a role directly, without the rules of `packages/core/access`. */
+export async function addRole(
+  database: TestDatabase,
+  userId: string,
+  role: string,
+  countryCode: string | null = null,
+): Promise<string> {
+  const result = await database.admin.query<{ id: string }>(
+    'insert into role_assignments (user_id, role, country_code) values ($1, $2, $3) returning id',
+    [userId, role, countryCode],
+  );
+  return (result.rows[0] as { id: string }).id;
+}

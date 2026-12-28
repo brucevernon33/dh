@@ -1,0 +1,57 @@
+import { createIdentity, safeError } from '@dh/core';
+import { closeDb, contactData, createDb } from '@dh/db';
+import { serve } from '@hono/node-server';
+import { pino } from 'pino';
+import { createApp } from './app.ts';
+import { loadApiEnv } from './env.ts';
+import { consoleSms, createSmtpMailer, noSms } from './messages.ts';
+
+const env = loadApiEnv();
+contactData.setContactDataKey(env.CONTACT_DATA_KEY);
+const log = pino({ level: env.LOG_LEVEL, base: { service: 'api' } });
+const onError = (error: Error) =>
+  log.error({ error: safeError(error) }, 'A database connection failed.');
+
+const db = createDb(env.DATABASE_URL, { applicationName: 'dh-api', onError });
+const identityDb = createDb(env.DATABASE_URL, {
+  applicationName: 'dh-api-identity',
+  connectionContext: 'identity',
+  onError,
+});
+const mailer = createSmtpMailer(env.SMTP_URL, env.MAIL_FROM);
+const identity = createIdentity({
+  db: identityDb,
+  appName: env.APP_NAME,
+  baseUrl: env.APP_URL,
+  secret: env.BETTER_AUTH_SECRET,
+  trustedOrigins: env.trustedOrigins,
+  rateLimit: env.rateLimit,
+  mailer,
+  sms: env.SMS_ADAPTER === 'console' ? consoleSms : noSms,
+  log: (level, message, error) => log[level]({ error }, message),
+});
+const app = createApp({
+  db,
+  identity,
+  trustedOrigins: env.trustedOrigins,
+  trustedProxies: env.TRUSTED_PROXIES,
+  log,
+});
+
+const server = serve({ fetch: app.fetch, port: env.API_PORT }, ({ port }) =>
+  log.info({ port }, 'The API is ready.'),
+);
+
+let isStopping = false;
+async function stop(): Promise<void> {
+  if (isStopping) return;
+  isStopping = true;
+  // A request that does not end must not stop the shutdown.
+  setTimeout(() => process.exit(1), 10_000).unref();
+  await new Promise((resolve) => server.close(resolve));
+  await identity.flush();
+  mailer.close();
+  await Promise.all([closeDb(db), closeDb(identityDb)]);
+}
+process.on('SIGTERM', stop);
+process.on('SIGINT', stop);

@@ -1,0 +1,117 @@
+import { outbox } from '@dh/core';
+import { withContext } from '@dh/db';
+import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
+import { createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
+import { startWorker, type Worker } from '../src/worker.ts';
+
+let database: TestDatabase;
+let worker: Worker | undefined;
+const lines: string[] = [];
+const write = (data: object, message: string) => void lines.push(JSON.stringify([message, data]));
+const log = { info: write, error: write };
+
+beforeAll(async () => {
+  database = await createTestDatabase();
+});
+afterAll(() => database.drop());
+beforeEach(async () => {
+  await database.admin.query('delete from outbox_events');
+  await database.admin.query('delete from pgboss.job');
+  lines.length = 0;
+});
+afterEach(async () => {
+  await worker?.stop();
+  worker = undefined;
+});
+
+const start = async () => {
+  worker = await startWorker({ databaseUrl: database.appUrl, log, pollMilliseconds: 20 });
+  return worker;
+};
+const add = (...keys: string[]) =>
+  withContext(database.app, 'system', async (tx) => {
+    for (const idempotencyKey of keys) {
+      await outbox.enqueue(tx, {
+        topic: 'user.restored',
+        payload: { userId: idempotencyKey },
+        idempotencyKey,
+      });
+    }
+  });
+const jobs = async () =>
+  (await database.admin.query('select name, data from pgboss.job order by created_on, id')).rows;
+const pending = async () =>
+  (await database.admin.query('select 1 from outbox_events where published_at is null')).rowCount;
+
+it('moves each outbox event to the queue one time', async () => {
+  await add('one', 'two');
+  await start();
+  await vi.waitFor(async () => expect(await pending()).toBe(0), 5000);
+  await add('three');
+  await vi.waitFor(async () => expect(await pending()).toBe(0), 5000);
+
+  const found = await jobs();
+  expect(found.map((job) => job.data.idempotencyKey).sort()).toEqual(['one', 'three', 'two']);
+  expect(found.find((job) => job.data.idempotencyKey === 'one')).toEqual({
+    name: DOMAIN_EVENTS_QUEUE,
+    data: {
+      id: expect.any(String),
+      topic: 'user.restored',
+      payload: { userId: 'one' },
+      idempotencyKey: 'one',
+    },
+  });
+});
+
+it('does not mark an event if the queue refuses it, and sends it later', async () => {
+  await database.admin.query('revoke insert on all tables in schema pgboss from dh_app');
+  try {
+    await add('later');
+    await start();
+    await vi.waitFor(
+      () => expect(lines.join()).toContain('An event did not go to the queue'),
+      5000,
+    );
+    expect(await pending()).toBe(1);
+    expect(await jobs()).toEqual([]);
+  } finally {
+    await database.admin.query('grant insert on all tables in schema pgboss to dh_app');
+  }
+  await vi.waitFor(async () => expect(await jobs()).toHaveLength(1), 5000);
+  expect(await pending()).toBe(0);
+});
+
+it('stops without a lost event', async () => {
+  const running = await start();
+  await add(...Array.from({ length: 50 }, (_, index) => `stop-${index}`));
+  await running.stop();
+  expect((await jobs()).length + ((await pending()) ?? 0)).toBe(50);
+});
+
+it('tells its health', async () => {
+  const running = await start();
+  const get = async (path: string) => {
+    const response = await running.health.request(path);
+    return [response.status, await response.json()];
+  };
+  expect(await get('/health/live')).toEqual([200, { status: 'ok' }]);
+  await vi.waitFor(
+    async () => expect(await get('/health/ready')).toEqual([200, { status: 'ok' }]),
+    5000,
+  );
+});
+
+it('is not ready if the database does not operate', async () => {
+  const other = await createTestDatabase();
+  const running = await startWorker({ databaseUrl: other.appUrl, log, pollMilliseconds: 20 });
+  try {
+    await other.drop();
+    await vi.waitFor(async () => {
+      expect((await running.health.request('/health/ready')).status).toBe(503);
+    }, 10_000);
+    expect((await running.health.request('/health/live')).status).toBe(200);
+  } finally {
+    await running.stop();
+  }
+});

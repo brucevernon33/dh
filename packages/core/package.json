@@ -1,0 +1,28 @@
+{
+  "name": "@dh/core",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "dh-source": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --project unit",
+    "test:integration": "vitest run --project integration"
+  },
+  "dependencies": {
+    "@better-auth/drizzle-adapter": "1.7.31",
+    "@better-auth/passkey": "1.7.31",
+    "@dh/config": "workspace:*",
+    "@dh/db": "workspace:*",
+    "better-auth": "1.7.31",
+    "drizzle-orm": "0.45.4",
+    "zod": "4.6.7"
+  }
+}

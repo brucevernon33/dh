@@ -1,0 +1,42 @@
+'use client';
+
+import { Avatar, Menu, MenuContent, MenuItem, MenuTrigger, useToast } from '@dh/ui';
+import Link from 'next/link';
+import { authClient, authMessage } from '@/lib/auth-client';
+
+export function AccountMenu({ name, email }: { name: string; email: string }) {
+  const toast = useToast();
+  const signOut = async () => {
+    const result = await authClient.signOut();
+    if (result.error) {
+      toast({
+        title: 'You are still signed in',
+        description: authMessage(result.error),
+        tone: 'danger',
+      });
+      return;
+    }
+    window.location.assign('/');
+  };
+  return (
+    <Menu>
+      <MenuTrigger className="rounded-full transition-transform hover:scale-105">
+        <Avatar name={name} />
+        <span className="sr-only">Account of {name}</span>
+      </MenuTrigger>
+      <MenuContent>
+        <div className="max-w-72 px-3 pt-2 pb-3">
+          <p className="truncate font-medium">{name}</p>
+          <p className="truncate text-[0.9375rem] text-muted">{email}</p>
+        </div>
+        <MenuItem asChild>
+          <Link href="/profile">Profile</Link>
+        </MenuItem>
+        <MenuItem asChild>
+          <Link href="/security">Security</Link>
+        </MenuItem>
+        <MenuItem onSelect={signOut}>Sign out</MenuItem>
+      </MenuContent>
+    </Menu>
+  );
+}

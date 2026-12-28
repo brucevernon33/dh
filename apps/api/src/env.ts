@@ -1,0 +1,55 @@
+import { envText, loadEnv } from '@dh/config';
+import { z } from 'zod';
+
+/** A host can forget NODE_ENV. Thus, an address that is not local also needs the production rules. */
+const isLocal = (origin: string) =>
+  /^(localhost|.+\.localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(origin).hostname);
+const LOCAL_SECRET = /local-only|replace-this/i;
+
+const apiEnv = z
+  .object({
+    NODE_ENV: envText.nodeEnv(),
+    LOG_LEVEL: envText.logLevel(),
+    APP_NAME: z.string().min(1).max(50).default('Throughline'),
+    APP_URL: envText.webOrigin(),
+    TRUSTED_ORIGINS: envText.list().pipe(z.array(envText.webOrigin())),
+    TRUSTED_PROXIES: envText.list(),
+    API_PORT: envText.port(4000),
+    DATABASE_URL: envText.postgresUrl(),
+    BETTER_AUTH_SECRET: z.string().min(32),
+    CONTACT_DATA_KEY: envText.key256(),
+    AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
+    SMTP_URL: z.url({ protocol: /^smtps?$/ }),
+    MAIL_FROM: z.string().min(3),
+    SMS_ADAPTER: z.enum(['none', 'console']).default('none'),
+  })
+  .superRefine((env, context) => {
+    if (env.NODE_ENV !== 'production' && isLocal(env.APP_URL)) return;
+    const refuse = (name: string, message: string) =>
+      context.addIssue({ code: 'custom', path: [name], message });
+    if (LOCAL_SECRET.test(env.BETTER_AUTH_SECRET)) {
+      refuse('BETTER_AUTH_SECRET', 'production needs its own secret');
+    }
+    if (LOCAL_SECRET.test(Buffer.from(env.CONTACT_DATA_KEY, 'base64').toString('latin1'))) {
+      refuse('CONTACT_DATA_KEY', 'production needs its own key');
+    }
+    if (env.AUTH_RATE_LIMIT === 'off') refuse('AUTH_RATE_LIMIT', 'production needs the limits');
+    if (env.SMS_ADAPTER === 'console') {
+      refuse('SMS_ADAPTER', 'production must not write codes to the log');
+    }
+    for (const name of ['APP_URL', 'TRUSTED_ORIGINS'] as const) {
+      if ([env[name]].flat().some((origin) => !origin.startsWith('https://'))) {
+        refuse(name, 'production needs https');
+      }
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    trustedOrigins: [...new Set([env.APP_URL, ...env.TRUSTED_ORIGINS])],
+    rateLimit: env.AUTH_RATE_LIMIT === 'on',
+  }));
+
+export type ApiEnv = z.output<typeof apiEnv>;
+
+export const loadApiEnv = (source?: Record<string, string | undefined>): ApiEnv =>
+  loadEnv(apiEnv, source);

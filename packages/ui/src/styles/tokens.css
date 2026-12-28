@@ -1,0 +1,151 @@
+/*
+ * Tokens of the approved look: "day" is pearl glass and "night" is wine red.
+ * The server puts data-theme on <html> when the user makes a choice.
+ * Without a choice, the system setting applies.
+ * The two night blocks must be equal. test/tokens.test.ts examines this.
+ */
+:root {
+  color-scheme: light;
+  --ink: #26102a;
+  --muted: #604a66;
+  --glass: #ffffff94;
+  --edge: #ffffff;
+  --lit: #ffffff;
+  --lit-ink: #26102a;
+  --thread: #b04a78;
+  --focus: #a13d6b;
+  --action: #3a0f33;
+  --action-hover: #54204b;
+  --action-ink: #ffffff;
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%23fff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 11.5 3.5 3.5L16 7.5'/%3E%3C/svg%3E");
+  --core: #fffffff0;
+  --core-solid: #fffafd;
+  --shade: #7b3f7a45;
+  --line: #7b3f7a2e;
+  --field-line: #93708f;
+  --ground: #f7eefb;
+  --surface: #fffbfe;
+  --sunken: #f5ebf6;
+  --ok: #0b6239;
+  --ok-soft: #d3f5e2;
+  --warn: #744600;
+  --warn-soft: #ffeac2;
+  --danger: #9c1230;
+  --danger-soft: #ffe0e6;
+  --danger-ink: #ffffff;
+  --backdrop: #26102a66;
+  --atmosphere:
+    radial-gradient(45% 420px at 8% 90px, #ffc9b0, transparent),
+    radial-gradient(50% 460px at 95% 60px, #b5e0ff, transparent),
+    radial-gradient(60% 520px at 80% 760px, #ffbfd9, transparent),
+    radial-gradient(60% 520px at 5% 900px, #d3f3e4, transparent);
+  --atmosphere-end:
+    radial-gradient(55% 620px at 100% calc(100% - 1250px), #b5e0ffb0, transparent),
+    radial-gradient(55% 640px at 0 calc(100% - 820px), #ffc9b0b0, transparent),
+    radial-gradient(70% 560px at 70% calc(100% - 120px), #ffbfd9b0, transparent);
+  --atmosphere-calm:
+    radial-gradient(40% 300px at 6% 0, #ffc9b08c, transparent),
+    radial-gradient(46% 320px at 96% 0, #b5e0ff8c, transparent);
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+  --ink: #fff0f3;
+  --muted: #dcb4c6;
+  --glass: #ffffff14;
+  --edge: #ffffff2e;
+  --lit: #fff0f3;
+  --lit-ink: #3a0f2b;
+  --thread: #ff9db8;
+  --focus: #ff9db8;
+  --action: #fff0f3;
+  --action-hover: #ffd9e2;
+  --action-ink: #3a0f2b;
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%233a0f2b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 11.5 3.5 3.5L16 7.5'/%3E%3C/svg%3E");
+  --core: #2a0b20f2;
+  --core-solid: #2a0b20;
+  --shade: #00000077;
+  --line: #ffffff24;
+  --field-line: #a5768c;
+  --ground: #1d0815;
+  --surface: #2b1122;
+  --sunken: #220c1a;
+  --ok: #93efbd;
+  --ok-soft: #134230;
+  --warn: #ffd591;
+  --warn-soft: #4d3413;
+  --danger: #ffb3bf;
+  --danger-soft: #5a1628;
+  --danger-ink: #3d0814;
+  --backdrop: #0d0309b3;
+  --atmosphere:
+    radial-gradient(50% 480px at 85% 60px, #6a1747, transparent),
+    radial-gradient(55% 520px at 0 520px, #43154f, transparent),
+    radial-gradient(60% 520px at 90% 980px, #4d1530, transparent);
+  --atmosphere-end:
+    radial-gradient(55% 620px at 100% calc(100% - 1250px), #43154fb0, transparent),
+    radial-gradient(55% 640px at 0 calc(100% - 820px), #6a174790, transparent),
+    radial-gradient(70% 560px at 80% calc(100% - 120px), #4d1530, transparent);
+  --atmosphere-calm:
+    radial-gradient(50% 340px at 90% 0, #6a174799, transparent),
+    radial-gradient(46% 320px at 0 0, #43154f80, transparent);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --ink: #fff0f3;
+    --muted: #dcb4c6;
+    --glass: #ffffff14;
+    --edge: #ffffff2e;
+    --lit: #fff0f3;
+    --lit-ink: #3a0f2b;
+    --thread: #ff9db8;
+    --focus: #ff9db8;
+    --action: #fff0f3;
+    --action-hover: #ffd9e2;
+    --action-ink: #3a0f2b;
+    --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 22 22' fill='none' stroke='%233a0f2b' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 11.5 3.5 3.5L16 7.5'/%3E%3C/svg%3E");
+    --core: #2a0b20f2;
+    --core-solid: #2a0b20;
+    --shade: #00000077;
+    --line: #ffffff24;
+    --field-line: #a5768c;
+    --ground: #1d0815;
+    --surface: #2b1122;
+    --sunken: #220c1a;
+    --ok: #93efbd;
+    --ok-soft: #134230;
+    --warn: #ffd591;
+    --warn-soft: #4d3413;
+    --danger: #ffb3bf;
+    --danger-soft: #5a1628;
+    --danger-ink: #3d0814;
+    --backdrop: #0d0309b3;
+    --atmosphere:
+      radial-gradient(50% 480px at 85% 60px, #6a1747, transparent),
+      radial-gradient(55% 520px at 0 520px, #43154f, transparent),
+      radial-gradient(60% 520px at 90% 980px, #4d1530, transparent);
+    --atmosphere-end:
+      radial-gradient(55% 620px at 100% calc(100% - 1250px), #43154fb0, transparent),
+      radial-gradient(55% 640px at 0 calc(100% - 820px), #6a174790, transparent),
+      radial-gradient(70% 560px at 80% calc(100% - 120px), #4d1530, transparent);
+    --atmosphere-calm:
+      radial-gradient(50% 340px at 90% 0, #6a174799, transparent),
+      radial-gradient(46% 320px at 0 0, #43154f80, transparent);
+  }
+}
+
+/* The spectrum is equal in the two themes. */
+:root {
+  --spectrum-1: #ff7fa8;
+  --spectrum-2: #ffb27a;
+  --spectrum-3: #f2cf6b;
+  --spectrum-4: #7fdcb4;
+  --spectrum-5: #6cbcff;
+  --spectrum-6: #b392ff;
+  --sphere:
+    radial-gradient(circle at 32% 26%, #fff 0 7%, transparent 26%),
+    radial-gradient(circle at 50% 50%, #ffffffa0 20%, transparent 66%),
+    conic-gradient(from 200deg, #ff8fb4, #ffca9c, #b8f0da, #94d2ff, #d0b4ff, #ff8fb4);
+}

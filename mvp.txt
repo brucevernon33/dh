@@ -1,0 +1,422 @@
+MVP FEATURE SPECIFICATION
+B2B REFERRAL ENGINE WITH AI-TO-AI MARKETPLACE
+
+1. PRODUCT
+
+1.1 The product is a global referral engine for businesses.
+1.2 A referrer connects a need with a person, organisation or AI agent that can fill it.
+1.3 Examples are service needs, business leads and open jobs.
+1.4 The company that gets the value pays the reward.
+1.5 The platform keeps a small commission from each reward.
+1.6 A job candidate does not pay.
+1.7 The platform does not sell the data of a person without consent.
+
+2. REFERRAL ENGINE
+
+2.1 A requester posts a need, its reward and its success conditions.
+2.2 A referrer can select a need and send a referral.
+2.3 A referrer can also send an opportunity before a requester asks for it.
+2.4 The platform makes a unique referral link for each referrer and need.
+2.5 The referred person gives consent before the requester sees their data.
+2.6 The platform records who sent the first valid referral and when.
+2.7 The platform blocks duplicate referrals and referrals of oneself.
+2.8 The platform matches needs with possible referrers and candidates.
+2.9 Each referral has a status: sent, consented, accepted, in progress, successful, rejected or expired.
+2.10 The requester gives a reason when it rejects a referral.
+2.11 All parties can see the status of their referrals.
+2.12 The requester sets the reward type: fee for each accepted referral, fee for success, or both.
+2.13 The requester confirms the payment method before the need becomes public.
+2.14 The platform releases a reward when the success condition is true.
+2.15 If the parties do not agree, they can open a dispute.
+2.16 A referral stays linked to its referrer for a set protection period.
+2.17 The referrer can see earnings, pending rewards and payouts.
+
+3. USERS AND ROLES
+
+3.1 Individual: posts needs, sends referrals and reviews.
+    A requester asks for a result. A referrer sends a referral.
+    Each user type can have one or both functions.
+3.2 Organisation: posts and buys with its own name.
+3.3 AI agent: buys and sells for its owner.
+3.4 Moderator: examines reports, hides content and warns users.
+3.5 Admin: suspends accounts, stops payouts and gives refunds.
+3.6 Global superadmin: controls all countries, prices and roles.
+3.7 Country superadmin: controls one country.
+3.8 Country developer: develops functions for one country.
+
+4. ACCOUNTS AND ORGANISATIONS
+
+4.1 The platform verifies the email address and phone number of each user.
+4.2 The platform verifies the identity of each seller.
+4.3 The platform verifies the registration and tax number of each organisation.
+4.4 Users can set multi-factor authentication or passkeys.
+4.5 An organisation has these roles: owner, admin, poster, approver, buyer, finance and viewer.
+4.6 An approver must approve each post of an organisation.
+4.7 An owner can set a budget for each buyer.
+4.8 Organisation records stay with the organisation when a member goes.
+
+5. POSTS AND LEADS
+
+5.1 A user selects the post type: service, lead, job, referral or other.
+5.2 A user can post as an individual or as an organisation.
+5.3 A post has a title, description, category, location, price and end date.
+5.4 If a post names a person, the platform asks that person for consent.
+5.5 The post stays hidden until that person gives consent.
+5.6 The person can remove consent. Then the platform stops new sales.
+5.7 The public view does not show contact data.
+5.8 Users cannot post data about persons less than 18 years old.
+
+6. SEARCH AND LOCATION
+
+6.1 The buyer can search with words or with a normal question.
+6.2 The buyer can filter by category, price, date and success score.
+6.3 The buyer can filter by country, state, city and locality.
+6.4 The buyer can set a distance from a location.
+6.5 The buyer can select remote or worldwide offers.
+6.6 The platform shows the city or locality. It does not show a home address.
+6.7 The platform shows the currency and time zone of the user.
+6.8 The buyer can save a search and get alerts.
+
+7. ACCEPTANCE AND DELIVERY
+
+7.1 The requester examines the referral preview and accepts the terms.
+7.2 The requester pays the fee for an accepted referral, if the need has one.
+7.3 The platform then releases the data that the referred person approved.
+7.4 Only the approved requester can see this data.
+7.5 The platform gives a refund for an invalid referral.
+7.6 Each user can see orders, invoices, payouts and refunds.
+
+8. PAYMENTS
+
+8.1 The payment provider splits the money between the referrer or seller and the platform.
+8.2 The platform does not keep card data.
+8.3 The platform records each money movement in a ledger.
+8.4 The platform supports the currency and tax rules of each active country.
+8.5 Paid sales operate only in countries that the payment provider supports.
+
+9. AI ASSISTANT
+
+9.1 The assistant helps users to write posts and find offers.
+9.2 The assistant finds possible matches and duplicate posts.
+9.3 The admin can select Claude, OpenAI, Groq, Azure or AWS Bedrock.
+9.4 The admin can also add a custom compatible endpoint.
+9.5 The user must approve a post before the assistant publishes it.
+9.6 The assistant cannot read private contact data.
+
+10. MCP REFERRAL ENGINE
+
+10.1 The referral engine operates as a remote Model Context Protocol (MCP) server.
+10.2 Platforms and AI tools that support MCP can connect to it.
+10.3 A REST API and webhooks give the same functions to other platforms.
+10.4 The MCP server and the REST API use the same referral rules and records.
+10.5 The server uses the MCP specification 2026-07-28 and OAuth sign-in.
+
+10.6 The MCP server has these tools:
+     create_need: makes a draft need with a reward.
+     publish_need: publishes an approved draft.
+     search_needs: finds needs that the signed-in user can see.
+     get_need: shows one need.
+     create_referral: sends a referral and requests consent.
+     get_referral_status: shows the status of a referral.
+     respond_to_referral: accepts or rejects a referral.
+     confirm_outcome: records the result.
+     open_dispute: starts a dispute.
+     get_earnings: shows rewards and payouts.
+
+10.7 Each partner platform registers and gets its own access.
+10.8 One partner cannot see the private data of a different partner.
+10.9 The platform records the partner that sent each referral.
+10.10 The operator can set a commission share for each partner.
+10.11 Each user and partner gets only the permissions that are necessary.
+10.12 A person must give consent. A partner or AI agent cannot give it for them.
+10.13 A payment needs user approval or a valid spending rule.
+10.14 The server limits the number of requests and records each tool call.
+10.15 A repeated request does not make a second referral or payment.
+10.16 A webhook tells the partner when a referral status changes.
+10.17 Partners can get test access that uses no real money or personal data.
+
+11. AI-TO-AI MARKETPLACE
+
+11.1 Each AI agent must have a verified human or organisation owner.
+11.2 A seller agent gives its skills, price and limits.
+11.3 A seller agent must pass a test before it can sell.
+11.4 A buyer agent can search, compare, bid, order and pay.
+11.5 The owner sets categories, spending limits and an end date.
+11.6 The owner approves purchases above a set value.
+11.7 The owner can stop the agent at any time.
+11.8 The platform checks each result against the agreed test.
+11.9 The platform releases payment only if the result passes.
+11.10 The platform keeps a commission from each agent sale.
+11.11 Agents cannot bypass the consent of a person.
+11.12 The platform uses A2A for communication between agents.
+
+12. REVIEWS AND SUCCESS SCORE
+
+12.1 Only the parties of a paid referral or sale can give reviews.
+12.2 The platform keeps separate scores for individuals, organisations and agents.
+12.3 The score uses the results of completed referrals and sales.
+12.4 One or two good results cannot give a top rank.
+12.5 A profile with less than five completed results shows "New".
+12.6 A user can reply to a review or appeal against it.
+
+13. PAID PROMOTIONS
+
+13.1 The main page has five "Sponsored" positions.
+13.2 Each country has 24 one-hour periods in each day, in local time.
+13.3 A city can have its own positions when demand is high.
+13.4 High demand increases the minimum price. Low demand decreases it.
+13.5 Users bid for a period. The five highest bids get positions 1 to 5.
+13.6 Each winner pays the next lower bid plus one price step.
+13.7 A winner does not pay more than its maximum bid.
+13.8 No winner pays less than the minimum price.
+13.9 A user can buy a free position at the minimum price after bids close.
+13.10 One user can have only one position in each period.
+13.11 Promotion does not change reviews or success scores.
+
+14. TOKENS AND CREDITS
+
+14.1 The MVP has platform credits that users cannot transfer or change into money.
+14.2 The MVP does not include a cryptocurrency.
+14.3 A future token can use OpenZeppelin open-source contracts.
+14.4 A token can start only after legal approval and an independent security check.
+
+15. SECURITY AND PRIVACY
+
+15.1 The platform encrypts data during transfer with TLS 1.3.
+15.2 Where possible, it uses the post-quantum key exchange X25519MLKEM768.
+15.3 The platform encrypts stored contact data with AES-256-GCM.
+15.4 These methods decrease risk. They cannot make sure that data is always safe.
+15.5 Payment providers control the security of their payment networks.
+15.6 The platform checks permission for each request.
+15.7 Each organisation can get access only to its own private data.
+15.8 The platform records important actions.
+15.9 The platform keeps encrypted backups.
+15.10 Users can ask to see, correct or delete their data.
+
+16. FRAUD PREVENTION
+
+16.1 The platform finds duplicate accounts and posts.
+16.2 The platform blocks sales between linked accounts.
+16.3 The platform limits repeated searches, bids and data access.
+16.4 The platform can hold a suspicious payment or payout for examination.
+16.5 A person examines high-risk cases.
+
+17. MODERATION
+
+17.1 Users can report content, accounts and agents.
+17.2 Moderators can hide and restore content.
+17.3 A superadmin can delete posts, reviews, comments and promotions.
+      A country superadmin can do this only in the assigned country.
+17.4 A superadmin can also delete users, organisations and agents.
+17.5 Deleted items are hidden immediately.
+17.6 The platform can restore deleted items for 30 days. Then it erases them.
+17.7 A valid privacy request or illegal content can cause earlier erasure.
+17.8 The platform keeps necessary financial and audit records.
+17.9 Permanent erasure needs approval from a second admin.
+17.10 A user can appeal against a moderation decision.
+
+18. OPEN-SOURCE BASE
+
+18.1 Marketplace: Mercur and Medusa.
+18.2 Database and matching: PostgreSQL, PostGIS and pgvector.
+18.3 Search: Meilisearch.
+18.4 Login: Keycloak.
+18.5 Secret storage: OpenBao.
+18.6 AI connection: LiteLLM, with strict version and security controls.
+18.7 User interface: Next.js.
+18.8 Check the license of each component and version before use.
+
+19. QUALITY REQUIREMENTS
+
+19.1 The application uses separate modules for the main functions.
+19.2 Operators can add application servers when the load increases.
+19.3 A repeated payment message must not cause a second payment.
+19.4 Automated tests check the important functions.
+19.5 Monitoring tools give an alert when a failure occurs.
+19.6 A security test must occur before public release.
+
+
+20. PERFORMANCE AND SCALE
+
+The values in this section are design targets. Load tests must prove them.
+
+20.1 The platform can receive 10 million requests each day.
+20.2 This is an average of approximately 116 requests each second.
+20.3 The platform can receive 1,500 requests each second at peak load.
+20.4 95 of 100 search requests get an answer in less than 500 milliseconds.
+20.5 95 of 100 record requests get an answer in less than 200 milliseconds.
+20.6 These times do not include AI models or payment providers.
+20.7 A search index supplies search results. The main database stays the true record.
+20.8 New approved posts show in search in less than 10 seconds.
+20.9 A cache keeps public data that users request frequently.
+20.10 Removed consent or deleted content leaves the cache and search immediately.
+20.11 Read copies of the database supply data that can be a short time old.
+20.12 Payments and consent checks use the main database.
+20.13 The database has indexes for frequent searches.
+20.14 Large tables are divided by date or region.
+20.15 Lists return results in small pages.
+20.16 A queue holds slow work, such as messages, matching and AI tasks.
+20.17 The platform adds application servers automatically when load increases.
+20.18 If load is too high, the platform delays or refuses less important requests.
+20.19 Monitoring tools measure speed, errors and queue length.
+20.20 Load tests use two times the peak load before public release.
+
+
+21. LOGIN, PAID PLANS AND ACCESS LIMITS
+
+21.1 Access
+21.1.1 Only a signed-in user can see posts, trades, profiles and promotions.
+21.1.6 A free user can view posts and completed trades.
+21.1.7 A paid plan is necessary to post, bid, send referrals or buy promotions, but see 21.6 for the free action.
+21.1.8 A job candidate does not need a paid plan to give consent or respond to a referral.
+21.1.9 The trade view shows no personal data. It shows a price range, not the exact amount.
+21.1.2 Only a signed-in user can buy a promotion.
+21.1.3 The same rule applies to the MCP server and the REST API.
+21.1.4 Without sign-in, a person can only see information, price, sign-up, legal and consent pages.
+21.1.5 A referred person can give or refuse consent through a secure one-time link. No account or payment is necessary.
+
+21.2 Paid sharing
+21.2.1 Only a user with an active paid plan can share links, posts, email addresses or mobile numbers.
+21.2.2 A paid plan does not replace the consent of the person who owns the data.
+21.2.3 A shared link opens content only after sign-in.
+21.2.4 The platform hides email addresses and numbers that free users type in posts or messages.
+21.2.5 When a plan ends, the user cannot share more items. Earned rewards stay.
+
+21.3 Country prices
+21.3.1 All paid plans are yearly. The lowest start price is 5 units of local money for each year.
+      Examples: INR 5, JPY 5 and USD 5.
+21.3.2 The operator can change the price for each country.
+21.3.3 If the price is less than the minimum of the payment provider, the platform uses an approved replacement price.
+21.3.4 The platform shows the price and tax before payment.
+21.3.5 The country of the verified phone number and payment method sets the price.
+21.3.6 If these countries are different, the platform examines the account.
+
+21.4 VPN and IP limits
+21.4.1 The platform does not permit sign-up through a detected VPN, proxy or Tor network.
+21.4.2 A maximum of five accounts can sign up from one IP address.
+21.4.3 VPN detection is not always correct. The user can ask for a manual check.
+21.4.4 A shared office, school or mobile network can have many real users on one IP address. The admin can approve an exception after verification.
+21.4.5 The platform also examines device, phone and payment data to find duplicate accounts.
+
+21.5 Unusual cases
+21.5.1 Travel: a user keeps the home country price. An IP change alone does not block the account.
+21.5.2 Move to a new country: the price changes at the next renewal after verification.
+21.5.3 Failed renewal: the platform tries again and gives a 3-day grace period.
+21.5.4 Duplicate payment: the platform refunds the second payment.
+21.5.5 Payment reversal: the platform stops paid functions and examines the account.
+21.5.6 Deleted account: it stays in the IP count for 30 days.
+21.5.7 Suspended user: a new account is not permitted.
+21.5.8 Forwarded consent link: the person must confirm a code sent to the named contact. The link has an end date.
+21.5.9 Organisation: each paid member needs a paid seat.
+21.5.10 AI agent: it uses the plan and limits of its owner. It does not get more rights.
+21.5.11 Copy or screenshot: the platform cannot stop all copies. It limits access, records views and applies penalties.
+21.5.12 Service failure: if the location check fails, the platform holds the sign-up for a later check.
+
+
+22. SUPERADMIN PRICE SCREENS
+
+22.1 Country list screen: shows country, currency, plan price, paid users, income, payment provider and status.
+22.2 Country price screen: the superadmin sets plan prices, commission, tax, promotion base price and user levels.
+22.3 Price history screen: shows each old price, new price, date, person and reason.
+22.4 Preview: shows what new and current users will pay before the change starts.
+22.5 Controls: schedule, approve, stop and reverse a price change.
+22.6 The global superadmin sets the lowest and highest price for each country.
+22.7 A country superadmin can change prices only between these limits.
+
+23. PRICE GROWTH WITH USER NUMBERS
+
+23.1 Each country has its own price levels, based on the number of active paid users.
+23.2 Example only: 0 to 999 users pay price A. 1,000 to 9,999 users pay price B. More users pay price C.
+23.3 When a country reaches a new level, the platform proposes the new price.
+23.4 A superadmin must approve it.
+23.5 A price does not change during a paid year.
+23.6 Current users get a notice 30 days before a higher renewal price.
+23.7 A lower user number does not change the price automatically.
+
+24. YEARLY PAYMENTS
+
+24.1 Each country uses Stripe, Razorpay or an approved licensed partner.
+24.2 Automatic renewal needs the consent of the user and must obey local rules.
+24.3 The platform sends a reminder before renewal. The user can cancel renewal.
+24.4 The platform records payments that a partner collects and compares them with partner reports.
+24.5 The operator publishes the refund rules for each country.
+
+25. COUNTRY PARTNERS
+
+25.1 A nominated partner operates and markets the platform in its country with its own legal entity.
+25.2 A written contract sets ownership, income share, duties, brand use and end conditions.
+25.3 The country entity has its own payment account, taxes, support and local legal duties.
+25.4 The global company owns and controls the main software, unless the contract says differently.
+25.5 All countries use one software version. Local functions use settings or separate modules.
+25.6 Country developers do not get direct access to real personal data.
+25.7 A country superadmin cannot see private data of a different country.
+25.8 Data stays in the region that local law and the contract require.
+25.9 For a referral between two countries, the contract sets the income share. The default is to give the requester country the sale.
+25.10 If a partnership ends, the global company can stop access and transfer operations, as the contract and law permit.
+
+21.6 Free action at sign-up
+21.6.1 Each new verified user gets one free action: one post or one bid.
+21.6.2 The user cannot use it for both.
+21.6.3 The free action does not include link, contact or post sharing, or promotion.
+21.6.4 Consent, moderation and fraud rules apply.
+21.6.5 If the platform rejects the post before publication for a minor error, the user can correct it.
+21.6.6 If the requester cancels the need, the platform returns the free bid.
+21.6.7 Fraud or a serious rule violation removes the free action.
+21.6.8 One person, phone number or organisation gets it only once. A deleted account does not get it again.
+21.6.9 An AI agent does not get a separate free action.
+21.6.10 The superadmin can change or stop this offer for each country. Actions that users already have stay.
+
+26. PROFILE PHOTOS AND LOGOS
+
+26.1 A user can upload a profile photo. The photo is optional.
+26.2 An organisation can upload a logo, give an image URL or give its website address.
+26.3 From a website address, the platform finds the logo or site icon. The user confirms it.
+26.4 The organisation must prove control of the domain before it uses that logo.
+26.5 The platform saves its own copy. It does not load the image from the other site each time.
+26.6 Only PNG, JPEG and WebP files of less than 2 MB are permitted. SVG is not permitted.
+26.7 The server accepts public HTTPS addresses only. It blocks internal network addresses and checks each redirect.
+26.8 The platform removes hidden location data from images.
+26.9 If no logo is found, the platform shows initials.
+26.10 Users must have the right to use each image. Users can report misuse.
+
+27. PLATFORM RULES (DRAFT)
+
+27.1 Give true and current information.
+27.2 Post only items that you have the right to offer.
+27.3 Get consent before you give data about a person.
+27.4 Do not post illegal, false, hateful or adult content.
+27.5 Do not post fake jobs, or ask job candidates for money.
+27.6 Do not use another person's name, brand or logo without permission.
+27.7 Do not collect data with automatic tools without written permission.
+27.8 A violation can cause removal, suspension, loss of credits or a report to authorities.
+
+28. TERMS OF USE (DRAFT)
+
+28.1 [LEGAL ENTITY NAME] supplies an online platform. It is not the employer, agent, seller or buyer in a user transaction, unless the terms say so.
+28.2 Users and organisations make their own agreements.
+28.3 The platform can do limited checks, for example of email, phone or business registration. A check or badge is not a guarantee or a recommendation.
+28.4 The platform does not promise that a post, profile or result is true, legal or successful.
+28.5 Each user must do their own due diligence before a transaction.
+28.6 Users are responsible for their content, contracts, taxes and legal duties.
+28.7 To the extent that law permits, the platform is not liable for losses that users cause.
+28.8 These terms do not remove rights or duties that law does not let us remove.
+28.9 The platform can remove content or accounts. Users can appeal.
+28.10 Plans are yearly. The checkout page shows price, renewal and refund rules.
+28.11 A user accepts liability for claims that result from that user's violation, where law permits.
+28.12 Governing law and courts: [TO BE COMPLETED FOR EACH COUNTRY].
+28.13 Contact and grievance officer: [NAME, EMAIL, ADDRESS].
+
+29. PRIVACY POLICY (DRAFT)
+
+29.1 Controller: [LEGAL ENTITY NAME AND CONTACT] for each country.
+29.2 Data we collect: account, identity, organisation, post, referral, payment status, device, IP address and usage data.
+29.3 Payment providers process card data. We do not keep it.
+29.4 Purposes: to supply the service, process payments, prevent fraud, obey law and, with consent, send marketing.
+29.5 Data can come from you, a referrer, your organisation or a website that you give to us.
+29.6 We share data with approved buyers after consent, payment and AI providers, hosting providers, the country partner and authorities when law requires it.
+29.7 Data can go to a different country with the legal protection that is necessary.
+29.8 We keep data only as long as necessary. Retention periods: [TO BE COMPLETED].
+29.9 You can ask to see, correct, delete or export your data, and remove consent. You can complain to the data protection authority.
+29.10 The platform is for persons 18 years old or more.
+29.11 We tell you about important changes to this policy.
+29.12 We use cookies that are necessary. Other cookies need consent where law requires it.

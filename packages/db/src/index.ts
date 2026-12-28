@@ -1,0 +1,21 @@
+export {
+  type CreateDbOptions,
+  closeDb,
+  createDb,
+  type Db,
+  type Schema,
+  type Tx,
+} from './client.ts';
+export * as contactData from './contact-data.ts';
+export {
+  type Actor,
+  type ActorIdentity,
+  ActorNotActiveError,
+  type ActorRole,
+  type AuthStrength,
+  loadActor,
+  type PlatformRole,
+  withActor,
+  withContext,
+} from './context.ts';
+export * as schema from './schema.ts';
