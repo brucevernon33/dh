@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { emailLink, fillSignIn, join, newPerson, open, PASSWORD, signUp } from './helpers';
+import { emailLink, examine, fillSignIn, join, newPerson, open, PASSWORD, signUp } from './helpers';
 
 test('a new person signs up, confirms the email address and signs in', async ({ page }) => {
   const person = newPerson('Asha Rao');
@@ -66,4 +66,25 @@ test('a person makes an organisation', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Nair Trading' })).toBeVisible();
   await open(page, '/organisations');
   await expect(page.getByRole('main').getByText('Nair Trading')).toBeVisible();
+});
+
+test('a person permits automatic renewal, and stops it', async ({ page }) => {
+  await join(page, newPerson('Nila Das'));
+  await open(page, '/plan');
+  await expect(page.getByText('The plan does not renew automatically.')).toBeVisible();
+  const consent = page.getByRole('checkbox', { name: /Renew my plan automatically each year/ });
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await page.getByRole('button', { name: 'Buy plan' }).click();
+  await page.getByRole('button', { name: 'Pay', exact: true }).click();
+  await expect(page.getByText('The payment is complete')).toBeVisible();
+  await page.getByRole('link', { name: 'Continue' }).click();
+  await expect(page.getByText('The plan renews automatically.')).toBeVisible();
+  await expect(consent).toHaveCount(0);
+  await examine(page, '/plan');
+
+  await page.getByRole('button', { name: 'Stop automatic renewal' }).click();
+  await page.getByRole('button', { name: 'Stop the renewal' }).click();
+  await expect(page.getByText('The plan does not renew automatically.')).toBeVisible();
+  await expect(page.getByText('Active', { exact: true })).toBeVisible();
 });

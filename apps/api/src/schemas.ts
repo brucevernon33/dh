@@ -61,6 +61,7 @@ import {
   type PartnerDetails,
   type Payment,
   type Payout,
+  type PayoutAccount,
   PERMISSIONS,
   PLATFORM_ROLES,
   type Place,
@@ -489,6 +490,8 @@ export const plan = z
     canPay: z.boolean(),
     freeAction: z.enum(['available', 'used', 'off']),
     price: price.nullable(),
+    renewal: z.object({ maxAmount: money, currency: z.string() }).nullable(),
+    canRenew: z.boolean(),
   })
   .openapi('Plan') satisfies z.ZodType<Plan>;
 export const checkout = z
@@ -954,6 +957,13 @@ export const disputeDecision = z.strictObject({
 
 export const providerParam = z.object({ provider: z.string().max(30) });
 export const testOutcome = z.strictObject({ outcome: z.enum(['paid', 'failed']) });
+export const planCheckout = z.strictObject({ renews: z.boolean().optional() });
+export const payoutAccount = z
+  .object({
+    provider: z.string(),
+    status: z.enum(['none', 'waiting', 'ready', 'unavailable']),
+  })
+  .openapi('PayoutAccount') satisfies z.ZodType<PayoutAccount>;
 export const payoutRequest = z.strictObject({ currency: z.string().regex(/^[A-Z]{3}$/) });
 export const pricesQuery = z.strictObject({ ...page, countryCode: countryCode.optional() });
 export const newPrice = z.strictObject({

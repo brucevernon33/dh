@@ -831,6 +831,11 @@ export const payments = pgTable(
     providerRef: text('provider_ref'),
     /** The charge at the provider. A refund and a reversal need it. */
     chargeRef: text('charge_ref'),
+    /**
+     * `consent`: the person pays a plan and permits automatic renewals (rule 24.2).
+     * `charge`: an automatic renewal.
+     */
+    renewal: text('renewal').$type<'consent' | 'charge'>(),
     checkoutUrl: text('checkout_url'),
     expiresAt: time('expires_at').notNull(),
     paidAt: time('paid_at'),
@@ -849,6 +854,10 @@ export const payments = pgTable(
     index('payments_country_idx').on(t.countryCode, t.id),
     index('payments_pending_idx').on(t.expiresAt).where(sql`${t.status} = 'pending'`),
     check('payments_amount', sql`${t.amount} > 0 and ${t.tax} >= 0 and ${t.tax} < ${t.amount}`),
+    check(
+      'payments_renewal',
+      sql`${t.renewal} is null or (${t.kind} = 'plan' and ${t.renewal} in ('consent', 'charge'))`,
+    ),
     check('payments_subject', sql`(${t.kind} = 'reward') = (${t.referralId} is not null)`),
     // As text, because one transaction cannot add a value to a type and also use it.
     check(
@@ -893,6 +902,47 @@ export const subscriptions = pgTable(
     index('subscriptions_user_idx').on(t.userId, t.endsAt),
     index('subscriptions_country_idx').on(t.countryCode, t.endsAt),
     check('subscriptions_period', sql`${t.endsAt} > ${t.startsAt}`),
+  ],
+);
+
+/** The consent of a person to an automatic renewal (rule 24.2). No value here is card data. */
+export const planRenewals = pgTable(
+  'plan_renewals',
+  {
+    userId: uuid('user_id')
+      .primaryKey()
+      .references(() => users.id),
+    provider: text('provider').notNull(),
+    /** The charge that saved the payment method at the provider. */
+    chargeRef: text('charge_ref').notNull(),
+    /** The person accepted this amount. A higher price needs a new payment by the person. */
+    maxAmount: amount('max_amount').notNull(),
+    currency: text('currency').notNull(),
+    consentedAt: time('consented_at').notNull(),
+    nextAttemptAt: time('next_attempt_at').notNull().defaultNow(),
+    stoppedAt: time('stopped_at'),
+  },
+  (t) => [
+    index('plan_renewals_due_idx').on(t.nextAttemptAt).where(sql`${t.stoppedAt} is null`),
+    check('plan_renewals_amount', sql`${t.maxAmount} > 0`),
+  ],
+);
+
+/** The account of a person at a provider, for payouts. The provider keeps the bank data. */
+export const payoutAccounts = pgTable(
+  'payout_accounts',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    provider: text('provider').notNull(),
+    accountRef: text('account_ref').notNull(),
+    isReady: boolean('is_ready').notNull().default(false),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.provider] }),
+    uniqueIndex('payout_accounts_ref_idx').on(t.provider, t.accountRef),
   ],
 );
 

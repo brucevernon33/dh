@@ -1,7 +1,20 @@
 import { checkPayments, envText, isPublic, isSearchSafe, loadEnv } from '@dh/config';
 import { z } from 'zod';
+import type { TwilioKeys } from './messages.ts';
 
 const LOCAL_SECRET = /local-only|replace-this/i;
+
+/** An empty value in a file of settings means: not set. */
+const optional = z
+  .string()
+  .optional()
+  .transform((value) => value || undefined);
+const TWILIO = [
+  'TWILIO_ACCOUNT_SID',
+  'TWILIO_KEY_SID',
+  'TWILIO_KEY_SECRET',
+  'TWILIO_SENDER',
+] as const;
 
 const apiEnv = z
   .object({
@@ -18,7 +31,11 @@ const apiEnv = z
     AUTH_RATE_LIMIT: z.enum(['on', 'off']).default('on'),
     SMTP_URL: z.url({ protocol: /^smtps?$/ }),
     MAIL_FROM: z.string().min(3),
-    SMS_ADAPTER: z.enum(['none', 'console']).default('none'),
+    SMS_ADAPTER: z.enum(['none', 'console', 'twilio']).default('none'),
+    TWILIO_ACCOUNT_SID: optional,
+    TWILIO_KEY_SID: optional,
+    TWILIO_KEY_SECRET: optional,
+    TWILIO_SENDER: optional,
     /** `test` blocks two groups of test addresses. A true service comes later. */
     NETWORK_CHECK: z.enum(['none', 'test']).default('none'),
     ...envText.searchIndex(),
@@ -27,9 +44,12 @@ const apiEnv = z
   })
   .superRefine((env, context) => {
     checkPayments(env, context);
-    if (!isPublic(env)) return;
     const refuse = (name: string, message: string) =>
       context.addIssue({ code: 'custom', path: [name], message });
+    if (env.SMS_ADAPTER === 'twilio') {
+      for (const name of TWILIO) if (!env[name]) refuse(name, 'twilio needs this value');
+    }
+    if (!isPublic(env)) return;
     if (LOCAL_SECRET.test(env.BETTER_AUTH_SECRET)) {
       refuse('BETTER_AUTH_SECRET', 'production needs its own secret');
     }
@@ -56,6 +76,13 @@ const apiEnv = z
     rateLimit: env.AUTH_RATE_LIMIT === 'on',
     isPublic: isPublic(env),
   }));
+
+/** The keys of Twilio, or nothing if a different adapter is active. */
+export function readTwilio(env: ApiEnv): TwilioKeys | null {
+  const [accountSid, keySid, keySecret, sender] = TWILIO.map((name) => env[name]);
+  if (env.SMS_ADAPTER !== 'twilio' || !accountSid || !keySid || !keySecret || !sender) return null;
+  return { accountSid, keySid, keySecret, sender };
+}
 
 export type ApiEnv = z.output<typeof apiEnv>;
 

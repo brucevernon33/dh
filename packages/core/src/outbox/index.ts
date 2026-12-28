@@ -41,6 +41,8 @@ export type OutboxTopic =
   | 'sign_up.approved'
   | 'partner.resolved'
   | 'plan.ending'
+  | 'plan.renewal_failed'
+  | 'plan.renewal_stopped'
   | 'reward.available'
   | 'refund.sent'
   | 'payout.sent'

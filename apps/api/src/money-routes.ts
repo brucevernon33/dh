@@ -30,7 +30,7 @@ export function addMoneyRoutes(
       responses: { 200: one(schemas.plan), ...errors },
     }),
     async (c) => {
-      const plan = await money.getPlan(db, c.get('actor'));
+      const plan = await money.getPlan(db, c.get('actor'), provider);
       return c.json({ data: wire({ ...plan, price: plan.price && toPrice(plan.price) }) }, 200);
     },
   );
@@ -39,9 +39,48 @@ export function addMoneyRoutes(
       method: 'post',
       path: '/api/v1/me/plan/checkout',
       ...signedIn,
+      // A call without a body is a payment without automatic renewal.
+      request: { body: { ...body(schemas.planCheckout), required: false } },
       responses: { 200: one(schemas.checkout), ...errors },
     }),
-    async (c) => c.json({ data: await money.startPlan(db, provider, c.get('actor')) }, 200),
+    async (c) => {
+      const { renews } = c.req.valid('json');
+      return c.json({ data: await money.startPlan(db, provider, c.get('actor'), { renews }) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/me/plan/stop-renewal',
+      ...signedIn,
+      responses: { 200: one(z.object({ id: z.uuid() })), ...errors },
+    }),
+    async (c) => c.json({ data: await money.stopRenewal(db, c.get('actor'), requestMeta(c)) }, 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/me/payout-accounts',
+      ...signedIn,
+      responses: { 200: one(z.array(schemas.payoutAccount)), ...errors },
+    }),
+    async (c) =>
+      c.json({ data: await money.listPayoutAccounts(db, provider, c.get('actor')) }, 200),
+  );
+  app.openapi(
+    createRoute({
+      method: 'post',
+      path: '/api/v1/me/payout-accounts/{provider}/open',
+      ...signedIn,
+      request: { params: z.object({ provider: z.string().max(40) }) },
+      responses: { 200: one(z.object({ url: z.string() })), ...errors },
+    }),
+    async (c) => {
+      const { provider: name } = c.req.valid('param');
+      const actor = c.get('actor');
+      const data = await money.openPayoutAccount(db, provider, actor, name, requestMeta(c));
+      return c.json({ data }, 200);
+    },
   );
   app.openapi(
     createRoute({

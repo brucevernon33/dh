@@ -1,13 +1,15 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { ForbiddenError } from '../errors.ts';
 import type { PaymentProvider } from './provider.ts';
-import { callProvider, checkoutEnd, type Fetch, isSigned } from './provider-http.ts';
+import { callProvider, checkoutEnd, type Fetch, isSigned, ProviderError } from './provider-http.ts';
 
 /*
  * Stripe with a hosted Checkout Session. https://docs.stripe.com/api
  * The endpoint of the webhook needs these events:
  * checkout.session.completed, checkout.session.async_payment_succeeded,
- * checkout.session.async_payment_failed and charge.dispute.funds_withdrawn.
+ * checkout.session.async_payment_failed, charge.dispute.funds_withdrawn,
+ * payment_intent.succeeded and payment_intent.payment_failed.
  */
 
 const API = 'https://api.stripe.com/v1';
@@ -17,6 +19,7 @@ const VERSION = '2026-12-16.endive';
 const TOLERANCE_SECONDS = 300;
 
 const reference = z.object({ id: z.string().min(1) });
+const link = z.object({ url: z.url({ protocol: /^https$/ }) });
 const session = reference.extend({ url: z.url({ protocol: /^https$/ }) });
 const upper = z.string().transform((text) => text.toUpperCase());
 const sessionEvent = z.object({
@@ -27,6 +30,23 @@ const sessionEvent = z.object({
   metadata: z.object({ paymentId: z.uuid() }),
 });
 const dispute = z.object({ payment_intent: z.string(), amount: z.int(), currency: upper });
+const intent = reference.extend({ status: z.string() });
+const savedMethod = z.object({ customer: z.string(), payment_method: z.string() });
+/** Only an automatic renewal has the value `renewal`. A checkout has its own messages. */
+const renewalEvent = reference.extend({
+  amount: z.int(),
+  currency: upper,
+  metadata: z.object({ paymentId: z.uuid(), renewal: z.literal('1') }),
+});
+const account = z.object({
+  payouts_enabled: z.boolean(),
+  capabilities: z.object({ transfers: z.string().optional() }).optional(),
+});
+/**
+ * India needs a mandate of the bank for a later charge, and the documentation of Stripe does not
+ * list India for transfers to persons.
+ */
+const isPossible = (countryCode: string) => countryCode !== 'IN';
 const message = z.object({
   id: z.string().min(1).max(200),
   type: z.string(),
@@ -50,6 +70,12 @@ export function createStripe(
         'Stripe-Version': VERSION,
       },
       body: new URLSearchParams(fields).toString(),
+    });
+
+  const get = (path: string) =>
+    callProvider('stripe', fetcher, `${API}${path}`, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': VERSION },
     });
 
   function examine(body: string, header: string): void {
@@ -82,6 +108,10 @@ export function createStripe(
           'payment_intent_data[metadata][paymentId]': id,
           'payment_intent_data[transfer_group]': id,
           expires_at: String(checkoutEnd(payment)),
+          ...(payment.savesMethod && {
+            customer_creation: 'always',
+            'payment_intent_data[setup_future_usage]': 'off_session',
+          }),
           success_url: back,
           cancel_url: back,
         }),
@@ -94,6 +124,19 @@ export function createStripe(
       if (type === 'charge.dispute.funds_withdrawn') {
         const { payment_intent: chargeRef, amount, currency } = dispute.parse(data.object);
         return { id, type: 'reversed', chargeRef, amount, currency };
+      }
+      if (type === 'payment_intent.succeeded' || type === 'payment_intent.payment_failed') {
+        const renewal = renewalEvent.safeParse(data.object);
+        if (!renewal.success) return null;
+        const { id: chargeRef, amount, currency, metadata } = renewal.data;
+        return {
+          id,
+          type: type === 'payment_intent.succeeded' ? 'paid' : 'failed',
+          paymentId: metadata.paymentId,
+          chargeRef,
+          amount,
+          currency,
+        };
       }
       const isFailure = type === 'checkout.session.async_payment_failed';
       if (
@@ -125,6 +168,80 @@ export function createStripe(
         }),
       );
       return { ref };
+    },
+    async payOut({ id, amount, currency, accountRef }) {
+      if (!accountRef) throw new Error(`The payout ${id} has no account.`);
+      const { id: ref } = reference.parse(
+        await post('/transfers', `payout:${id}`, {
+          amount: String(amount),
+          currency: currency.toLowerCase(),
+          destination: accountRef,
+          'metadata[payoutId]': id,
+        }),
+      );
+      return { ref };
+    },
+    accounts: {
+      isPossible,
+      async create({ userId, countryCode }) {
+        const { id: ref } = reference.parse(
+          await post('/accounts', `account:${userId}`, {
+            country: countryCode,
+            'controller[stripe_dashboard][type]': 'express',
+            'controller[fees][payer]': 'application',
+            'controller[losses][payments]': 'application',
+            'capabilities[transfers][requested]': 'true',
+            'metadata[userId]': userId,
+          }),
+        );
+        return { ref };
+      },
+      async open(ref, returnPath) {
+        const back = new URL(returnPath, baseUrl).href;
+        // A link operates one time and only for some minutes. Thus, each call makes a new one.
+        const answer = await post('/account_links', `link:${randomUUID()}`, {
+          account: ref,
+          type: 'account_onboarding',
+          return_url: back,
+          refresh_url: back,
+        });
+        return { url: link.parse(answer).url };
+      },
+      async isReady(ref) {
+        const found = account.parse(await get(`/accounts/${encodeURIComponent(ref)}`));
+        return found.payouts_enabled && found.capabilities?.transfers === 'active';
+      },
+    },
+    renewals: {
+      isPossible,
+      async charge({ id, amount, currency, chargeRef }) {
+        const saved = savedMethod.parse(
+          await get(`/payment_intents/${encodeURIComponent(chargeRef)}`),
+        );
+        try {
+          const { id: ref, status } = intent.parse(
+            await post('/payment_intents', `renewal:${id}`, {
+              amount: String(amount),
+              currency: currency.toLowerCase(),
+              customer: saved.customer,
+              payment_method: saved.payment_method,
+              off_session: 'true',
+              confirm: 'true',
+              'metadata[paymentId]': id,
+              'metadata[renewal]': '1',
+            }),
+          );
+          if (status === 'succeeded') return { status: 'paid', chargeRef: ref };
+          return { status: status === 'processing' ? 'waiting' : 'failed' };
+        } catch (error) {
+          // The bank refused the payment, or the person must be present.
+          const isRefusal =
+            error instanceof ProviderError &&
+            (error.status === 402 || error.reason === 'authentication_required');
+          if (isRefusal) return { status: 'failed' };
+          throw error;
+        }
+      },
     },
   };
 }

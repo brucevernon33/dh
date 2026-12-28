@@ -81,13 +81,21 @@ Without a provider, a person sees that payments are not available. To turn payme
 
 | Provider | Address | Events |
 |---|---|---|
-| Stripe | `https://<domain>/api/v1/webhooks/payments/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.dispute.funds_withdrawn` |
+| Stripe | `https://<domain>/api/v1/webhooks/payments/stripe` | `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `charge.dispute.funds_withdrawn`, `payment_intent.succeeded`, `payment_intent.payment_failed` |
 | Razorpay | `https://<domain>/api/v1/webhooks/payments/razorpay` | `payment_link.paid`, `payment.dispute.lost` |
 
 - Use test keys first. Do not remove a provider while it has refunds that are not sent.
-- Payouts to persons do not operate yet with a true provider. The money stays in the account of the person.
+- For payouts with Stripe, turn on Connect in its dashboard. Payouts in India and with Razorpay do not operate yet. The money stays in the account of the person.
 - A dispute about a part of a payment causes an error in the log. An administrator must examine it.
 - If a bank gives money back after a dispute, no message changes the payment. An administrator must examine it.
+
+## Phone checks
+
+1. Make an API key in the console of Twilio. Put its values in `.env.production` with `SMS_ADAPTER=twilio`.
+2. Set `TWILIO_SENDER` to a phone number, a sender name or a messaging service.
+3. Permit only the countries that you use, in the settings of Twilio. This prevents false costs.
+
+For India, an own sender name needs a registration of your company in a DLT portal. Without it, Twilio uses a random number as the sender.
 
 ## Monitoring
 
@@ -107,8 +115,8 @@ Without a provider, a person sees that payments are not available. To turn payme
 
 ## Limits of this release
 
-- Payments are off until task 13 is complete. Thus, nobody can buy a plan, a promotion or a spending rule.
-- No SMS service exists yet. Thus, phone checks are off, and nobody can add an agent.
+- Payments are off until you set a provider. Thus, nobody can buy a plan, a promotion or a spending rule.
+- Phone checks are off until you set an SMS service. Thus, nobody can add an agent.
 - The check for a VPN is off until you select a service.
 - One server has no reserve. For more users, move PostgreSQL to a managed service first.
 - Operate one `market` instance only.

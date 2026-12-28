@@ -136,7 +136,7 @@ afterAll(async () => {
 describe('a plan', () => {
   const buyer = async () => weak(await addUser(database));
   const checkout = (by: ActorIdentity) => money.startPlan(database.app, provider, by);
-  const plan = (by: ActorIdentity) => money.getPlan(database.app, by);
+  const plan = (by: ActorIdentity) => money.getPlan(database.app, by, provider);
 
   it('shows the price and tax before the payment (rule 21.3.4)', async () => {
     const prices = await money.listPrices(database.app);
@@ -269,7 +269,7 @@ describe('a person without a plan (rules 21.1.7 and 21.6)', () => {
     const user = weak(await addUser(database));
     const first = await newDraft(user);
     expect((await submit(first.id, user)).status).toBe('published');
-    expect((await money.getPlan(database.app, user)).freeAction).toBe('used');
+    expect((await money.getPlan(database.app, user, provider)).freeAction).toBe('used');
     const second = await newDraft(user);
     await expect(submit(second.id, user)).rejects.toThrow(PlanRequiredError);
     await addPlan(database, user.userId);
@@ -284,7 +284,7 @@ describe('a person without a plan (rules 21.1.7 and 21.6)', () => {
     const [{ email }] = await query('select email from users where id = $1', [users[0].userId]);
     await query(`update users set email = 'v1.old' where id = $1`, [users[0].userId]);
     await query('update users set email = $2 where id = $1', [users[1].userId, email]);
-    expect((await money.getPlan(database.app, users[1])).freeAction).toBe('used');
+    expect((await money.getPlan(database.app, users[1], provider)).freeAction).toBe('used');
     const second = await newDraft(users[1]);
     await expect(submit(second.id, users[1])).rejects.toThrow(PlanRequiredError);
   });
@@ -303,7 +303,7 @@ describe('a person without a plan (rules 21.1.7 and 21.6)', () => {
     const user = weak(await addUser(database));
     const need = await newDraft(user);
     await query(`update countries set free_action_enabled = false where code = 'IN'`);
-    expect((await money.getPlan(database.app, user)).freeAction).toBe('off');
+    expect((await money.getPlan(database.app, user, provider)).freeAction).toBe('off');
     await expect(submit(need.id, user)).rejects.toThrow(PlanRequiredError);
     await query(`update countries set free_action_enabled = true where code = 'IN'`);
   });
@@ -573,7 +573,7 @@ describe('an administrator', () => {
     await expect(refund(boss)).rejects.toThrow(ConflictError);
     await transfer();
     expect(await balances(paymentId)).toEqual({});
-    expect((await money.getPlan(database.app, user)).status).toBe('none');
+    expect((await money.getPlan(database.app, user, provider)).status).toBe('none');
   });
 
   it('refunds only the rewards that the platform holds, after the dispute', async () => {

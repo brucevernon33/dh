@@ -99,7 +99,11 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       # Caddy can come from each of the two networks.
       TRUSTED_PROXIES: 172.30.10.0/24,172.30.20.0/24
-      SMS_ADAPTER: none
+      SMS_ADAPTER: ${SMS_ADAPTER:-none}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID:-}
+      TWILIO_KEY_SID: ${TWILIO_KEY_SID:-}
+      TWILIO_KEY_SECRET: ${TWILIO_KEY_SECRET:-}
+      TWILIO_SENDER: ${TWILIO_SENDER:-}
       NETWORK_CHECK: none
       AI_ANTHROPIC_KEY: ${AI_ANTHROPIC_KEY:-}
       AI_OPENAI_KEY: ${AI_OPENAI_KEY:-}

@@ -1,11 +1,14 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
 import { and, desc, eq, isNull, or, sql } from 'drizzle-orm';
-import { NotFoundError } from '../errors.ts';
+import { record } from '../audit/index.ts';
+import { ConflictError, NotFoundError } from '../errors.ts';
+import type { RequestMeta } from '../meta.ts';
 import { enqueue } from '../outbox/index.ts';
 import { freeActionKeys } from './access.ts';
-import { becomeSystem, DAY, type Payment, type Price, readPrices } from './shared.ts';
+import { asProviders, type PaymentProvider, type PaymentProviders } from './provider.ts';
+import { becomeSystem, DAY, lockPerson, type Payment, type Price, readPrices } from './shared.ts';
 
-const { freeActions, subscriptions, users } = schema;
+const { freeActions, planRenewals, subscriptions, users } = schema;
 
 /** A renewal is possible in this time before the end. */
 const RENEWAL_DAYS = 30;
@@ -52,7 +55,11 @@ export async function readOwnPrice(tx: Tx, userId: string): Promise<Price | null
   return (await readPrices(tx, user.countryCode))[0] ?? null;
 }
 
-export function getPlan(db: Db, identity: ActorIdentity) {
+export function getPlan(
+  db: Db,
+  identity: ActorIdentity,
+  providers: PaymentProvider | PaymentProviders,
+) {
   const { userId } = identity;
   return withActor(db, identity, async (tx) => {
     const price = await readOwnPrice(tx, userId);
@@ -67,11 +74,19 @@ export function getPlan(db: Db, identity: ActorIdentity) {
         keys.phoneKey ? eq(freeActions.phoneKey, keys.phoneKey) : undefined,
       ),
     );
+    const [renewal] = await tx
+      .select({ maxAmount: planRenewals.maxAmount, currency: planRenewals.currency })
+      .from(planRenewals)
+      .where(and(eq(planRenewals.userId, userId), isNull(planRenewals.stoppedAt)));
+    const { renewals } = asProviders(providers).forCountry(price?.countryCode ?? '');
     const freeAction = used > 0 ? 'used' : price?.freeAction ? 'available' : 'off';
     return {
       ...(await readPlan(tx, userId)),
       freeAction: freeAction as 'used' | 'available' | 'off',
       price,
+      /** The automatic renewal that the person permitted (rule 24.2). */
+      renewal: renewal ?? null,
+      canRenew: price !== null && renewals?.isPossible(price.countryCode) === true,
     };
   });
 }
@@ -91,11 +106,69 @@ export async function addYear(tx: Tx, payment: Payment, after: Date | null): Pro
   });
 }
 
-export const stopPlan = (tx: Tx, paymentId: string) =>
-  tx
+/** Saves the consent of the person after the payment. The amount is the limit of a later charge. */
+export async function saveRenewal(tx: Tx, payment: Payment, chargeRef: string): Promise<void> {
+  const values = {
+    provider: payment.provider,
+    chargeRef,
+    maxAmount: payment.amount,
+    currency: payment.currency,
+    consentedAt: payment.createdAt,
+    nextAttemptAt: new Date(),
+    stoppedAt: null,
+  };
+  await tx
+    .insert(planRenewals)
+    .values({ userId: payment.userId, ...values })
+    .onConflictDoUpdate({ target: planRenewals.userId, set: values });
+}
+
+/** Ends the year of a payment that went back, and the automatic renewal. */
+export async function stopPlan(tx: Tx, paymentId: string): Promise<void> {
+  const stopped = await tx
     .update(subscriptions)
     .set({ stoppedAt: new Date() })
-    .where(and(eq(subscriptions.paymentId, paymentId), isNull(subscriptions.stoppedAt)));
+    .where(and(eq(subscriptions.paymentId, paymentId), isNull(subscriptions.stoppedAt)))
+    .returning({ userId: subscriptions.userId });
+  for (const { userId } of stopped) await endRenewal(tx, userId);
+}
+
+export async function endRenewal(tx: Tx, userId: string): Promise<boolean> {
+  const ended = await tx
+    .update(planRenewals)
+    .set({ stoppedAt: new Date() })
+    .where(and(eq(planRenewals.userId, userId), isNull(planRenewals.stoppedAt)))
+    .returning({ userId: planRenewals.userId });
+  return ended.length > 0;
+}
+
+/** The person stops the automatic renewal (rule 24.3). The paid year continues. */
+export function stopRenewal(
+  db: Db,
+  identity: ActorIdentity,
+  meta: RequestMeta,
+): Promise<{ id: string }> {
+  const { userId } = identity;
+  return withActor(db, identity, async (tx) => {
+    await lockPerson(tx, userId);
+    const [user] = await tx
+      .select({ countryCode: users.countryCode })
+      .from(users)
+      .where(eq(users.id, userId));
+    if (!user) throw new NotFoundError();
+    await record(tx, {
+      actorUserId: userId,
+      action: 'plan.renewal_stopped',
+      targetType: 'user',
+      targetId: userId,
+      countryCode: user.countryCode,
+      requestId: meta.requestId,
+    });
+    await becomeSystem(tx);
+    if (!(await endRenewal(tx, userId))) throw new ConflictError('The renewal is off already.');
+    return { id: userId };
+  });
+}
 
 /** Sends one reminder in the last 30 days, if there is no renewal (rule 24.3). */
 export function remindPlans(db: Db): Promise<number> {

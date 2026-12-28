@@ -8,7 +8,7 @@ import { decodeCursor, type Page, type PageInput, pageLimit, toPage } from '../p
 import { applyPromotionPayment, endPosition, lockPosition } from '../promotions/shared.ts';
 import { changeRow, lockReferral, readForDecision, saveEvent } from '../referrals/shared.ts';
 import { isUuid } from '../uuid.ts';
-import { addYear, readOwnPrice, readPlan, stopPlan } from './plans.ts';
+import { addYear, readOwnPrice, readPlan, saveRenewal, stopPlan } from './plans.ts';
 import {
   asProviders,
   type PaymentEvent,
@@ -57,6 +57,7 @@ type NewPayment = Pick<
   | 'amount'
   | 'tax'
   | 'currency'
+  | 'renewal'
 > & {
   /** No value means: 60 minutes from now. */
   expiresAt?: Date;
@@ -84,6 +85,7 @@ export async function findOrAdd(
       and(
         eq(payments.kind, kind),
         subject,
+        sql`${payments.renewal} is not distinct from ${values.renewal ?? null}`,
         eq(payments.status, 'pending'),
         eq(payments.provider, provider.name),
         gt(payments.expiresAt, sql`now()`),
@@ -127,6 +129,7 @@ export async function openCheckout(
     createdAt,
     expiresAt,
     title: TITLES[kind],
+    savesMethod: payment.renewal === 'consent',
     returnPath: payment.referralId ? `/referrals/${payment.referralId}` : RETURN_PATHS[kind],
   });
   await withContext(db, 'system', (tx) =>
@@ -142,6 +145,7 @@ export async function startPlan(
   db: Db,
   provider: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
+  { renews = false }: { renews?: boolean | undefined } = {},
 ): Promise<Checkout> {
   const { userId } = identity;
   const payment = await withActor(db, identity, async (tx) => {
@@ -155,10 +159,25 @@ export async function startPlan(
     if (!(await readPlan(tx, userId)).canPay) {
       throw new ConflictError('Your plan is active. You can renew it in its last 30 days.');
     }
+    if (renews) {
+      const { renewals } = asProviders(provider).forCountry(price.countryCode);
+      if (!renewals?.isPossible(price.countryCode)) {
+        throw new ConflictError('Automatic renewal is not possible in your country.');
+      }
+      await record(tx, {
+        actorUserId: userId,
+        action: 'plan.renewal_accepted',
+        targetType: 'user',
+        targetId: userId,
+        countryCode: price.countryCode,
+        requestId: null,
+      });
+    }
     await becomeSystem(tx);
     return findOrAdd(tx, provider, {
       userId,
       kind: 'plan',
+      renewal: renews ? 'consent' : null,
       priceId: price.id,
       countryCode: price.countryCode,
       amount: price.total,
@@ -243,7 +262,11 @@ async function returnMoney(tx: Tx, payment: Payment, reason: string): Promise<vo
   await tx.update(payments).set({ status: 'refunded' }).where(eq(payments.id, payment.id));
 }
 
-async function applyPlanPayment(tx: Tx, payment: Payment): Promise<void> {
+async function applyPlanPayment(
+  tx: Tx,
+  payment: Payment,
+  chargeRef: string | undefined,
+): Promise<void> {
   const { canPay, endsAt } = await readPlan(tx, payment.userId);
   if (!canPay) return returnMoney(tx, payment, 'duplicate');
   await post(tx, subjectOf(payment), [
@@ -252,6 +275,7 @@ async function applyPlanPayment(tx: Tx, payment: Payment): Promise<void> {
     ['tax_payable', -payment.tax],
   ]);
   await addYear(tx, payment, endsAt);
+  if (payment.renewal === 'consent' && chargeRef) await saveRenewal(tx, payment, chargeRef);
 }
 
 async function applyRewardPayment(tx: Tx, payment: Payment, referralId: string): Promise<void> {
@@ -419,7 +443,15 @@ export async function receiveEvent(
   headers: Headers,
 ): Promise<void> {
   const event = provider.readEvent(body, headers);
-  if (!event) return;
+  if (event) await applyEvent(db, provider, event);
+}
+
+/** Changes the payment. Use it only for a message or an answer that the provider proved. */
+export async function applyEvent(
+  db: Db,
+  provider: PaymentProvider,
+  event: PaymentEvent,
+): Promise<void> {
   await withContext(db, 'system', async (tx) => {
     const payment = await lockPayment(tx, await findPaymentId(tx, provider, event));
     if (
@@ -457,7 +489,7 @@ export async function receiveEvent(
       } else if (payment.ruleId) {
         const isApplied = await applyBudgetPayment(tx, payment);
         if (!isApplied) await returnMoney(tx, payment, 'not_possible');
-      } else await applyPlanPayment(tx, payment);
+      } else await applyPlanPayment(tx, payment, event.chargeRef);
     }
   });
 }
@@ -551,6 +583,13 @@ export async function completeTestCheckout(
   type: 'paid' | 'failed',
 ): Promise<void> {
   const { amount, currency } = await readTestCheckout(db, id);
-  const signed = signTestEvent({ id: `${id}-${type}`, type, paymentId: id, amount, currency });
+  const signed = signTestEvent({
+    id: `${id}-${type}`,
+    type,
+    paymentId: id,
+    chargeRef: `test_${id}`,
+    amount,
+    currency,
+  });
   await receiveEvent(db, provider, signed.body, signed.headers);
 }

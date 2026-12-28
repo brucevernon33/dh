@@ -333,6 +333,10 @@ export type Plan = {
   /** One need without a plan. `off`: the country does not offer it. */
   freeAction: 'available' | 'used' | 'off';
   price: Price | null;
+  /** The automatic renewal that the person permitted. We never charge more than `maxAmount`. */
+  renewal: { maxAmount: number; currency: string } | null;
+  /** The provider of the country can renew a plan automatically. */
+  canRenew: boolean;
 };
 
 /** The browser must open `url` to pay. */
@@ -401,6 +405,11 @@ export type Payout = {
   onHold: boolean;
   sentAt: IsoDateTime | null;
   createdAt: IsoDateTime;
+};
+export type PayoutAccount = {
+  provider: string;
+  /** `waiting`: the provider needs more data, or examines them. */
+  status: 'none' | 'waiting' | 'ready' | 'unavailable';
 };
 export type AdminPayout = Payout & { userName: string | null };
 export type AdminPrice = {
@@ -705,6 +714,9 @@ export const AUDIT_ACTIONS = [
   'review.appealed',
   'payment.refunded',
   'payment.reversed',
+  'plan.renewal_accepted',
+  'plan.renewal_stopped',
+  'payout.account_opened',
   'payout.requested',
   'payout.held',
   'payout.released',
@@ -1410,7 +1422,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     prices: () => request<Price[]>('GET', '/prices'),
     plan: {
       get: () => request<Plan>('GET', '/me/plan'),
-      checkout: () => request<Checkout>('POST', '/me/plan/checkout'),
+      /** `renews`: the person permits a charge each year, until the person stops it. */
+      checkout: ({ renews = false }: { renews?: boolean } = {}) =>
+        request<Checkout>('POST', '/me/plan/checkout', { body: { renews } }),
+      stopRenewal: () => request<{ id: string }>('POST', '/me/plan/stop-renewal'),
     },
     promotions: {
       /** The sponsored needs of this hour in the country of the user, or in one city. */
@@ -1474,6 +1489,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
       get: () => request<Earnings[]>('GET', '/me/earnings'),
       rewards: (query: PageQuery = {}) => request<Reward[]>('GET', '/me/rewards', { query }),
       payouts: (query: PageQuery = {}) => request<Payout[]>('GET', '/me/payouts', { query }),
+      payoutAccounts: () => request<PayoutAccount[]>('GET', '/me/payout-accounts'),
+      /** The browser must open `url`. The person writes the bank data there. */
+      openPayoutAccount: (provider: string) =>
+        request<{ url: string }>('POST', `/me/payout-accounts/${id(provider)}/open`),
       /** Asks for all available rewards in one currency. */
       requestPayout: (currency: string) =>
         request<Payout[]>('POST', '/me/payouts', { body: { currency } }),

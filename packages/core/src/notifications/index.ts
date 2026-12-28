@@ -119,7 +119,17 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
   },
   'plan.ending': {
     subject: 'Your plan ends soon',
-    line: 'Your yearly plan ends in less than 30 days. It does not renew automatically. Open the page to pay for the next year.',
+    line: 'Your yearly plan ends in less than 30 days. If you permitted automatic renewal, we charge you one day before the end. The page shows the amount, and you can stop the renewal there. Without it, open the page to pay for the next year.',
+    path: '/plan',
+  },
+  'plan.renewal_failed': {
+    subject: 'We could not renew your plan',
+    line: 'Your bank or card did not permit the payment. We try again each day until 3 days after the end of your plan. You can also pay on the page.',
+    path: '/plan',
+  },
+  'plan.renewal_stopped': {
+    subject: 'Your plan does not renew automatically now',
+    line: 'The price, your country or the payment method changed, or we got no payment. Nothing was charged. Open the page to pay for the next year.',
     path: '/plan',
   },
   'promotion.won': {

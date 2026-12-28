@@ -76,6 +76,25 @@ it('accepts a webhook without an origin, but not without a correct signature', a
   expect((await buyer.client.plan.get()).data.status).toBe('active');
 });
 
+it('renews a plan only with the consent of the person', async () => {
+  const { client } = await api.member();
+  expect((await client.plan.get()).data).toMatchObject({ canRenew: true, renewal: null });
+  await expect(client.plan.stopRenewal()).rejects.toMatchObject({ code: 'CONFLICT' });
+  const { data } = await client.plan.checkout({ renews: true });
+  await client.testCheckout.complete(data.paymentId, 'paid');
+  expect((await client.plan.get()).data.renewal).toEqual({ maxAmount: 590, currency: 'INR' });
+  await client.plan.stopRenewal();
+  expect((await client.plan.get()).data).toMatchObject({ status: 'active', renewal: null });
+});
+
+it('has no payout account for a provider that does not need one', async () => {
+  const { client } = await api.member();
+  expect((await client.earnings.payoutAccounts()).data).toEqual([]);
+  await expect(client.earnings.openPayoutAccount('test')).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+});
+
 it('tells a person without a plan that a plan is necessary', async () => {
   const [author, other] = [await api.member(), await api.member()];
   const { data: draft } = await author.client.needs.create({

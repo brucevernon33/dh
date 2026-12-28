@@ -1,4 +1,4 @@
-import type { Reward } from '@dh/api/client';
+import type { PayoutAccount, Reward } from '@dh/api/client';
 import { Badge, Button, EmptyState } from '@dh/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
@@ -8,6 +8,7 @@ import { one, Pager } from '@/components/pager';
 import { requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { formatDate, payoutState, rewardStatusNames, statusTone } from '@/lib/text';
+import { AccountButton } from './account-button';
 import { PayoutButton } from './payout-button';
 
 export const metadata: Metadata = { title: 'Earnings' };
@@ -17,21 +18,58 @@ const kindNames: Record<Reward['kind'], string> = {
   success: 'for the success',
 };
 
+const accountText: Record<PayoutAccount['status'], { title: string; line: string }> = {
+  none: {
+    title: 'Set up your payout account',
+    line: 'The payment provider needs your bank data before a payout. You write them on its page. We do not see them.',
+  },
+  waiting: {
+    title: 'Your payout account is not ready',
+    line: 'The payment provider needs more data, or examines them. Open its page to see the state.',
+  },
+  unavailable: {
+    title: 'Payouts are not possible in your country yet',
+    line: 'The payment provider cannot pay persons in your country. Your rewards stay in your account.',
+  },
+  ready: { title: 'Your payout account is ready', line: 'You can ask for a payout.' },
+};
+
 export default async function EarningsPage({ searchParams }: PageProps<'/earnings'>) {
   await requireMe();
   const cursor = one((await searchParams).cursor);
   const api = await serverApi();
-  const [{ data: totals }, { data: rewards, nextCursor }, { data: payouts }] = await Promise.all([
-    api.earnings.get(),
-    api.earnings.rewards({ cursor }),
-    api.earnings.payouts({ limit: 10 }),
-  ]);
+  const [{ data: totals }, { data: rewards, nextCursor }, { data: payouts }, { data: accounts }] =
+    await Promise.all([
+      api.earnings.get(),
+      api.earnings.rewards({ cursor }),
+      api.earnings.payouts({ limit: 10 }),
+      api.earnings.payoutAccounts(),
+    ]);
   return (
     <>
       <PageHead
         title="Earnings"
         intro="The platform holds each reward for 7 days after its condition is true. Then you can ask for a payout."
       />
+      {accounts
+        .filter(({ status }) => status !== 'ready')
+        .map(({ provider, status }) => (
+          <section
+            key={provider}
+            aria-label="Payout account"
+            className="mb-5 grid justify-items-start gap-4 rounded-card border border-edge bg-surface p-5 shadow-lift sm:p-8"
+          >
+            <div>
+              <h2 className="text-2xl leading-tight">{accountText[status].title}</h2>
+              <p className="mt-2 max-w-[60ch]">{accountText[status].line}</p>
+            </div>
+            {status === 'unavailable' ? null : (
+              <AccountButton provider={provider}>
+                {status === 'none' ? 'Set up the account' : 'Continue at the provider'}
+              </AccountButton>
+            )}
+          </section>
+        ))}
       {totals.map((total) => (
         <section
           key={total.currency}
