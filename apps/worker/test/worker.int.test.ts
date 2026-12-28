@@ -1,12 +1,24 @@
-import { outbox } from '@dh/core';
-import { withContext } from '@dh/db';
+import { type Email, outbox } from '@dh/core';
+import { contactData, withContext } from '@dh/db';
 import { DOMAIN_EVENTS_QUEUE } from '@dh/db/migrate';
-import { createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import { addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest';
 import { startWorker, type Worker } from '../src/worker.ts';
 
 let database: TestDatabase;
 let worker: Worker | undefined;
+const emails: Email[] = [];
+let isMailDown = false;
+const notifications = {
+  appName: 'DH',
+  baseUrl: 'http://localhost:3000',
+  mailer: {
+    send: async (email: Email) => {
+      if (isMailDown) throw new Error('The mail server is down.');
+      emails.push(email);
+    },
+  },
+};
 const lines: string[] = [];
 const write = (data: object, message: string) => void lines.push(JSON.stringify([message, data]));
 const log = { info: write, error: write };
@@ -19,6 +31,8 @@ beforeEach(async () => {
   await database.admin.query('delete from outbox_events');
   await database.admin.query('delete from pgboss.job');
   lines.length = 0;
+  emails.length = 0;
+  isMailDown = false;
 });
 afterEach(async () => {
   await worker?.stop();
@@ -26,7 +40,12 @@ afterEach(async () => {
 });
 
 const start = async () => {
-  worker = await startWorker({ databaseUrl: database.appUrl, log, pollMilliseconds: 20 });
+  worker = await startWorker({
+    databaseUrl: database.appUrl,
+    log,
+    notifications,
+    pollMilliseconds: 20,
+  });
   return worker;
 };
 const add = (...keys: string[]) =>
@@ -89,6 +108,62 @@ it('stops without a lost event', async () => {
   expect((await jobs()).length + ((await pending()) ?? 0)).toBe(50);
 });
 
+async function addReferral(expiresIn: string): Promise<string> {
+  const [author, referrer] = [await addUser(database), await addUser(database)];
+  const need = await database.admin.query(
+    `insert into needs (author_id, type, title, description, category, country_code, reward_type,
+       success_fee, currency, success_conditions, ends_at, status, payment_confirmed_at)
+     values ($1, 'service', 'A need', 'Text', 'Software', 'IN', 'success', 1000, 'INR', 'Done',
+       now() + interval '30 days', 'published', now()) returning id`,
+    [author],
+  );
+  const referral = await database.admin.query(
+    `insert into referrals (need_id, referrer_id, country_code, status, source, candidate_key,
+       expires_at, protected_until)
+     values ($1, $2, 'IN', 'sent', 'direct', gen_random_uuid()::text, now() + $3::interval, now())
+     returning id`,
+    [need.rows[0].id, referrer, expiresIn],
+  );
+  const id = referral.rows[0].id as string;
+  await database.admin.query(
+    'insert into referral_candidates (referral_id, name, email) values ($1, $2, $3)',
+    [
+      id,
+      contactData.encryptRandom('referral_candidates.name', 'Ravi'),
+      contactData.encryptRandom('referral_candidates.email', 'ravi@example.com'),
+    ],
+  );
+  return id;
+}
+
+it('sends the email of an event, also if the mail server fails first', async () => {
+  const referralId = await addReferral('1 day');
+  isMailDown = true;
+  await withContext(database.app, 'system', (tx) =>
+    outbox.enqueue(tx, {
+      topic: 'referral.sent',
+      payload: { referralId },
+      idempotencyKey: `sent:${referralId}`,
+    }),
+  );
+  await start();
+  await vi.waitFor(() => expect(lines.join()).toContain('A message did not go out'), 8000);
+  expect(lines.join()).not.toContain('ravi@');
+  isMailDown = false;
+  await vi.waitFor(() => expect(emails.map((email) => email.to)).toEqual(['ravi@example.com']), {
+    timeout: 20_000,
+  });
+}, 40_000);
+
+it('closes a referral that got no answer in time', async () => {
+  const id = await addReferral('-1 minute');
+  await start();
+  await vi.waitFor(async () => {
+    const { rows } = await database.admin.query('select status from referrals where id = $1', [id]);
+    expect(rows).toEqual([{ status: 'expired' }]);
+  }, 5000);
+});
+
 it('tells its health', async () => {
   const running = await start();
   const get = async (path: string) => {
@@ -104,7 +179,12 @@ it('tells its health', async () => {
 
 it('is not ready if the database does not operate', async () => {
   const other = await createTestDatabase();
-  const running = await startWorker({ databaseUrl: other.appUrl, log, pollMilliseconds: 20 });
+  const running = await startWorker({
+    databaseUrl: other.appUrl,
+    log,
+    notifications,
+    pollMilliseconds: 20,
+  });
   try {
     await other.drop();
     await vi.waitFor(async () => {

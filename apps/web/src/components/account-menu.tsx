@@ -35,6 +35,9 @@ export function AccountMenu({ name, email }: { name: string; email: string }) {
         <MenuItem asChild>
           <Link href="/security">Security</Link>
         </MenuItem>
+        <MenuItem asChild>
+          <Link href="/organisations">Organisations</Link>
+        </MenuItem>
         <MenuItem onSelect={signOut}>Sign out</MenuItem>
       </MenuContent>
     </Menu>

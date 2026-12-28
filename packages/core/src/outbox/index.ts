@@ -10,7 +10,21 @@ export type OutboxTopic =
   | 'role.granted'
   | 'role.revoked'
   | 'country.updated'
-  | 'organisation.created';
+  | 'organisation.created'
+  | 'need.submitted'
+  | 'need.published'
+  | 'need.returned'
+  | 'need.closed'
+  | 'referral.sent'
+  | 'referral.consented'
+  | 'referral.consent_removed'
+  | 'referral.accepted'
+  | 'referral.started'
+  | 'referral.succeeded'
+  | 'referral.rejected'
+  | 'referral.expired'
+  | 'dispute.opened'
+  | 'dispute.resolved';
 
 /** The payload contains ids and codes only. It must not contain contact data. */
 export type NewOutboxEvent = {

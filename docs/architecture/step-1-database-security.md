@@ -79,7 +79,7 @@ The file `packages/db/src/contact-data.ts` encrypts these columns with AES-256-G
 | `verifications.identifier` | Equal value | Contains the phone number during a phone check |
 | `verifications.value` | None | Contains the email address during a passkey registration |
 
-- **Key:** `CONTACT_DATA_KEY` has 32 bytes. HKDF makes three keys from it: cipher, nonce and hash. The API and the bootstrap command need the key. The worker and the migrations do not.
+- **Key:** `CONTACT_DATA_KEY` has 32 bytes. HKDF makes three keys from it: cipher, nonce and hash. The API, the worker and the bootstrap command need the key. The migrations do not.
 - **Lookup:** the nonce is a keyed hash of the column name and the text. Thus, the same text gives the same value, and `=` and unique constraints operate. A column without a lookup gets a random nonce.
 - **Column name:** it is part of the authentication tag. A value from one column is not valid in a different column.
 - **Checks:** the database refuses a value that does not start with `v1.`.

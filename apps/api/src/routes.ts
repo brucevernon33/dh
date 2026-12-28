@@ -2,27 +2,9 @@ import { account, admin, FRESH_SECONDS, type Identity, organisations } from '@dh
 import type { Db } from '@dh/db';
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
 import { sql } from 'drizzle-orm';
-import type { Context } from 'hono';
 import { type AppEnv, wire, wirePage } from './http.ts';
+import { body, errors, json, many, one, requestMeta, signedIn } from './route-helpers.ts';
 import * as schemas from './schemas.ts';
-
-const json = <Schema extends z.ZodType>(schema: Schema, description = 'Success') => ({
-  description,
-  content: { 'application/json': { schema } },
-});
-const one = <Schema extends z.ZodType>(schema: Schema) => json(z.object({ data: schema }));
-const many = <Schema extends z.ZodType>(schema: Schema) =>
-  json(z.object({ data: z.array(schema), nextCursor: z.string().optional() }));
-const body = <Schema extends z.ZodType>(schema: Schema) => ({
-  required: true,
-  content: { 'application/json': { schema } },
-});
-const signedIn = {
-  security: [{ session: [] }],
-};
-const errors = { default: json(schemas.failure, 'An error') };
-
-const requestMeta = (c: Context<AppEnv>) => ({ requestId: c.get('requestId') });
 
 export function addRoutes(app: OpenAPIHono<AppEnv>, db: Db, identity: Identity): void {
   app.openapi(

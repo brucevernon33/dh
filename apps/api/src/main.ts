@@ -1,10 +1,11 @@
 import { createIdentity, safeError } from '@dh/core';
+import { createSmtpMailer } from '@dh/core/mail';
 import { closeDb, contactData, createDb } from '@dh/db';
 import { serve } from '@hono/node-server';
 import { pino } from 'pino';
 import { createApp } from './app.ts';
 import { loadApiEnv } from './env.ts';
-import { consoleSms, createSmtpMailer, noSms } from './messages.ts';
+import { consoleSms, noSms } from './messages.ts';
 
 const env = loadApiEnv();
 contactData.setContactDataKey(env.CONTACT_DATA_KEY);
@@ -33,6 +34,8 @@ const identity = createIdentity({
 const app = createApp({
   db,
   identity,
+  mailer,
+  appName: env.APP_NAME,
   trustedOrigins: env.trustedOrigins,
   trustedProxies: env.TRUSTED_PROXIES,
   log,

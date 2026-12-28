@@ -13,7 +13,7 @@
     "format": "biome check --write .",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test && pnpm test:hooks",
-    "test:integration": "turbo run test:integration --concurrency=1",
+    "test:integration": "turbo run test:integration --concurrency=2",
     "test:e2e": "turbo run build --filter=@dh/web && pnpm --filter @dh/web test:e2e",
     "db:migrate": "pnpm --filter @dh/db migrate",
     "db:seed": "pnpm --filter @dh/db seed",

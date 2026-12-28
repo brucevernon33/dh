@@ -4,9 +4,9 @@ Last update: 2026-12-26
 
 ## Status
 
-Step 1 (Foundation) of 8 has all its code. Task 10 (encryption of contact data) is complete. Steps 2 to 8 are not started.
-Step 1 is committed on the branch `step-1-foundation`, but it is not pushed. Task 10 is not committed.
-The design is in `docs/architecture/`: `step-1-foundation.md`, `step-1-api.md` and `step-1-database-security.md`.
+Step 1 (Foundation) and task 10 (encryption of contact data) are complete and in pull request 1.
+Step 2 (Referral core) is complete on the branch `step-2-referral-core`. Its design is `docs/architecture/step-2-referral-core.md`.
+Steps 3 to 8 are not started. The branches wait for a merge by the user.
 
 - `packages/*`: configuration, database, core rules and design system.
 - `apps/api` (port 4000), `apps/web` (port 3000), `apps/worker` (health port 4001).
@@ -20,25 +20,25 @@ The design is in `docs/architecture/`: `step-1-foundation.md`, `step-1-api.md` a
 
 ## Last run
 
-- Encrypted `users.email`, `users.phone_number`, `verifications.identifier` and `verifications.value` with AES-256-GCM. The code is in `packages/db/src/contact-data.ts`.
-- The request limits now use a keyed hash of the email address.
-- Admin search finds a part of the name or one full email address. It cannot find a part of an email address.
-- `CONTACT_DATA_KEY` is a new necessary variable for the API and the bootstrap command. The local `.env` has a local value.
-- All unit, integration and browser tests passed. The new storage test failed when each protection was removed.
+- The core has the modules `needs`, `referrals`, `notifications` and `admin/disputes`.
+- The API has the endpoints of step 2 in `apps/api/src/referral-routes.ts`, and the typed client has their functions.
+- The worker sends the emails of the outbox events and closes old referrals. It now needs `CONTACT_DATA_KEY`, `SMTP_URL`, `MAIL_FROM` and `APP_URL`.
+- The web has the pages `/needs`, `/referrals`, `/r/[code]`, `/consent/[token]` and `/admin/disputes`. The home page shows real data.
+- The browser test server also starts the worker. The old `e2e/stub-api.ts` is removed, because the real API replaces it.
+- The review added a limit of 20 sent referrals in 24 hours. A referral that the person refused gives no protection now.
+- All unit, integration and browser tests passed. A test failed when each of eight database and code protections was removed.
 
 ## Next steps
 
-1. Task 1.8: push and run CI for the first time. The GitHub repository is public. The user must first decide if it becomes private.
-2. Commit task 10 when the user asks.
-3. Task 2: start the referral core. Write its design in `docs/architecture/` first.
-4. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
+1. Examine the CI result of the step 2 pull request. Merge pull request 1 first, then the step 2 pull request.
+2. Task 3: money. Write its design in `docs/architecture/` first.
+3. Task 11: envelope encryption and key change for `CONTACT_DATA_KEY`. Do this before production.
 
 ## Known problems
 
 - If Docker reports `container with given ID already exists`, run `docker compose up -d --wait --force-recreate`. The data stays in its volume.
 - Next.js keeps an `X-Forwarded-For` value from a visitor. The host must replace this header (task 9). Vercel does this.
 - No SMS provider is set. Production refuses the console adapter, so phone checks do not operate there.
-- No consumer reads the `domain-events` queue yet. The first one comes in step 2.
 - Integration and browser tests share one PostgreSQL template. Do not run them at the same time.
 - The `task-master-ai` MCP server had a connection timeout. The `task-master` CLI operates correctly.
 - `.mcp.json` and the graph hooks contain paths for this computer. On a new computer, run `code-review-graph install --platform claude-code --no-instructions`.
@@ -49,12 +49,31 @@ The design is in `docs/architecture/`: `step-1-foundation.md`, `step-1-api.md` a
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-26T04:47Z, event Stop
-- Continue the session: `claude --resume a1a5787a-d21b-4f66-9dbb-97bfc167a1a3`
-- Tasks: 1 of 11 done. In progress:
-  - 1 Step 1: Foundation
-  - 1.8 First run of CI on GitHub (pending)
+- Saved: 2026-12-26T05:05Z, event SessionEnd (other)
+- Continue the session: `claude --resume d29e5635-6561-425d-b063-ea0514907e5a`
+- Tasks: 2 of 12 done. In progress:
+  - 2 Step 2: Referral core
+  - 2.2 Needs in the core (in-progress)
+  - 2.3 Referrals, links and consent in the core (pending)
+  - 2.4 Disputes in the core (pending)
+  - 2.5 Worker consumer and messages (pending)
+  - 2.6 HTTP API and typed client for step 2 (pending)
+  - 2.7 Web pages for step 2 (pending)
+  - 2.8 Final checks and review of step 2 (pending)
 - Code graph: updated
 - claude-mem: the worker operates
-- Files that changed after the last handover text: 0
+- Files that changed after the last handover text: 48
+  - `apps/api/package.json`
+  - `apps/api/src/app.ts`
+  - `apps/api/src/client/index.ts`
+  - `apps/api/src/main.ts`
+  - `apps/api/src/messages.ts`
+  - `apps/api/src/referral-routes.ts`
+  - `apps/api/src/route-helpers.ts`
+  - `apps/api/src/routes.ts`
+  - `apps/api/src/schemas.ts`
+  - `apps/api/test/app.int.test.ts`
+  - `apps/api/test/helpers.ts`
+  - `apps/api/test/referrals.int.test.ts`
+  - and 36 more
 <!-- auto:end -->

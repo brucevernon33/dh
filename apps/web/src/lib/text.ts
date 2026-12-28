@@ -2,8 +2,14 @@ import type {
   AuditAction,
   AuthStrength,
   CountryStatus,
+  Need,
+  NeedStatus,
+  NeedType,
   OrganisationRole,
   PlatformRole,
+  ReferralParty,
+  ReferralStatus,
+  RewardType,
   UserStatus,
   VerificationStatus,
 } from '@dh/api/client';
@@ -69,7 +75,68 @@ export const auditNames: Record<AuditAction, string> = {
   'country.updated': 'Changed a country',
   'organisation.created': 'Created an organisation',
   'admin.bootstrapped': 'Set up the first superadmin',
+  'need.submitted': 'Sent a need for approval',
+  'need.published': 'Published a need',
+  'need.returned': 'Returned a need to its author',
+  'need.closed': 'Closed a need',
+  'referral.sent': 'Sent a referral',
+  'referral.consented': 'Gave consent to a referral',
+  'referral.consent_removed': 'Removed consent from a referral',
+  'referral.accepted': 'Accepted a referral',
+  'referral.started': 'Started the work of a referral',
+  'referral.succeeded': 'Confirmed the result of a referral',
+  'referral.rejected': 'Rejected a referral',
+  'referral.expired': 'Closed an old referral',
+  'dispute.opened': 'Opened a dispute',
+  'dispute.resolved': 'Decided a dispute',
 };
+
+export const needTypeNames: Record<NeedType, string> = {
+  service: 'Service',
+  lead: 'Lead',
+  job: 'Job',
+  referral: 'Referral',
+  other: 'Other',
+};
+
+export const rewardTypeNames: Record<RewardType, string> = {
+  success: 'After success',
+  accepted: 'For each accepted referral',
+  both: 'For each accepted referral, and after success',
+};
+
+export const needStatusNames: Record<NeedStatus, string> = {
+  draft: 'Draft',
+  pending_approval: 'Waiting for approval',
+  published: 'Published',
+  closed: 'Closed',
+};
+
+export const referralStatusNames: Record<ReferralStatus, string> = {
+  sent: 'Waiting for consent',
+  consented: 'Waiting for the requester',
+  accepted: 'Accepted',
+  in_progress: 'In progress',
+  successful: 'Successful',
+  rejected: 'Closed',
+  expired: 'Expired',
+};
+
+export const partyNames: Record<ReferralParty, string> = {
+  requester: 'The requester',
+  referrer: 'The referrer',
+  candidate: 'The referred person',
+  administrator: 'An administrator',
+  system: 'The system',
+};
+
+const regionNames = new Intl.DisplayNames('en', { type: 'region' });
+export const countryName = (code: string) => regionNames.of(code) ?? code;
+
+export const placeText = (need: Pick<Need, 'city' | 'countryCode' | 'remote'>) =>
+  [need.city, countryName(need.countryCode), need.remote ? 'remote is possible' : null]
+    .filter(Boolean)
+    .join(', ');
 
 export const statusTone = {
   active: 'ok',
@@ -81,6 +148,17 @@ export const statusTone = {
   stopped: 'danger',
   rejected: 'danger',
   deleted: 'neutral',
+  pending_approval: 'warn',
+  published: 'ok',
+  closed: 'neutral',
+  sent: 'warn',
+  consented: 'warn',
+  accepted: 'ok',
+  in_progress: 'ok',
+  successful: 'ok',
+  expired: 'neutral',
+  open: 'warn',
+  resolved: 'neutral',
 } as const;
 
 const dateFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'UTC' });

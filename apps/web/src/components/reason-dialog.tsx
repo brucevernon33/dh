@@ -23,13 +23,18 @@ export const reasonError = (reason: string) =>
       ? 'Use 500 characters or fewer.'
       : undefined;
 
-export function ReasonField({ error }: { error?: string | undefined }) {
+const AUDIT_HINT =
+  'The audit log keeps this text. Do not write an email address or a phone number.';
+
+export function ReasonField({
+  error,
+  hint = AUDIT_HINT,
+}: {
+  error?: string | undefined;
+  hint?: string | undefined;
+}) {
   return (
-    <Field
-      label="Reason"
-      hint="The audit log keeps this text. Do not write an email address or a phone number."
-      error={error}
-    >
+    <Field label="Reason" hint={hint} error={error}>
       <Textarea name="reason" maxLength={500} />
     </Field>
   );
@@ -44,6 +49,8 @@ type ReasonDialogProps = {
   confirm: string;
   confirmPending: string;
   danger?: boolean;
+  /** Tells who can read the reason. */
+  hint?: string;
   done: string;
   children?: ReactNode;
   action: (reason: string, data: FormData) => Promise<unknown>;
@@ -80,6 +87,7 @@ function ReasonForm({
   confirmPending,
   danger = false,
   done,
+  hint,
   children,
   action,
   onDone,
@@ -105,7 +113,7 @@ function ReasonForm({
     <form {...formProps} className="grid gap-5">
       {formError ? <Notice tone="danger">{formError}</Notice> : null}
       {children}
-      <ReasonField error={errors.reason} />
+      <ReasonField error={errors.reason} hint={hint} />
       <Button type="submit" variant={danger ? 'danger' : 'primary'} pending={pending}>
         {pending ? confirmPending : confirm}
       </Button>

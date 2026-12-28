@@ -8,7 +8,13 @@ import { createCipheriv, createDecipheriv, createHmac, hkdfSync, randomBytes } f
  */
 
 export type EncryptedColumn =
-  'users.email' | 'users.phone_number' | 'verifications.identifier' | 'verifications.value';
+  | 'users.email'
+  | 'users.phone_number'
+  | 'verifications.identifier'
+  | 'verifications.value'
+  | 'referral_candidates.name'
+  | 'referral_candidates.email'
+  | 'referral_candidates.phone_number';
 
 const PREFIX = 'v1.';
 const NONCE_BYTES = 12;

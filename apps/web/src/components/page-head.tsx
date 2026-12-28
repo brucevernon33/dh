@@ -1,3 +1,4 @@
+import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 export function PageHead({
@@ -55,5 +56,32 @@ export function Panel({ children, id }: { children: ReactNode; id?: string }) {
     <div id={id} className="rounded-card border border-edge bg-surface shadow-lift">
       {children}
     </div>
+  );
+}
+
+/** Put a PageHead in a "-mt-6" box after this link. */
+export function BackLink({ href, children }: { href: string; children: ReactNode }) {
+  return (
+    <p className="mt-4">
+      <Link href={href} className="inline-flex min-h-11 items-center text-link">
+        {children}
+      </Link>
+    </p>
+  );
+}
+
+export function Facts({ items }: { items: [label: string, value: ReactNode][] }) {
+  return (
+    <dl className="px-5 sm:px-8">
+      {items.map(([label, value]) => (
+        <div
+          key={label}
+          className="grid gap-x-8 border-line border-t py-4 first:border-0 sm:grid-cols-[14rem_minmax(0,1fr)]"
+        >
+          <dt className="text-muted">{label}</dt>
+          <dd className="whitespace-pre-line text-lg [overflow-wrap:anywhere]">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

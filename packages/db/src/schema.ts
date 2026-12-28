@@ -9,6 +9,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -71,7 +72,34 @@ export const verificationStatus = pgEnum('verification_status', [
   'rejected',
 ]);
 export const organisationStatus = pgEnum('organisation_status', ['active', 'suspended', 'deleted']);
-export const auditActorType = pgEnum('audit_actor_type', ['user', 'system']);
+/** A `candidate` is a referred person without an account. */
+export const auditActorType = pgEnum('audit_actor_type', ['user', 'system', 'candidate']);
+export const needType = pgEnum('need_type', ['service', 'lead', 'job', 'referral', 'other']);
+export const rewardType = pgEnum('reward_type', ['accepted', 'success', 'both']);
+export const needStatus = pgEnum('need_status', [
+  'draft',
+  'pending_approval',
+  'published',
+  'closed',
+]);
+export const referralStatus = pgEnum('referral_status', [
+  'sent',
+  'consented',
+  'accepted',
+  'in_progress',
+  'successful',
+  'rejected',
+  'expired',
+]);
+export const referralSource = pgEnum('referral_source', ['direct', 'link']);
+export const referralParty = pgEnum('referral_party', [
+  'requester',
+  'referrer',
+  'candidate',
+  'administrator',
+  'system',
+]);
+export const disputeStatus = pgEnum('dispute_status', ['open', 'resolved']);
 
 export const countries = pgTable(
   'countries',
@@ -349,6 +377,210 @@ export const outboxEvents = pgTable(
     createdAt: createdAt(),
   },
   (t) => [index('outbox_events_pending_idx').on(t.id).where(sql`${t.publishedAt} is null`)],
+);
+
+// ---------------------------------------------------------------------------
+// Needs and referrals. See docs/architecture/step-2-referral-core.md.
+// ---------------------------------------------------------------------------
+
+export const needs = pgTable(
+  'needs',
+  {
+    id: id(),
+    authorId: uuid('author_id')
+      .notNull()
+      .references(() => users.id),
+    /** `null` if the author posts as an individual. */
+    organisationId: uuid('organisation_id').references(() => organisations.id),
+    type: needType('type').notNull(),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    category: text('category').notNull(),
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    city: text('city'),
+    remote: boolean('remote').notNull().default(false),
+    rewardType: rewardType('reward_type').notNull(),
+    /** Fees are in the smallest unit of the currency, for example paise or cents. */
+    acceptedFee: bigint('accepted_fee', { mode: 'number' }),
+    successFee: bigint('success_fee', { mode: 'number' }),
+    currency: text('currency').notNull(),
+    successConditions: text('success_conditions').notNull(),
+    protectionDays: integer('protection_days').notNull().default(180),
+    endsAt: time('ends_at').notNull(),
+    status: needStatus('status').notNull().default('draft'),
+    returnReason: text('return_reason'),
+    paymentConfirmedAt: time('payment_confirmed_at'),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    publishedAt: time('published_at'),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index('needs_status_id_idx').on(t.status, t.id),
+    index('needs_country_status_id_idx').on(t.countryCode, t.status, t.id),
+    index('needs_author_idx').on(t.authorId, t.id),
+    index('needs_organisation_idx').on(t.organisationId, t.id),
+    check(
+      'needs_reward',
+      sql`(${t.acceptedFee} is not null) = (${t.rewardType} in ('accepted', 'both'))
+        and (${t.successFee} is not null) = (${t.rewardType} in ('success', 'both'))
+        and coalesce(${t.acceptedFee}, 1) > 0 and coalesce(${t.successFee}, 1) > 0`,
+    ),
+    check('needs_protection_days', sql`${t.protectionDays} between 1 and 730`),
+    check(
+      'needs_published',
+      sql`${t.status} <> 'published' or ${t.paymentConfirmedAt} is not null`,
+    ),
+  ],
+);
+
+export const referralLinks = pgTable(
+  'referral_links',
+  {
+    id: id(),
+    needId: uuid('need_id')
+      .notNull()
+      .references(() => needs.id),
+    referrerId: uuid('referrer_id')
+      .notNull()
+      .references(() => users.id),
+    code: text('code').notNull().unique(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('referral_links_need_referrer_idx').on(t.needId, t.referrerId),
+    index('referral_links_referrer_idx').on(t.referrerId),
+  ],
+);
+
+export const referrals = pgTable(
+  'referrals',
+  {
+    id: id(),
+    needId: uuid('need_id')
+      .notNull()
+      .references(() => needs.id),
+    referrerId: uuid('referrer_id')
+      .notNull()
+      .references(() => users.id),
+    /** The country of the need. Row-level security uses it for administrators. */
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    status: referralStatus('status').notNull(),
+    source: referralSource('source').notNull(),
+    linkId: uuid('link_id').references(() => referralLinks.id),
+    /** Only for a candidate who answered a referral link with an account. */
+    candidateUserId: uuid('candidate_user_id').references(() => users.id),
+    /** A keyed hash of the email address. It finds duplicates and does not show the address. */
+    candidateKey: text('candidate_key').notNull(),
+    /** A keyed hash of the token in the consent link. */
+    consentKey: text('consent_key').unique(),
+    note: text('note'),
+    reason: text('reason'),
+    closedBy: referralParty('closed_by'),
+    /** The end of the time for the next answer. */
+    expiresAt: time('expires_at').notNull(),
+    protectedUntil: time('protected_until').notNull(),
+    consentedAt: time('consented_at'),
+    consentRemovedAt: time('consent_removed_at'),
+    acceptedAt: time('accepted_at'),
+    statusChangedAt: time('status_changed_at').notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // The first valid referral wins, also if two requests come at the same time (rule 2.6).
+    uniqueIndex('referrals_candidate_idx')
+      .on(t.needId, t.candidateKey)
+      .where(sql`${t.status} <> 'expired'`),
+    index('referrals_need_idx').on(t.needId, t.id),
+    index('referrals_referrer_idx').on(t.referrerId, t.id),
+    index('referrals_candidate_user_idx').on(t.candidateUserId, t.id),
+    index('referrals_candidate_key_idx').on(t.candidateKey),
+    index('referrals_country_idx').on(t.countryCode, t.id),
+    index('referrals_expiry_idx').on(t.expiresAt).where(sql`${t.status} in ('sent', 'consented')`),
+  ],
+);
+
+/** The data that the requester gets only after consent and acceptance (rules 2.5 and 7.4). */
+export const referralCandidates = pgTable(
+  'referral_candidates',
+  {
+    referralId: uuid('referral_id')
+      .primaryKey()
+      .references(() => referrals.id),
+    name: encryptedValue('name', 'referral_candidates.name').notNull(),
+    email: encryptedValue('email', 'referral_candidates.email').notNull(),
+    phoneNumber: encryptedValue('phone_number', 'referral_candidates.phone_number'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    check(
+      'referral_candidates_encrypted',
+      sql`${t.name} ~ '^v1[.]' and ${t.email} ~ '^v1[.]'
+        and coalesce(${t.phoneNumber}, 'v1.') ~ '^v1[.]'`,
+    ),
+  ],
+);
+
+export const consentCodes = pgTable('consent_codes', {
+  referralId: uuid('referral_id')
+    .primaryKey()
+    .references(() => referrals.id),
+  codeHash: text('code_hash').notNull(),
+  expiresAt: time('expires_at').notNull(),
+  attempts: integer('attempts').notNull().default(0),
+  /** The number of codes that went out in the window. */
+  sentCount: integer('sent_count').notNull().default(1),
+  windowEndsAt: time('window_ends_at').notNull(),
+  createdAt: createdAt(),
+});
+
+export const disputes = pgTable(
+  'disputes',
+  {
+    id: id(),
+    referralId: uuid('referral_id')
+      .notNull()
+      .unique()
+      .references(() => referrals.id),
+    openedBy: uuid('opened_by')
+      .notNull()
+      .references(() => users.id),
+    openedAs: referralParty('opened_as').notNull(),
+    countryCode: text('country_code')
+      .notNull()
+      .references(() => countries.code),
+    reason: text('reason').notNull(),
+    status: disputeStatus('status').notNull().default('open'),
+    /** The party that the decision supports. */
+    decidedFor: referralParty('decided_for'),
+    decision: text('decision'),
+    decidedBy: uuid('decided_by').references(() => users.id),
+    decidedAt: time('decided_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('disputes_country_status_idx').on(t.countryCode, t.status, t.id),
+    check('disputes_opened_as', sql`${t.openedAs} in ('requester', 'referrer')`),
+    check(
+      'disputes_decided_for',
+      sql`${t.decidedFor} is null or ${t.decidedFor} in ('requester', 'referrer')`,
+    ),
+  ],
+);
+
+/** The outbox events that a consumer completed. Delivery is at least once. */
+export const eventDeliveries = pgTable(
+  'event_deliveries',
+  {
+    eventId: uuid('event_id').notNull(),
+    consumer: text('consumer').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [primaryKey({ columns: [t.eventId, t.consumer] })],
 );
 
 // Better Auth reads a session and its user in one query with these relations.

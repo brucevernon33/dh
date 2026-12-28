@@ -1,7 +1,7 @@
 import 'server-only';
 import { type ApiClient, ApiError, createApiClient, type Me } from '@dh/api/client';
 import { cookies, headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { apiUrl } from './env';
 import { safeNextPath } from './next-path';
@@ -30,6 +30,16 @@ export async function requireMe(): Promise<Me> {
   if (me) return me;
   const path = safeNextPath((await headers()).get('x-path'));
   redirect(`/sign-in?next=${encodeURIComponent(path)}`);
+}
+
+/** Shows the "not found" page for an incorrect id and for a record of a different person. */
+export async function orNotFound<T>(result: Promise<{ data: T }>): Promise<T> {
+  try {
+    return (await result).data;
+  } catch (error) {
+    if (error instanceof ApiError && (error.status === 404 || error.status === 400)) notFound();
+    throw error;
+  }
 }
 
 /** True if the user has a passkey. Null means that the server did not tell us. */

@@ -1,9 +1,16 @@
-/** Makes an empty database, then starts the real API and the production build of the web. */
+/** Makes an empty database, then starts the real API, the worker and the production build of the web. */
 import { type ChildProcess, spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { createTestDatabase, prepareTemplate } from '../../../packages/db/src/testing.ts';
-import { API_PORT, APP_URL, CONTACT_DATA_KEY, DATABASE_SUFFIX, WEB_PORT } from './settings.ts';
+import {
+  API_PORT,
+  APP_URL,
+  CONTACT_DATA_KEY,
+  DATABASE_SUFFIX,
+  WEB_PORT,
+  WORKER_HEALTH_PORT,
+} from './settings.ts';
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 if (!existsSync(path('../.next/BUILD_ID'))) {
@@ -35,25 +42,28 @@ async function stop(code: number): Promise<void> {
 process.on('SIGTERM', () => void stop(0));
 process.on('SIGINT', () => void stop(0));
 
-start(
-  process.execPath,
-  ['--import', 'tsx', '--conditions=dh-source', 'src/main.ts'],
-  path('../../api'),
-  {
-    NODE_ENV: 'development',
-    LOG_LEVEL: 'error',
-    APP_URL,
-    API_PORT: String(API_PORT),
-    DATABASE_URL: database.appUrl,
-    BETTER_AUTH_SECRET: 'local-only-secret-for-browser-tests-0123456789',
-    CONTACT_DATA_KEY,
-    AUTH_RATE_LIMIT: 'off',
-    TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
-    SMTP_URL: process.env.SMTP_URL ?? 'smtp://localhost:1025',
-    MAIL_FROM: 'DH <no-reply@dh.localhost>',
-    SMS_ADAPTER: 'console',
-  },
-);
+const node = ['--import', 'tsx', '--conditions=dh-source', 'src/main.ts'];
+const shared = {
+  NODE_ENV: 'development',
+  LOG_LEVEL: 'error',
+  APP_URL,
+  DATABASE_URL: database.appUrl,
+  CONTACT_DATA_KEY,
+  SMTP_URL: process.env.SMTP_URL ?? 'smtp://localhost:1025',
+  MAIL_FROM: 'DH <no-reply@dh.localhost>',
+};
+start(process.execPath, node, path('../../worker'), {
+  ...shared,
+  WORKER_HEALTH_PORT: String(WORKER_HEALTH_PORT),
+});
+start(process.execPath, node, path('../../api'), {
+  ...shared,
+  API_PORT: String(API_PORT),
+  BETTER_AUTH_SECRET: 'local-only-secret-for-browser-tests-0123456789',
+  AUTH_RATE_LIMIT: 'off',
+  TRUSTED_PROXIES: '127.0.0.1/32,::1/128',
+  SMS_ADAPTER: 'console',
+});
 start(path('../node_modules/.bin/next'), ['start', '--port', String(WEB_PORT)], path('..'), {
   NODE_ENV: 'production',
   API_URL: `http://localhost:${API_PORT}`,

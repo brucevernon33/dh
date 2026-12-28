@@ -1,17 +1,4 @@
-import type { Mailer, SmsSender } from '@dh/core';
-import nodemailer from 'nodemailer';
-
-export function createSmtpMailer(url: string, from: string): Mailer & { close(): void } {
-  const transport = nodemailer.createTransport({
-    url,
-    connectionTimeout: 10_000,
-    socketTimeout: 20_000,
-  });
-  return {
-    send: async (email) => void (await transport.sendMail({ from, ...email })),
-    close: () => transport.close(),
-  };
-}
+import type { SmsSender } from '@dh/core';
 
 /** For development only. `env.ts` refuses it in production, because the log shows the code. */
 export const consoleSms: SmsSender = {

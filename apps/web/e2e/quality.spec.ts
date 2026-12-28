@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { join, newPerson } from './helpers';
+import { apiOf, emailLink, join, newPerson, open, publishNeed } from './helpers';
 
 const PUBLIC = [
   '/',
@@ -27,7 +27,7 @@ function watchErrors(page: Page): string[] {
 async function examine(page: Page, path: string): Promise<void> {
   for (const colorScheme of ['light', 'dark'] as const) {
     await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
-    await page.goto(path);
+    await open(page, path);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     const { violations } = await new AxeBuilder({ page })
       .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
@@ -54,4 +54,41 @@ test('the signed-in pages obey the quality rules', async ({ page }) => {
   const errors = watchErrors(page);
   for (const path of SIGNED_IN) await examine(page, path);
   expect(errors).toEqual([]);
+});
+
+test('the pages of a referral obey the quality rules', async ({ browser, page }) => {
+  test.setTimeout(150_000);
+  const author = await (await browser.newContext()).newPage();
+  await Promise.all([
+    join(author, newPerson('Priya Nair')),
+    join(page, newPerson('Thandiwe Mokoena-Featherstonehaugh')),
+  ]);
+  const title = 'An accounting system with an unusually-long-hyphenated-name for three offices';
+  const needId = await publishNeed(author, title);
+  const candidate = newPerson('Lakshminarayanan Venkatasubramanian');
+  const api = await apiOf(page);
+  const referral = await api.needs.refer(needId, {
+    ...candidate,
+    note: 'This person did the same work before.',
+    permissionConfirmed: true,
+  });
+  const consentPath = new URL(await emailLink(candidate.email)).pathname;
+  const link = await api.needs.link(needId);
+  const watched = [watchErrors(page), watchErrors(author)];
+  for (const path of [
+    '/home',
+    '/needs',
+    '/needs/new',
+    `/needs/${needId}`,
+    `/needs/${needId}/refer`,
+    '/referrals',
+    `/referrals/${referral.data.id}`,
+    consentPath,
+  ]) {
+    await examine(page, path);
+  }
+  await examine(author, '/needs/mine');
+  await examine(author, `/needs/${needId}`);
+  await examine(author, `/r/${link.data.code}`);
+  expect(watched.flat()).toEqual([]);
 });

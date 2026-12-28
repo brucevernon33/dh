@@ -59,8 +59,10 @@ export class Outbox {
   sms = { send: async (text: TextMessage) => void this.texts.push(text) };
 
   lastLink(to: string): URL {
-    const email = this.emails.findLast((item) => item.to === to);
-    const link = email?.text.match(/https?:\/\/\S+/)?.[0];
+    const link = this.emails
+      .filter((item) => item.to === to)
+      .map((item) => item.text.match(/https?:\/\/\S+/)?.[0])
+      .findLast(Boolean);
     if (!link) throw new Error('There is no email with a link.');
     return new URL(link);
   }

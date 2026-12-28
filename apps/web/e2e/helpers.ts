@@ -1,9 +1,10 @@
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { type ApiClient, createApiClient, type NeedInput } from '@dh/api/client';
 import { expect, type Page } from '@playwright/test';
 import { totpCode } from '../../../packages/core/test/helpers/totp';
-import { CONTACT_DATA_KEY, DATABASE_URL, MAILPIT_URL } from './settings';
+import { APP_URL, CONTACT_DATA_KEY, DATABASE_URL, MAILPIT_URL } from './settings';
 
 export const PASSWORD = 'correct horse battery';
 export type Person = { name: string; email: string };
@@ -13,23 +14,63 @@ export const newPerson = (name: string): Person => ({
   email: `e2e-${randomUUID()}@example.com`,
 });
 
-/** Finds the link in the newest email to this address. */
-export async function emailLink(to: string): Promise<string> {
-  let link: string | undefined;
+/** Finds a text in the newest email to this address. */
+async function inEmail(to: string, pattern: RegExp): Promise<string> {
+  let found: string | undefined;
   await expect(async () => {
     const query = encodeURIComponent(`to:"${to}"`);
-    const found = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`)).json();
-    const id = found.messages[0]?.ID;
+    const list = await (await fetch(`${MAILPIT_URL}/api/v1/search?query=${query}`)).json();
+    const id = list.messages[0]?.ID;
     expect(id).toBeTruthy();
     const message = await (await fetch(`${MAILPIT_URL}/api/v1/message/${id}`)).json();
-    link = /https?:\/\/\S+/.exec(message.Text)?.[0];
-    expect(link).toBeTruthy();
-  }).toPass({ timeout: 10_000 });
-  return link as string;
+    found = pattern.exec(message.Text)?.[0];
+    expect(found).toBeTruthy();
+  }).toPass({ timeout: 15_000 });
+  return found as string;
+}
+export const emailLink = (to: string) => inEmail(to, /https?:\/\/\S+/);
+export const emailCode = (to: string) => inEmail(to, /\b\d{6}\b/);
+
+/** Uses the API as the signed-in person of the page. It prepares data for a test. */
+export async function apiOf(page: Page): Promise<ApiClient> {
+  const cookies = await page.context().cookies(APP_URL);
+  const cookie = cookies.map(({ name, value }) => `${name}=${value}`).join('; ');
+  return createApiClient({ baseUrl: APP_URL, headers: { cookie, origin: APP_URL } });
+}
+
+export const needInput = (title: string): NeedInput => ({
+  type: 'service',
+  title,
+  description: 'We look for a team that can install it in our three offices.',
+  category: 'Software',
+  countryCode: 'IN',
+  city: 'Pune',
+  remote: true,
+  rewardType: 'both',
+  acceptedFee: 10_000,
+  successFee: 6_000_000,
+  successConditions: 'The contract is signed.',
+  endsAt: new Date(Date.now() + 20 * 86_400_000).toISOString(),
+});
+
+export async function publishNeed(page: Page, title: string): Promise<string> {
+  const api = await apiOf(page);
+  const { data } = await api.needs.create(needInput(title));
+  await api.needs.submit(data.id);
+  return data.id;
+}
+
+/**
+ * Opens a page and waits for all its parts. Next.js first sends a part in a hidden element, then
+ * moves it. During that time, a test can find the same text two times.
+ */
+export async function open(page: Page, path: string): Promise<void> {
+  await page.goto(path);
+  await expect(page.locator('body > div[hidden][id^="S:"]')).toHaveCount(0);
 }
 
 export async function signUp(page: Page, person: Person): Promise<void> {
-  await page.goto('/sign-up');
+  await open(page, '/sign-up');
   await page.getByLabel('Name', { exact: true }).fill(person.name);
   await page.getByLabel('Email', { exact: true }).fill(person.email);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
@@ -48,16 +89,16 @@ export async function fillSignIn(page: Page, email: string, password = PASSWORD)
 /** Signs up, opens the link in the email and signs in. */
 export async function join(page: Page, person: Person): Promise<void> {
   await signUp(page, person);
-  await page.goto(await emailLink(person.email));
+  await open(page, await emailLink(person.email));
   await expect(page.getByRole('heading', { name: 'Your email is confirmed' })).toBeVisible();
-  await page.goto('/sign-in');
+  await open(page, '/sign-in');
   await fillSignIn(page, person.email);
   await page.waitForURL('**/home');
 }
 
 /** Sets up an authenticator app, then signs in again with a code. */
 export async function setUpAuthenticator(page: Page, person: Person): Promise<() => string> {
-  await page.goto('/security');
+  await open(page, '/security');
   await page.getByRole('button', { name: 'Set up app' }).click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('Password', { exact: true }).fill(PASSWORD);

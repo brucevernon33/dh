@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
+import { basename } from 'node:path';
 import pg from 'pg';
 import { closeDb, createDb, type Db } from './client.ts';
 import { encryptForLookup, setContactDataKey } from './contact-data.ts';
@@ -12,7 +13,9 @@ import { seedDatabase } from './seed.ts';
  */
 
 const DEFAULT_ADMIN_URL = 'postgres://postgres:postgres_local@localhost:5432/postgres';
-const TEMPLATE = 'dh_test_template';
+/** Each package has its own databases. Thus, the suites of two packages can run together. */
+const PREFIX = `dh_test_${basename(process.cwd()).replace(/\W/g, '')}_`;
+const TEMPLATE = `${PREFIX}template`;
 
 /** 32 bytes, for tests only. */
 setContactDataKey(Buffer.alloc(32, 'test-key').toString('base64'));
@@ -67,7 +70,8 @@ export async function prepareTemplate(): Promise<void> {
   const target = urls(TEMPLATE);
   await asAdmin(target.maintenance, async (client) => {
     const old = await client.query<{ datname: string }>(
-      `select datname from pg_database where datname like 'dh\\_test\\_%'`,
+      'select datname from pg_database where starts_with(datname, $1)',
+      [PREFIX],
     );
     for (const { datname } of old.rows) {
       await client.query(`drop database if exists "${datname}" with (force)`);
@@ -83,7 +87,7 @@ export async function prepareTemplate(): Promise<void> {
 export async function createTestDatabase(
   suffix = randomUUID().replaceAll('-', '').slice(0, 16),
 ): Promise<TestDatabase> {
-  const name = `dh_test_${suffix}`;
+  const name = `${PREFIX}${suffix}`;
   const target = urls(name);
   await asAdmin(target.maintenance, async (client) => {
     await client.query(`create database "${name}" template "${TEMPLATE}" owner dh_owner`);

@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { emailLink, fillSignIn, join, newPerson, PASSWORD, signUp } from './helpers';
+import { emailLink, fillSignIn, join, newPerson, open, PASSWORD, signUp } from './helpers';
 
 test('a new person signs up, confirms the email address and signs in', async ({ page }) => {
   const person = newPerson('Asha Rao');
   await signUp(page, person);
 
-  await page.goto('/sign-in');
+  await open(page, '/sign-in');
   await fillSignIn(page, person.email);
   await expect(page.getByText('Confirm your email address first')).toBeVisible();
 
-  await page.goto(await emailLink(person.email));
+  await open(page, await emailLink(person.email));
   await page.getByRole('link', { name: 'Sign in' }).last().click();
   await fillSignIn(page, person.email, 'a wrong password');
   await expect(page.getByText('The email address or password is not correct.')).toBeVisible();
@@ -19,7 +19,7 @@ test('a new person signs up, confirms the email address and signs in', async ({ 
   await page.getByRole('button', { name: `Account of ${person.name}` }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).not.toHaveURL(/home/);
-  await page.goto('/home');
+  await open(page, '/home');
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fhome/);
 });
 
@@ -27,7 +27,7 @@ test('a visitor comes back to the page after sign-in', async ({ page }) => {
   const person = newPerson('Marco Bianchi');
   await join(page, person);
   await page.context().clearCookies();
-  await page.goto('/organisations');
+  await open(page, '/organisations');
   await fillSignIn(page, person.email);
   await page.waitForURL('**/organisations');
 });
@@ -36,13 +36,13 @@ test('a person sets a new password, and the old one stops', async ({ page }) => 
   const person = newPerson('Lena Vogt');
   await join(page, person);
   await page.context().clearCookies();
-  await page.goto('/forgot-password');
+  await open(page, '/forgot-password');
   await page.getByLabel('Email', { exact: true }).fill(person.email);
   await page.locator('form').getByRole('button').last().click();
   await expect(async () => {
     expect(await emailLink(person.email)).toContain('/reset-password');
   }).toPass();
-  await page.goto(await emailLink(person.email));
+  await open(page, await emailLink(person.email));
   const next = 'a new and long password';
   for (const field of await page.locator('input[autocomplete="new-password"]').all()) {
     await field.fill(next);
@@ -50,7 +50,7 @@ test('a person sets a new password, and the old one stops', async ({ page }) => 
   await page.locator('form button[type="submit"]').click();
   await expect(page.locator('form input[autocomplete="new-password"]')).toHaveCount(0);
 
-  await page.goto('/sign-in');
+  await open(page, '/sign-in');
   await fillSignIn(page, person.email, PASSWORD);
   await expect(page.getByText('The email address or password is not correct.')).toBeVisible();
   await fillSignIn(page, person.email, next);
@@ -59,11 +59,11 @@ test('a person sets a new password, and the old one stops', async ({ page }) => 
 
 test('a person makes an organisation', async ({ page }) => {
   await join(page, newPerson('Priya Nair'));
-  await page.goto('/organisations/new');
+  await open(page, '/organisations/new');
   await page.locator('input[name="name"]').fill('Nair Trading');
   await page.locator('select[name="countryCode"]').selectOption('IN');
   await page.locator('form button[type="submit"]').click();
   await expect(page.getByRole('heading', { name: 'Nair Trading' })).toBeVisible();
-  await page.goto('/organisations');
+  await open(page, '/organisations');
   await expect(page.getByRole('main').getByText('Nair Trading')).toBeVisible();
 });

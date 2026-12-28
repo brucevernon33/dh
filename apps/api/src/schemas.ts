@@ -1,16 +1,27 @@
 import { z } from '@hono/zod-openapi';
 import {
   type AdminCountry,
+  type AdminDispute,
   type AdminOverview,
   type AdminRole,
   type AdminUser,
   AUDIT_ACTIONS,
   type AuditEvent,
+  type ConsentView,
   type Country,
+  type Dispute,
   type Me,
+  NEED_TYPES,
+  type Need,
+  type OpenedLink,
   type Organisation,
   PERMISSIONS,
   PLATFORM_ROLES,
+  REFERRAL_ACTIONS,
+  REFERRAL_STATUSES,
+  REWARD_TYPES,
+  type Referral,
+  type ReferralLink,
   type SessionSummary,
 } from './client/index.ts';
 
@@ -131,7 +142,7 @@ export const auditEvent = z
   .object({
     id,
     occurredAt: time,
-    actorType: z.enum(['user', 'system']),
+    actorType: z.enum(['user', 'system', 'candidate']),
     actorUserId: id.nullable(),
     actorName: z.string().nullable(),
     action: z.enum(AUDIT_ACTIONS),
@@ -142,6 +153,120 @@ export const auditEvent = z
     metadata: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
   })
   .openapi('AuditEvent') satisfies z.ZodType<AuditEvent>;
+
+const needType = z.enum(NEED_TYPES);
+const rewardType = z.enum(REWARD_TYPES);
+const fee = z.int().positive().nullable();
+export const need = z
+  .object({
+    id,
+    organisationId: id.nullable(),
+    requesterName: z.string(),
+    type: needType,
+    title: z.string(),
+    description: z.string(),
+    category: z.string(),
+    countryCode,
+    city: z.string().nullable(),
+    remote: z.boolean(),
+    rewardType,
+    acceptedFee: fee,
+    successFee: fee,
+    currency: z.string(),
+    successConditions: z.string(),
+    protectionDays: z.int(),
+    endsAt: time,
+    status: z.enum(['draft', 'pending_approval', 'published', 'closed']),
+    returnReason: z.string().nullable(),
+    publishedAt: time.nullable(),
+    createdAt: time,
+    isRequester: z.boolean(),
+    permissions: z.object({
+      edit: z.boolean(),
+      submit: z.boolean(),
+      approve: z.boolean(),
+      close: z.boolean(),
+      refer: z.boolean(),
+    }),
+  })
+  .openapi('Need') satisfies z.ZodType<Need>;
+
+const referralStatus = z.enum(REFERRAL_STATUSES);
+const party = z.enum(['requester', 'referrer', 'candidate', 'administrator', 'system']);
+const disputeStatus = z.enum(['open', 'resolved']);
+const dispute = z
+  .object({
+    id,
+    status: disputeStatus,
+    openedAs: party,
+    reason: z.string(),
+    decidedFor: party.nullable(),
+    decision: z.string().nullable(),
+    createdAt: time,
+    decidedAt: time.nullable(),
+  })
+  .openapi('Dispute') satisfies z.ZodType<Dispute>;
+export const referral = z
+  .object({
+    id,
+    role: z.enum(['candidate', 'referrer', 'requester']),
+    need: z.object({ id, title: z.string(), requesterName: z.string() }),
+    referrerName: z.string(),
+    status: referralStatus,
+    source: z.enum(['direct', 'link']),
+    note: z.string().nullable(),
+    reason: z.string().nullable(),
+    closedBy: party.nullable(),
+    candidate: z
+      .object({ name: z.string(), email: z.string(), phoneNumber: z.string().nullable() })
+      .nullable(),
+    dispute: dispute.nullable(),
+    expiresAt: time,
+    protectedUntil: time,
+    consentedAt: time.nullable(),
+    consentRemovedAt: time.nullable(),
+    acceptedAt: time.nullable(),
+    statusChangedAt: time,
+    createdAt: time,
+    actions: z.array(z.enum(REFERRAL_ACTIONS)),
+  })
+  .openapi('Referral') satisfies z.ZodType<Referral>;
+export const referralLink = z.object({
+  code: z.string(),
+  needId: id,
+}) satisfies z.ZodType<ReferralLink>;
+export const openedLink = z.object({
+  need,
+  referrerName: z.string(),
+  canRespond: z.boolean(),
+}) satisfies z.ZodType<OpenedLink>;
+
+const consentDecision = z.enum(['give', 'refuse', 'remove']);
+export const consentView = z
+  .object({
+    status: referralStatus,
+    need: z.object({ title: z.string(), description: z.string(), requesterName: z.string() }),
+    referrerName: z.string(),
+    maskedEmail: z.string(),
+    sharesPhone: z.boolean(),
+    consentRemoved: z.boolean(),
+    expiresAt: time,
+    actions: z.array(consentDecision),
+  })
+  .openapi('ConsentView') satisfies z.ZodType<ConsentView>;
+export const maskedEmail = z.object({ maskedEmail: z.string() });
+export const adminDispute = dispute
+  .extend({
+    referralId: id,
+    referralStatus,
+    needTitle: z.string(),
+    successConditions: z.string(),
+    requesterName: z.string(),
+    referrerName: z.string(),
+    rejectionReason: z.string().nullable(),
+    countryCode,
+  })
+  .openapi('AdminDispute') satisfies z.ZodType<AdminDispute>;
 
 export const idOnly = z.object({ id });
 export const health = z.object({ status: z.enum(['ok', 'unavailable']) });
@@ -188,3 +313,58 @@ export const newRole = z.strictObject({
   reason,
 });
 export const countryChange = z.strictObject({ status: countryStatus, reason });
+
+export const needsQuery = z.strictObject({
+  ...page,
+  type: needType.optional(),
+  country: countryCode.optional(),
+  remote: z
+    .enum(['true', 'false'])
+    .transform((value) => value === 'true')
+    .optional(),
+});
+export const disputesQuery = z.strictObject({ ...page, status: disputeStatus.optional() });
+export const tokenParam = z.object({ token: z.string().max(100) });
+export const linkParam = z.object({ code: z.string().max(100) });
+
+// The core examines the length and the content of each text. These limits only stop large input.
+const text = z.string().max(10_000);
+const feeInput = z.number().nullable().optional();
+export const needInput = z.strictObject({
+  organisationId: z.string().nullable().optional(),
+  type: needType,
+  title: text,
+  description: text,
+  category: text,
+  countryCode,
+  city: text.nullable().optional(),
+  remote: z.boolean(),
+  rewardType,
+  acceptedFee: feeInput,
+  successFee: feeInput,
+  successConditions: text,
+  protectionDays: z.number().optional(),
+  endsAt: time,
+});
+export const submitNeed = z.strictObject({ paymentConfirmed: z.literal(true) });
+export const newReferral = z.strictObject({
+  name: text,
+  email: text,
+  phoneNumber: text.nullable().optional(),
+  note: text.nullable().optional(),
+  permissionConfirmed: z.literal(true),
+});
+export const acceptReferral = z.strictObject({ termsAccepted: z.literal(true) });
+export const linkResponse = z.strictObject({
+  consent: z.literal(true),
+  sharePhone: z.boolean().optional(),
+  note: text.nullable().optional(),
+});
+export const consentInput = z.strictObject({
+  code: z.string().regex(/^\d{6}$/),
+  decision: consentDecision,
+});
+export const disputeDecision = z.strictObject({
+  decidedFor: z.enum(['requester', 'referrer']),
+  reason,
+});
