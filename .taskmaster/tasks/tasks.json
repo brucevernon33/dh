@@ -729,23 +729,25 @@
             "title": "Load test",
             "description": "A script and a result for this computer. The full rate needs a cloud environment.",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 8,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-28T04:15:51.522Z"
           },
           {
             "id": 3,
             "title": "Security test",
             "description": "Dependency audit, headers, rights and a review of the public surface.",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 8,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-28T04:16:39.572Z"
           }
         ],
-        "updatedAt": "2026-12-28T02:26:51.578Z"
+        "updatedAt": "2026-12-28T04:16:39.572Z"
       },
       {
         "id": "9",
@@ -753,10 +755,11 @@
         "description": "Next.js keeps a value that the visitor sends, so a visitor can avoid the request limits. The host must replace the header. Do this in step 8 and add a test.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T06:01:39.173Z"
       },
       {
         "id": "10",
@@ -821,10 +824,11 @@
         "description": "Wrap CONTACT_DATA_KEY with the key service of the host, and make a procedure that re-encrypts the four encrypted columns with a new key. PLAN.md requires envelope encryption. Needed before production (step 8). See docs/architecture/step-1-database-security.md.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T04:16:07.110Z"
       },
       {
         "id": "12",
@@ -832,10 +836,11 @@
         "description": "An owner invites members and sets roles. Rules 4.5 and 4.7. Not in the build sequence of PLAN.md, but necessary before release.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [],
+        "updatedAt": "2026-12-28T04:16:21.463Z"
       },
       {
         "id": "13",
@@ -847,13 +852,36 @@
         "dependencies": [],
         "priority": "medium",
         "subtasks": []
+      },
+      {
+        "id": "14",
+        "title": "Budget for each buyer of an organisation (rule 4.7)",
+        "description": "Needs a decision of the user: what a buyer pays for (for example rewards), and if the budget is monthly or total. The role buyer has no function that spends money now.",
+        "details": "",
+        "testStrategy": "",
+        "status": "pending",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": []
+      },
+      {
+        "id": "15",
+        "title": "Organisation checks by an administrator (rule 4.3)",
+        "description": "An owner asks, and an administrator who is not a member decides at /admin/organisations.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-28T06:11:44.295Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T02:26:51.578Z",
-      "taskCount": 13,
-      "completedCount": 8,
+      "lastModified": "2026-12-28T06:11:44.295Z",
+      "taskCount": 15,
+      "completedCount": 12,
       "tags": [
         "master"
       ]

@@ -79,7 +79,8 @@ services:
     restart: 'no'
     environment:
       DATABASE_OWNER_URL: postgres://dh_owner:${DB_OWNER_PASSWORD:?}@postgres:5432/dh
-    command: ['sh', '-c', 'node node_modules/@dh/db/dist/cli/migrate.js && node node_modules/@dh/db/dist/cli/seed.js']
+      CONTACT_DATA_KEY: ${CONTACT_DATA_KEY:?}
+    command: ['sh', '-c', 'node node_modules/@dh/db/dist/cli/migrate.js && node node_modules/@dh/db/dist/cli/seed.js && node node_modules/@dh/db/dist/cli/contact-key.js init']
     networks: [private]
     depends_on:
       postgres: { condition: service_healthy }

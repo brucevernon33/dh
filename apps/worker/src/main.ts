@@ -1,7 +1,7 @@
 import { envText, isMarketSafe, isPublic, isSearchSafe, loadEnv } from '@dh/config';
 import { money, search } from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
-import { contactData } from '@dh/db';
+import { closeDb, createDb, loadContactDataKey } from '@dh/db';
 import { serve } from '@hono/node-server';
 import { pino } from 'pino';
 import { z } from 'zod';
@@ -34,7 +34,8 @@ const env = loadEnv(
     }),
 );
 const log = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
-contactData.setContactDataKey(env.CONTACT_DATA_KEY);
+const keyDb = createDb(env.DATABASE_URL, { max: 1, applicationName: 'dh-worker' });
+await loadContactDataKey(keyDb, env.CONTACT_DATA_KEY).finally(() => closeDb(keyDb));
 const mailer = createSmtpMailer(env.SMTP_URL, env.MAIL_FROM);
 const worker = await startWorker({
   databaseUrl: env.DATABASE_URL,

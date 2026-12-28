@@ -1,7 +1,7 @@
 import { parseArgs } from 'node:util';
 import { envText, loadEnv } from '@dh/config';
 import { admin, DomainError } from '@dh/core';
-import { closeDb, contactData, createDb } from '@dh/db';
+import { closeDb, createDb, loadContactDataKey } from '@dh/db';
 import { z } from 'zod';
 
 /** Makes the first global superadmin: `pnpm admin:bootstrap --email <email>`. */
@@ -13,9 +13,9 @@ if (!values.email) {
 const env = loadEnv(
   z.object({ DATABASE_URL: envText.postgresUrl(), CONTACT_DATA_KEY: envText.key256() }),
 );
-contactData.setContactDataKey(env.CONTACT_DATA_KEY);
 const db = createDb(env.DATABASE_URL, { max: 1, applicationName: 'dh-bootstrap' });
 try {
+  await loadContactDataKey(db, env.CONTACT_DATA_KEY);
   const { userId } = await admin.bootstrap(db, values.email);
   console.log(`The user ${userId} is now the global superadmin.`);
 } catch (error) {

@@ -10,6 +10,7 @@ const actions = {
   appeal: (id: string, body: DecisionInput) => api.admin.appeals.resolve(id, body),
   reviewAppeal: (id: string, body: DecisionInput) => api.admin.reviewAppeals.resolve(id, body),
   privacy: (id: string, body: DecisionInput) => api.admin.privacyRequests.resolve(id, body),
+  organisation: (id: string, body: DecisionInput) => api.admin.organisations.resolve(id, body),
   signUp: (id: string, body: DecisionInput) => api.admin.signUps.resolve(id, body),
 };
 

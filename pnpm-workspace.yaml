@@ -27,3 +27,4 @@ overrides:
   glob@14: 14.0.6
   http-proxy-middleware@3: 3.0.11
   sanitize-html@2: 2.19.0
+  tar@7: 8.0.2

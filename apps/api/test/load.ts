@@ -1,8 +1,9 @@
 /*
  * Load test: `pnpm --filter @dh/api test:load`. Build the API first.
  * It starts the built API with a temporary database, and it deletes the database at the end.
- * With SEARCH_URL and SEARCH_KEY, Meilisearch does the search. It must be a temporary server,
- * because the test replaces its needs. Without them, the database does the search.
+ * With SEARCH_URL and SEARCH_KEY, Meilisearch does the search, as in production. It must be a
+ * temporary server, because the test replaces its needs. Without them, the database does the
+ * search. That is only the reserve if Meilisearch stops, so it has a higher limit.
  * The clients and the database use the same computer. Thus, the true rate of a server is higher.
  * Do not run it together with the integration tests of this package.
  */
@@ -98,7 +99,7 @@ try {
       () => false,
     );
     if (isReady) break;
-    if (i === 100) throw new Error('The API did not start.');
+    if (i === 300) throw new Error('The API did not start.');
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 
@@ -106,10 +107,19 @@ try {
   const scenarios: [name: string, limitMs: number, path: () => string][] = [
     ['Record of a need', 200, () => `/api/v1/needs/${pick(ids)}`],
     ['Newest needs', 500, () => `/api/v1/needs?country=${pick(['IN', 'US'])}`],
-    ['Search for words', 500, () => `/api/v1/needs?words=${pick(words)}`],
+    // Rules 20.4 and 20.5 give the limits.
+    ['Search for words', index ? 500 : 2000, () => `/api/v1/needs?words=${pick(words)}`],
   ];
   let next = 0;
   let isGood = true;
+  // A new process is slow until the engine compiles the code. These requests have no result.
+  const warmUpEnd = performance.now() + 3000;
+  while (performance.now() < warmUpEnd) {
+    for (const [, , path] of scenarios) {
+      const headers = members[next++ % people]?.browser.headers() as Headers;
+      await (await fetch(`${base}${path()}`, { headers })).arrayBuffer();
+    }
+  }
   for (const [name, limitMs, path] of scenarios) {
     const times: number[] = [];
     const states = new Map<number, number>();

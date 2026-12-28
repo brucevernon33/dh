@@ -25,6 +25,7 @@ export const PERMISSIONS = [
   'privacy.manage',
   'sign_ups.manage',
   'partners.manage',
+  'organisations.verify',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -55,6 +56,7 @@ const ROLE_PERMISSIONS: ReadonlyMap<PlatformRole, ReadonlySet<Permission>> = new
       'payments.manage',
       'appeals.decide',
       'sign_ups.manage',
+      'organisations.verify',
     ]),
   ],
   ['country_superadmin', new Set(PERMISSIONS)],

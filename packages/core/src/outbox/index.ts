@@ -11,6 +11,8 @@ export type OutboxTopic =
   | 'role.revoked'
   | 'country.updated'
   | 'organisation.created'
+  | 'organisation.invited'
+  | 'organisation.resolved'
   | 'need.submitted'
   | 'need.published'
   | 'need.returned'

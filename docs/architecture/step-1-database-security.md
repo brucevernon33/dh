@@ -44,8 +44,9 @@ Each transaction of `dh_app` has one context. The setting `app.context` contains
 |---|---|---|
 | `users` | Own row, and users in the administrator scope | Administrators, in their scope, but not their own row |
 | `role_assignments` | Own rows, and roles in the scope | Administrators, in their scope, but not their own roles |
-| `organisations` | Members, and administrators in the scope | Insert only: a new organisation starts as `unverified` |
-| `organisation_members` | Own rows, and the members of organisations that the actor can read | Insert only: the person who makes an organisation becomes its owner |
+| `organisations` | Members, and administrators in the scope | A new organisation starts as `unverified`. An owner asks for a check. An administrator in the scope who is not a member decides |
+| `organisation_members` | Own rows, and the members of organisations that the actor can read | The person who makes an organisation becomes its owner. An owner changes and removes members. A member can only go |
+| `organisation_invitations` | Owners, and the person with the verified email address | An owner adds and cancels. `app.answer_invitation` ends an invitation |
 | `audit_events` | Administrators in the scope | Insert only, with the actor as the author |
 | `outbox_events` | Nobody | Insert only |
 | Identity tables | Nobody | Nobody |
@@ -57,6 +58,7 @@ A policy checks the scope of the country, not the exact role. For example, it do
 These functions use `SECURITY DEFINER`, because they must see more than the actor. Each one has a fixed `search_path` and gives one small fact.
 
 - `app.is_member`: the actor is a member of the organisation.
+- `app.answer_invitation`: ends an open invitation for the actor, and can make the actor a member.
 - `app.organisation_has_members`: prevents a claim on an old organisation.
 - `app.user_rank`: the highest rank of a user. A country administrator cannot read a global role, but must not suspend that person.
 
@@ -79,7 +81,11 @@ The file `packages/db/src/contact-data.ts` encrypts these columns with AES-256-G
 | `verifications.identifier` | Equal value | Contains the phone number during a phone check |
 | `verifications.value` | None | Contains the email address during a passkey registration |
 
-- **Key:** `CONTACT_DATA_KEY` has 32 bytes. HKDF makes three keys from it: cipher, nonce and hash. The API, the worker and the bootstrap command need the key. The migrations do not.
+Later steps added more columns. `ENCRYPTED` in `packages/db/src/contact-key.ts` is the full list.
+
+- **Data key:** it has two random secrets. HKDF makes the cipher key and the nonce key from the first one, and the hash key from the second one.
+- **Master key:** `CONTACT_DATA_KEY` has 32 bytes. It encrypts the data key (envelope encryption). The table `contact_data_keys` keeps the result. The API, the worker and the bootstrap command need the master key.
+- **No data key:** then the master key encrypts the data directly. This is usual in development. The command `contact-key init` changes such a database to a wrapped key, without a change of the data. Production runs it before each start.
 - **Lookup:** the nonce is a keyed hash of the column name and the text. Thus, the same text gives the same value, and `=` and unique constraints operate. A column without a lookup gets a random nonce.
 - **Column name:** it is part of the authentication tag. A value from one column is not valid in a different column.
 - **Checks:** the database refuses a value that does not start with `v1.`.
@@ -91,7 +97,8 @@ Limits:
 - A person who can read the database can see the length of a value, and that two values in one column are equal.
 - A person who can change the database can move a value to a different row of the same column.
 - If the key is lost, nobody can read the contact data or sign in with an email address. Keep a safe copy of the key, separate from the database backups.
-- There is no key change procedure yet. The prefix `v1.` makes one possible. PLAN.md requires envelope encryption, so step 8 must connect the key to the key service of the host.
+- `docs/DEPLOY.md` has the procedures for a key change. A new data key does not replace the hash secret, because nobody can calculate the hashes again.
+- The master key comes from the environment. A key service of the host can replace it after the user selects a host.
 
 ## Rules for a new table
 

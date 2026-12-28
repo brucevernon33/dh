@@ -13,7 +13,7 @@ AS $$
     AND to_tsvector('simple', n.title || ' ' || n.category || ' ' || n.description)
       @@ app.word_query(p_words, p_any)
     AND n.status = 'published' AND n.hidden_at IS NULL AND n.ends_at > now()
-    AND n.test_partner_id IS NOT DISTINCT FROM app.test_partner_id()
+    AND n.test_partner_id IS NOT DISTINCT FROM (SELECT app.test_partner_id())
 $$;
 --> statement-breakpoint
 REVOKE ALL ON FUNCTION app.find_needs(text, boolean) FROM PUBLIC;

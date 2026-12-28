@@ -25,6 +25,7 @@ const sections: {
   { href: '/admin/removals', label: 'Removals', permission: 'moderation.read' },
   { href: '/admin/appeals', label: 'Appeals', permission: 'appeals.decide' },
   { href: '/admin/sign-ups', label: 'Sign-ups', permission: 'sign_ups.manage' },
+  { href: '/admin/organisations', label: 'Organisations', permission: 'organisations.verify' },
   { href: '/admin/privacy', label: 'Privacy', permission: 'privacy.manage' },
   { href: '/admin/disputes', label: 'Disputes', permission: 'disputes.read' },
   { href: '/admin/payments', label: 'Payments', permission: 'payments.read' },

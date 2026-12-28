@@ -83,7 +83,7 @@ All endpoints need a session, except the consent endpoints.
 - Matching (2.8) and search with words: step 4.
 - An opportunity without a need (2.3): step 4, with leads in search.
 - Payments, plans, free action and earnings (2.14, 2.17): step 3.
-- Invitations for organisation members: before release. The first member is the owner.
+- Invitations for organisation members: step 8. The first member is the owner.
 
 ## Worker
 

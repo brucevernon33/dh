@@ -28,7 +28,7 @@ finish() {
   local code=$?
   if ((code)); then dhc ps -a; dhc logs --tail 60; fi
   dhc down --volumes --timeout 5
-  rm -f "$env_file"
+  rm -f "$env_file" "$env_file.states"
 }
 trap finish EXIT
 
@@ -44,6 +44,15 @@ curl -kfsS https://localhost/api/health/ready
 curl -kfsS https://localhost/sign-in | grep -q '<html'
 curl -kfsS https://localhost/.well-known/agent-card.json | grep -q '"JSONRPC"'
 [[ $(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/v1/me) == 401 ]]
+
+echo '== A visitor cannot select an address for the request limits'
+for i in $(seq 11); do
+  state=$(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/auth/sign-in/email \
+    -H 'Origin: https://localhost' -H 'Content-Type: application/json' \
+    -H "X-Forwarded-For: 203.0.113.$i" -d "{\"email\":\"p$i@example.com\",\"password\":\"not-correct-$i\"}")
+  echo "$state"
+done | tee "$env_file.states"
+[[ $(head -1 "$env_file.states") == 401 && $(tail -1 "$env_file.states") == 429 ]]
 
 echo '== The worker and the market operate'
 for service in worker market; do
@@ -72,4 +81,19 @@ echo "$before"
 # The row-level security still operates for the role of the application.
 [[ $(dhc exec -T postgres psql -U postgres -d dh_restored -Atc \
   "set role dh_app; select count(*) from users" | tail -1) == 0 ]]
+
+echo '== The keys of the contact data change'
+keys() { dhc run --rm -T "$@"; }
+command='node node_modules/@dh/db/dist/cli/contact-key.js'
+if keys migrate sh -c "$command change-data"; then
+  echo 'The command must stop while the API operates.' >&2
+  exit 1
+fi
+dhc stop api worker
+keys migrate sh -c "$command change-data"
+new_key=$(openssl rand -base64 32)
+keys -e CONTACT_DATA_NEW_KEY="$new_key" migrate sh -c "$command change-master"
+sed -i "s|^CONTACT_DATA_KEY=.*|CONTACT_DATA_KEY=$new_key|" "$env_file"
+dhc up -d --wait api worker
+curl -kfsS https://localhost/api/health/ready
 echo 'All checks passed.'

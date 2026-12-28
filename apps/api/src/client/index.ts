@@ -38,6 +38,7 @@ export const PERMISSIONS = [
   'privacy.manage',
   'sign_ups.manage',
   'partners.manage',
+  'organisations.verify',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
@@ -109,10 +110,34 @@ export type Organisation = {
   registrationNumber: string | null;
   taxNumber: string | null;
   verificationStatus: VerificationStatus;
+  /** Why an administrator refused the check. */
+  verificationReason: string | null;
   status: OrganisationStatus;
   /** The role of the signed-in user in this organisation. */
   memberRole: OrganisationRole;
   createdAt: IsoDateTime;
+};
+
+export type Member = {
+  id: string;
+  userId: string;
+  name: string;
+  role: OrganisationRole;
+  createdAt: IsoDateTime;
+};
+/** An open invitation of an organisation. Only its owners see it. */
+export type Invitation = {
+  id: string;
+  email: string;
+  role: OrganisationRole;
+  expiresAt: IsoDateTime;
+};
+/** An open invitation for the signed-in user. */
+export type MyInvitation = {
+  id: string;
+  organisationName: string;
+  role: OrganisationRole;
+  expiresAt: IsoDateTime;
 };
 
 export const NEED_TYPES = ['service', 'lead', 'job', 'referral', 'other'] as const;
@@ -642,6 +667,14 @@ export const AUDIT_ACTIONS = [
   'role.revoked',
   'country.updated',
   'organisation.created',
+  'organisation.member_invited',
+  'organisation.invitation_cancelled',
+  'organisation.member_joined',
+  'organisation.role_changed',
+  'organisation.member_removed',
+  'organisation.check_requested',
+  'organisation.verified',
+  'organisation.rejected',
   'admin.bootstrapped',
   'need.submitted',
   'need.published',
@@ -943,6 +976,18 @@ export type AdminSignUp = {
   sameNetwork: number;
   createdAt: IsoDateTime;
 };
+export type AdminOrganisation = {
+  id: string;
+  name: string;
+  countryCode: string;
+  registrationNumber: string | null;
+  taxNumber: string | null;
+  verificationStatus: VerificationStatus;
+  verificationReason: string | null;
+  /** The administrator is a member, and thus cannot decide. */
+  isOwn: boolean;
+  createdAt: IsoDateTime;
+};
 export type NetworkExceptionInput = {
   ip: string;
   countryCode: string;
@@ -1207,6 +1252,40 @@ export function createApiClient(options: ApiClientOptions = {}) {
         request<Organisation>('GET', `/organisations/${id(organisationId)}`),
       create: (body: CreateOrganisationInput) =>
         request<Organisation>('POST', '/organisations', { body }),
+      requestVerification: (
+        organisationId: string,
+        body: { registrationNumber: string; taxNumber: string },
+      ) =>
+        request<Organisation>('POST', `/organisations/${id(organisationId)}/verification`, {
+          body,
+        }),
+      members: (organisationId: string) =>
+        request<Member[]>('GET', `/organisations/${id(organisationId)}/members`),
+      changeRole: (organisationId: string, memberId: string, role: OrganisationRole) =>
+        request<{ id: string }>(
+          'PATCH',
+          `/organisations/${id(organisationId)}/members/${id(memberId)}`,
+          { body: { role } },
+        ),
+      removeMember: (organisationId: string, memberId: string) =>
+        request<{ id: string }>(
+          'DELETE',
+          `/organisations/${id(organisationId)}/members/${id(memberId)}`,
+        ),
+      invitations: (organisationId: string) =>
+        request<Invitation[]>('GET', `/organisations/${id(organisationId)}/invitations`),
+      invite: (organisationId: string, body: { email: string; role: OrganisationRole }) =>
+        request<Invitation>('POST', `/organisations/${id(organisationId)}/invitations`, { body }),
+      cancelInvitation: (organisationId: string, invitationId: string) =>
+        request<{ id: string }>(
+          'DELETE',
+          `/organisations/${id(organisationId)}/invitations/${id(invitationId)}`,
+        ),
+      myInvitations: () => request<MyInvitation[]>('GET', '/me/invitations'),
+      answerInvitation: (invitationId: string, accept: boolean) =>
+        request<{ id: string }>('POST', `/me/invitations/${id(invitationId)}/answer`, {
+          body: { accept },
+        }),
     },
     /** The cities of a country. Public data. */
     places: (country: string) => request<Place[]>('GET', '/places', { query: { country } }),
@@ -1452,6 +1531,14 @@ export function createApiClient(options: ApiClientOptions = {}) {
           request<AdminPrivacyRequest[]>('GET', '/admin/privacy-requests', { query }),
         resolve: (requestId: string, body: DecisionInput) =>
           request<{ id: string }>('POST', `/admin/privacy-requests/${id(requestId)}/resolve`, {
+            body,
+          }),
+      },
+      organisations: {
+        list: (query: PageQuery & { status?: VerificationStatus | undefined } = {}) =>
+          request<AdminOrganisation[]>('GET', '/admin/organisations', { query }),
+        resolve: (organisationId: string, body: DecisionInput) =>
+          request<{ id: string }>('POST', `/admin/organisations/${id(organisationId)}/resolve`, {
             body,
           }),
       },

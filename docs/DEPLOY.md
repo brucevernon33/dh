@@ -47,6 +47,30 @@ If the update fails, start the images of the old version. A migration does not g
 
 - Do this test each month.
 
+## Change the keys of the contact data
+
+`CONTACT_DATA_KEY` is the master key. It opens the data key, which is in the database. The data key encrypts the contact data. Make a backup before each change. Define this first:
+
+```sh
+key() { dhc run --rm "${@:2}" migrate node node_modules/@dh/db/dist/cli/contact-key.js "$1"; }
+```
+
+To change the master key, for example each year or when a person with access leaves:
+
+1. Make a new key: `NEW=$(openssl rand -base64 32)`. Save it in a safe place.
+2. Run `key change-master -e CONTACT_DATA_NEW_KEY="$NEW"`.
+3. Put the new key in `.env.production`, then run `dhc up -d --wait`.
+
+If a person possibly got the master key and also a copy of the database, change the data key too:
+
+1. Run `dhc stop api worker`. The application is not available during the change.
+2. Run `key change-data`. It changes all values in one transaction. If it fails, nothing changes.
+3. Change the master key with the steps above.
+
+- An old backup needs the master key of its date. Keep the old key until you delete that backup.
+- A data key change does not replace the secret for keyed hashes. Then also replace client secrets and agent keys.
+- When you select a host, keep the master key in its secret store and not in a file.
+
 ## Monitoring
 
 | Check | Meaning |

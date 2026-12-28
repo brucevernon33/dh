@@ -46,7 +46,8 @@ export const roleNames: Record<PlatformRole, string> = {
 export const roleDescriptions: Record<PlatformRole, string> = {
   global_superadmin: 'Controls all countries, users and roles.',
   country_superadmin: 'Controls users, roles and settings in one country.',
-  admin: 'Suspends users, decides appeals and sign-ups, and reads the audit log.',
+  admin:
+    'Suspends users, decides appeals, sign-ups and organisation checks, and reads the audit log.',
   moderator: 'Reads users and organisations. Hides needs and reviews.',
   country_developer: 'Reads the settings of one country. Sees no personal data.',
 };
@@ -95,6 +96,14 @@ export const auditNames: Record<AuditAction, string> = {
   'role.revoked': 'Revoked a role',
   'country.updated': 'Changed a country',
   'organisation.created': 'Created an organisation',
+  'organisation.member_invited': 'Invited a member',
+  'organisation.invitation_cancelled': 'Cancelled an invitation',
+  'organisation.member_joined': 'Joined an organisation',
+  'organisation.role_changed': 'Changed the role of a member',
+  'organisation.member_removed': 'Removed a member',
+  'organisation.check_requested': 'Asked for a check of an organisation',
+  'organisation.verified': 'Verified an organisation',
+  'organisation.rejected': 'Refused the check of an organisation',
   'admin.bootstrapped': 'Set up the first superadmin',
   'need.submitted': 'Sent a need for approval',
   'need.published': 'Published a need',
