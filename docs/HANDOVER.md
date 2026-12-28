@@ -42,7 +42,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - If Docker reports `container with given ID already exists` or `RWLayer ... is unexpectedly nil`, run `docker compose --profile search up -d --wait --force-recreate`. The data stays in its volume.
 - If a Docker layer is `not found` after a restart, run `docker pull postgis/postgis:18-3.6`. Then run `DOCKER_BUILDKIT=0 docker build --no-cache -t dh-postgres:18-3.6 -f docker/postgres/Dockerfile .` and the command above.
 - Next.js keeps an `X-Forwarded-For` value from a visitor. Caddy replaces this header. A different host must do this too.
-- No SMS provider is set. Production refuses the console adapter, so phone checks do not operate there.
+- Phone checks are off in production until the user sets Twilio (`SMS_ADAPTER=twilio`). No true message was sent yet.
 - The MCP servers `task-master-ai` and `code-review-graph` had a connection timeout. Their CLIs operate correctly.
 - `.mcp.json` and the graph hooks contain paths for this computer. On a new computer, run `code-review-graph install --platform claude-code --no-instructions`.
 - `NETWORK_CHECK` has only `none` and `test`. A true VPN service needs an account and a key from the user.

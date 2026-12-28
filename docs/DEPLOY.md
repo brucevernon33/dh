@@ -89,6 +89,14 @@ Without a provider, a person sees that payments are not available. To turn payme
 - A dispute about a part of a payment causes an error in the log. An administrator must examine it.
 - If a bank gives money back after a dispute, no message changes the payment. An administrator must examine it.
 
+## Phone checks
+
+1. Make an API key in the console of Twilio. Put its values in `.env.production` with `SMS_ADAPTER=twilio`.
+2. Set `TWILIO_SENDER` to a phone number, a sender name or a messaging service.
+3. Permit only the countries that you use, in the settings of Twilio. This prevents false costs.
+
+For India, an own sender name needs a registration of your company in a DLT portal. Without it, Twilio uses a random number as the sender.
+
 ## Monitoring
 
 | Check | Meaning |
@@ -107,8 +115,8 @@ Without a provider, a person sees that payments are not available. To turn payme
 
 ## Limits of this release
 
-- Payments are off until task 13 is complete. Thus, nobody can buy a plan, a promotion or a spending rule.
-- No SMS service exists yet. Thus, phone checks are off, and nobody can add an agent.
+- Payments are off until you set a provider. Thus, nobody can buy a plan, a promotion or a spending rule.
+- Phone checks are off until you set an SMS service. Thus, nobody can add an agent.
 - The check for a VPN is off until you select a service.
 - One server has no reserve. For more users, move PostgreSQL to a managed service first.
 - Operate one `market` instance only.

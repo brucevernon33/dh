@@ -13,10 +13,11 @@ import { closeDb, createDb, loadContactDataKey } from '@dh/db';
 import { serve } from '@hono/node-server';
 import { pino } from 'pino';
 import { createApp } from './app.ts';
-import { loadApiEnv } from './env.ts';
-import { consoleSms, noSms } from './messages.ts';
+import { loadApiEnv, readTwilio } from './env.ts';
+import { consoleSms, createTwilioSms, noSms } from './messages.ts';
 
 const env = loadApiEnv();
+const twilio = readTwilio(env);
 const log = pino({ level: env.LOG_LEVEL, base: { service: 'api' } });
 const onError = (error: Error) =>
   log.error({ error: safeError(error) }, 'A database connection failed.');
@@ -38,7 +39,7 @@ const identity = createIdentity({
   rateLimit: env.rateLimit,
   network: env.NETWORK_CHECK === 'test' ? createTestNetworkCheck() : createNoNetworkCheck(),
   mailer,
-  sms: env.SMS_ADAPTER === 'console' ? consoleSms : noSms,
+  sms: twilio ? createTwilioSms(twilio) : env.SMS_ADAPTER === 'console' ? consoleSms : noSms,
   log: (level, message, error) => log[level]({ error }, message),
 });
 const app = createApp({
