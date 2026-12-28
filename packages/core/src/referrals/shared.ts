@@ -56,6 +56,9 @@ export function selectReferrals(tx: Tx, userId: string) {
       acceptedAt: referrals.acceptedAt,
       statusChangedAt: referrals.statusChangedAt,
       createdAt: referrals.createdAt,
+      contactSeenAt: sql<Date | null>`app.contact_seen_at(${referrals.id})`.mapWith(
+        referrals.createdAt,
+      ),
       // Row-level security gives NULL if the actor must not read the candidate.
       candidateName: referralCandidates.name,
       candidateEmail: referralCandidates.email,
@@ -185,6 +188,8 @@ export function toReferral(row: ReferralRow, userId: string) {
     acceptedAt: row.acceptedAt,
     statusChangedAt: row.statusChangedAt,
     createdAt: row.createdAt,
+    /** The first time that the requester saw the contact data. The requester does not get it. */
+    contactSeenAt: role === 'requester' ? null : row.contactSeenAt,
     actions: actionsOf(row, userId),
   };
 }
@@ -196,6 +201,19 @@ export async function readRow(tx: Tx, userId: string, id: string): Promise<Refer
   if (!row || roleOf(row, userId) === null) throw new NotFoundError();
   return row;
 }
+
+/** Gives referrals to a person, and records each view of contact data by a requester (rule 21.5.11). */
+export async function show(tx: Tx, userId: string, rows: ReferralRow[]): Promise<Referral[]> {
+  const shown = rows.map((row) => toReferral(row, userId));
+  const seen = shown.filter(({ role, candidate }) => role === 'requester' && candidate !== null);
+  if (seen.length > 0) {
+    const ids = `{${seen.map(({ id }) => id).join(',')}}`;
+    await tx.execute(sql`select app.save_contact_views(${ids}::uuid[])`);
+  }
+  return shown;
+}
+export const showOne = async (tx: Tx, userId: string, id: string): Promise<Referral> =>
+  (await show(tx, userId, [await readRow(tx, userId, id)]))[0] as Referral;
 
 /** Reads a referral for an action of its requester. The caller holds the lock. */
 export async function readForDecision(

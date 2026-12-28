@@ -1,6 +1,7 @@
 'use client';
 
 import type { ItemType } from '@dh/api/client';
+import Link from 'next/link';
 import { ReasonDialog } from '@/components/reason-dialog';
 import { api } from '@/lib/browser-api';
 
@@ -18,9 +19,16 @@ export function RemoveActions({
   canHide: boolean;
   canDelete: boolean;
 }) {
+  if (type === 'agent') {
+    return canDelete ? (
+      <Link href="/admin/agents" className="text-link">
+        Stop it on the page Agents
+      </Link>
+    ) : null;
+  }
   return (
     <>
-      {canHide && (type === 'need' || type === 'review') ? (
+      {canHide && (type === 'need' || type === 'review' || type === 'opportunity') ? (
         <ReasonDialog
           trigger="Hide"
           triggerLabel={`Hide ${name}`}

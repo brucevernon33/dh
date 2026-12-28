@@ -1,5 +1,6 @@
-import { type ActorIdentity, withContext } from '@dh/db';
+import { type ActorIdentity, withActor, withContext } from '@dh/db';
 import { addPlan, addRole, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   ConflictError,
@@ -317,6 +318,34 @@ describe('a referral', () => {
     ]);
     const events = await query(`select payload::text as text from outbox_events`);
     expect(events.map((row) => row.text).join()).not.toMatch(/@example\.com|Ravi|98765/);
+  });
+
+  it('records each view of the contact data by a requester (rule 21.5.11)', async () => {
+    const views = (id: string) =>
+      query('select viewer_id, views from contact_views where referral_id = $1', [id]);
+    const { id } = await consented();
+    // The requester sees no contact data before the payment. Thus, there is no view.
+    expect((await get(id, author)).candidate).toBeNull();
+    expect((await get(id, referrer)).candidate).not.toBeNull();
+    expect(await views(id)).toEqual([]);
+    expect((await get(id, referrer)).contactSeenAt).toBeNull();
+
+    expect((await act('accept', id)).candidate).not.toBeNull();
+    const [first] = await views(id);
+    expect(first).toEqual({ viewer_id: author.userId, views: 1 });
+    expect((await get(id, author)).contactSeenAt).toBeNull();
+    expect(await views(id)).toEqual([{ viewer_id: author.userId, views: 2 }]);
+    expect((await get(id, referrer)).contactSeenAt).toBeInstanceOf(Date);
+
+    // A stranger cannot add a view, read the table or learn the time.
+    const other = await withActor(database.app, second, async (tx) => {
+      await tx.execute(sql`select app.save_contact_views(array[${id}]::uuid[])`);
+      const seen = await tx.execute(sql`select app.contact_seen_at(${id}) as at`);
+      const rows = await tx.execute(sql`select 1 from contact_views`);
+      return { at: seen.rows[0]?.at, rows: rows.rows.length };
+    });
+    expect(other).toEqual({ at: null, rows: 0 });
+    expect(await views(id)).toHaveLength(1);
   });
 
   it('needs a reason for a rejection (rule 2.10)', async () => {

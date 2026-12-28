@@ -10,6 +10,7 @@ import { becomeSystem } from '../money/shared.ts';
 import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { isUuid } from '../uuid.ts';
+import { closeReports } from './moderation.ts';
 import { asAdmin, checkReason, inScope } from './shared.ts';
 
 const { agentOffers, agentOrders, agents, users } = schema;
@@ -77,6 +78,8 @@ export const stopAgent = (
       requestId: meta.requestId,
       metadata: { reason },
     });
+    const item = { type: 'agent', id: found.id } as const;
+    await closeReports(tx, actor, item, { isAccepted: true, decision: reason });
     await becomeSystem(tx);
     if (!(await stopAgentNow(tx, found.id, reason))) {
       throw new ConflictError('This agent is stopped.');

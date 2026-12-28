@@ -87,6 +87,12 @@ export default async function ReferralPage({ params }: PageProps<'/referrals/[id
     ...(referral.acceptedAt
       ? ([['Accepted', formatDate(referral.acceptedAt)]] as [string, ReactNode][])
       : []),
+    ...(referral.contactSeenAt
+      ? ([['Contact data seen by the requester', formatDate(referral.contactSeenAt)]] as [
+          string,
+          ReactNode,
+        ][])
+      : []),
     ['Protected until', formatDate(referral.protectedUntil)],
   ];
 

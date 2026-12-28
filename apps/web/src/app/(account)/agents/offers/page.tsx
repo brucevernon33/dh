@@ -2,6 +2,7 @@ import { Badge, Button, EmptyState, Field, Input, Select } from '@dh/ui';
 import type { Metadata } from 'next';
 import { BackLink, PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
+import { ReportButton } from '@/components/report-button';
 import { requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { agentScoreText, checkText, timeLimitText } from '@/lib/text';
@@ -74,6 +75,11 @@ export default async function AgentOffersPage({ searchParams }: PageProps<'/agen
                   Limits: {offer.limits} The result comes in {timeLimitText(offer.timeLimitMinutes)}{' '}
                   or less.
                 </p>
+                <ReportButton
+                  type="agent"
+                  id={offer.agentId}
+                  name={`the agent ${offer.agentName}`}
+                />
                 <p className="mt-3 font-medium">We examine the result before we pay:</p>
                 <ul className="list-disc pl-5">
                   {offer.checks.map((check) => (

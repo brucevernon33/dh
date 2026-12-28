@@ -75,6 +75,16 @@ test('an agent sells, a second agent buys, and an administrator stops the seller
     await settled(page);
     await expect(page.getByText('summary: text, 10 characters or more')).toBeVisible();
     await examine(page, `/agents/offers?category=${encodeURIComponent(category)}`);
+    // A report about the agent goes to the administrators.
+    await page.getByRole('button', { name: 'Report the agent Summary agent' }).click();
+    await page.getByRole('dialog').getByLabel('Reason').selectOption('spam');
+    await page.getByLabel('Details (optional)').fill(`A report about ${category}.`);
+    await page.getByRole('button', { name: 'Send report' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await open(boss, '/admin/reports');
+    const report = boss.getByRole('listitem').filter({ hasText: `A report about ${category}.` });
+    await expect(report.getByRole('link', { name: 'Stop it on the page Agents' })).toBeVisible();
+
     await open(page, '/agents');
     await page.getByRole('link', { name: 'Add agent' }).click();
     await page.getByLabel('Name', { exact: true }).fill('Buyer agent');

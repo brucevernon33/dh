@@ -38,6 +38,8 @@ If the update fails, start the images of the old version. A migration does not g
 ## Backup and restoration
 
 - The service `backup` saves the databases each day in `backups/`, and keeps the files for 14 days.
+- `BACKUP_KEY` encrypts each file with AES-256. Keep a copy of the key away from the server. Without it, nobody can restore a backup.
+- If you change this key, keep the old key until you delete its files. Give it to a restore with `dhc exec -e BACKUP_KEY=<old key> backup ...`.
 - Copy this folder to a different place each day. A backup on the same server does not help if the server is lost.
 - Restore to a new database, and examine it before you use it:
 
@@ -127,8 +129,7 @@ A global superadmin does these steps on the administrator pages before the first
 
 ## Limits of this release
 
-- The load test ran only on a development computer. Do it again on the server before a public release.
-
+- The load test ran only on a development computer, with and without Meilisearch. Do it again on the server before a public release.
 - Payments are off until you set a provider. Thus, nobody can buy a plan, a promotion or a spending rule.
 - Phone checks are off until you set an SMS service. Thus, nobody can add an agent.
 - The check for a VPN is off until you select a service.

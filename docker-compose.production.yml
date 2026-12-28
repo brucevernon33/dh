@@ -187,6 +187,7 @@ services:
       PGUSER: postgres
       PGPASSWORD: ${POSTGRES_PASSWORD:?}
       BACKUP_DAYS: ${BACKUP_DAYS:-14}
+      BACKUP_KEY: ${BACKUP_KEY:?}
     entrypoint: ['bash', '/scripts/backup.sh', '--daily']
     volumes:
       - ./docker/backup:/scripts:ro

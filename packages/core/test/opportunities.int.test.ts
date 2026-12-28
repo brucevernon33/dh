@@ -1,5 +1,12 @@
 import type { ActorIdentity } from '@dh/db';
-import { addPlan, addRole, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import {
+  addAgent,
+  addPlan,
+  addRole,
+  addUser,
+  createTestDatabase,
+  type TestDatabase,
+} from '@dh/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ConflictError, ForbiddenError, NotFoundError } from '../src/errors.ts';
 import { admin, type Email, moderation, notifications, opportunities } from '../src/index.ts';
@@ -201,6 +208,29 @@ describe('the limits of an opportunity', () => {
     expect(await opportunities.closeOld(database.app)).toBe(0);
   });
 
+  it('refuses the open requests when it stops, and tells the requester one time', async () => {
+    const [author, requester] = [await member(), await member()];
+    const { id } = await opportunities.create(database.app, author, input());
+    const needId = await need(requester.userId);
+    await opportunities.request(database.app, requester, { id, needId });
+    await opportunities.stop(database.app, author, id);
+    expect(await get(requester, id)).toMatchObject({
+      status: 'stopped',
+      requests: [{ needId, status: 'refused' }],
+    });
+    const events = await query(
+      `select payload from outbox_events
+       where topic = 'opportunity.closed' and payload->>'opportunityId' = $1`,
+      [id],
+    );
+    expect(events).toEqual([{ payload: { userId: requester.userId, opportunityId: id } }]);
+    await deliver(id);
+    expect(mails.at(-1)?.text).toContain('stopped before your request got an answer');
+    await expect(
+      opportunities.request(database.app, requester, { id, needId: await need(requester.userId) }),
+    ).rejects.toThrow(ConflictError);
+  });
+
   it('can be reported, hidden and restored', async () => {
     const [author, reader] = [await member(), await member()];
     const boss: ActorIdentity = { userId: await addUser(database), authStrength: 'mfa' };
@@ -226,5 +256,43 @@ describe('the limits of an opportunity', () => {
       meta,
     );
     await expect(get(reader, id)).rejects.toThrow(NotFoundError);
+  });
+});
+
+describe('a report about an agent (rule 17.1)', () => {
+  it('goes to the moderators, and closes when a superadmin stops the agent', async () => {
+    const [owner, reader] = [await member(), await member()];
+    const boss: ActorIdentity = { userId: await addUser(database), authStrength: 'mfa' };
+    await addRole(database, boss.userId, 'global_superadmin');
+    const agentId = await addAgent(database, owner.userId, { isSeller: true });
+    await query(
+      `insert into agent_offers (agent_id, country_code, title, description, category, limits,
+         price, currency, time_limit_minutes, checks)
+       values ($1, 'IN', 'A text', 'A text', 'text', 'None', 500, 'INR', 60,
+         '[{"field":"summary","kind":"text","min":10}]')`,
+      [agentId],
+    );
+    const report = (by: ActorIdentity) =>
+      moderation.report(database.app, by, { type: 'agent', id: agentId, reason: 'spam' });
+    await report(reader);
+    await expect(report(owner)).rejects.toThrow('your own item');
+    const open = async () =>
+      (await admin.listReports(database.app, boss, { status: 'open' })).items.filter(
+        ({ itemId }) => itemId === agentId,
+      );
+    expect(await open()).toMatchObject([{ type: 'agent', reason: 'spam' }]);
+    const reason = 'The offer is an advertisement';
+    await expect(
+      admin.removeItem(
+        database.app,
+        boss,
+        { type: 'agent', id: agentId, kind: 'deleted', reason },
+        meta,
+      ),
+    ).rejects.toThrow('Stop the agent');
+    await admin.stopAgent(database.app, boss, { id: agentId, reason }, meta);
+    expect(await open()).toEqual([]);
+    // A stopped agent is not public.
+    await expect(report(await member())).rejects.toThrow(NotFoundError);
   });
 });

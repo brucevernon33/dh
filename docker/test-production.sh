@@ -21,6 +21,7 @@ BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 CONTACT_DATA_KEY=$(openssl rand -base64 32)
 MARKET_SECRET=whsec_$(openssl rand -base64 32)
 SEARCH_KEY=$(openssl rand -hex 32)
+BACKUP_KEY=$(openssl rand -hex 32)
 SMTP_URL=smtp://127.0.0.1:1025
 MAIL_FROM=Test <no-reply@example.com>
 END
@@ -44,6 +45,9 @@ curl -kfsS https://localhost/api/health/ready
 curl -kfsS https://localhost/sign-in | grep -q '<html'
 curl -kfsS https://localhost/.well-known/agent-card.json | grep -q '"JSONRPC"'
 [[ $(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/v1/me) == 401 ]]
+
+echo '== The server permits TLS 1.3 only'
+if curl -kfsS --tls-max 1.2 https://localhost/api/health/ready 2>/dev/null; then exit 1; fi
 
 echo '== A visitor cannot select an address for the request limits'
 for i in $(seq 11); do
@@ -70,7 +74,12 @@ done
 
 echo '== A backup restores with the same data and rights'
 dhc exec -T backup bash /scripts/backup.sh
-file=$(dhc exec -T backup sh -c 'ls -t /backups/dh-*.dump | head -1' | tr -d '\r')
+file=$(dhc exec -T backup sh -c 'ls -t /backups/dh-*.dump.gpg | head -1' | tr -d '\r')
+# The file is not a readable PostgreSQL dump, and a wrong key cannot open it.
+[[ $(dhc exec -T backup head -c 5 "$file" | tr -d '\0') != PGDMP ]]
+if dhc exec -T -e BACKUP_KEY=wrong backup bash /scripts/restore.sh "$file" dh_wrong 2>/dev/null; then
+  exit 1
+fi
 dhc exec -T backup bash /scripts/restore.sh "$file" dh_restored
 count="select (select count(*) from places), (select count(*) from country_prices),
   (select count(*) from pg_policies), (select count(*) from drizzle.__drizzle_migrations)"

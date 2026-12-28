@@ -44,7 +44,7 @@ export default async function ReportsPage({ searchParams }: PageProps<'/admin/re
       <DataPanel>
         {data.length === 0 ? (
           <EmptyState title={status === 'open' ? 'No open reports' : 'No decided reports'}>
-            <p>A member reports a need, a review or a profile.</p>
+            <p>A member reports a need, an opportunity, a review, a profile or an agent.</p>
           </EmptyState>
         ) : (
           <ul>

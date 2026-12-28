@@ -791,6 +791,7 @@ export function listOffers(
     const rows = await tx
       .select({
         id: agentOffers.id,
+        agentId: agentOffers.agentId,
         // Row-level security hides the agent of a different owner.
         agentName: sql<string>`app.agent_name(${agentOffers.agentId})`,
         title: agentOffers.title,

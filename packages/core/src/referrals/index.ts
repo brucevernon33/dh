@@ -39,6 +39,8 @@ import {
   roleOf,
   saveEvent,
   selectReferrals,
+  show,
+  showOne,
   toReferral,
 } from './shared.ts';
 
@@ -218,7 +220,7 @@ export async function sendIn(
     candidate,
   );
   await saveEvent(tx, 'referral.sent', referral, identity, meta);
-  return toReferral(await readRow(tx, userId, referral.id), userId);
+  return showOne(tx, userId, referral.id);
 }
 
 /** Sends a referral. The worker then asks the person for consent. */
@@ -325,14 +327,12 @@ export async function respondToLink(
       },
     );
     await saveEvent(tx, 'referral.consented', referral, identity, meta);
-    return toReferral(await readRow(tx, userId, referral.id), userId);
+    return showOne(tx, userId, referral.id);
   }).catch(refuseDuplicate);
 }
 
 export const get = (db: Db, identity: ActorIdentity, id: string): Promise<Referral> =>
-  withActor(db, identity, async (tx) =>
-    toReferral(await readRow(tx, identity.userId, id), identity.userId),
-  );
+  withActor(db, identity, async (tx) => showOne(tx, identity.userId, id));
 
 async function readPage(
   tx: Tx,
@@ -346,10 +346,7 @@ async function readPage(
     .where(and(filter, before ? lt(referrals.id, before) : undefined))
     .orderBy(desc(referrals.id))
     .limit(limit + 1);
-  return toPage(
-    rows.map((row) => toReferral(row, userId)),
-    limit,
-  );
+  return toPage(await show(tx, userId, rows), limit);
 }
 
 /** The referrals that the actor sent, and those in which the actor is the candidate. */
@@ -384,7 +381,7 @@ function decide(
     await lockReferral(tx, referralId);
     const row = await readForDecision(tx, userId, referralId, action);
     await apply(tx, row);
-    return toReferral(await readRow(tx, userId, referralId), userId);
+    return showOne(tx, userId, referralId);
   });
 }
 
@@ -432,7 +429,7 @@ export function removeOwnConsent(
     }
     await changeRow(tx, row, consentRemoval(row.status));
     await saveEvent(tx, 'referral.consent_removed', row, identity, meta);
-    return toReferral(await readRow(tx, userId, id), userId);
+    return showOne(tx, userId, id);
   });
 }
 
@@ -474,7 +471,7 @@ export async function openDispute(
       payload: { referralId: row.id, openedAs },
       idempotencyKey: `dispute.opened:${id}`,
     });
-    return toReferral(await readRow(tx, userId, row.id), userId);
+    return showOne(tx, userId, row.id);
   });
 }
 

@@ -111,6 +111,11 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     line: 'The referrer refused your request for an opportunity. You can look for a different one.',
     path: '/opportunities',
   },
+  'opportunity.closed': {
+    subject: 'An opportunity that you asked for stopped',
+    line: 'The opportunity stopped before your request got an answer. You can look for a different one.',
+    path: '/opportunities',
+  },
   'item.removed': {
     subject: 'We removed an item from public view',
     line: 'An administrator hid or deleted one of your items. The page shows the reason. You can appeal against the decision there.',

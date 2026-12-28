@@ -26,6 +26,7 @@ export type OutboxTopic =
   | 'opportunity.requested'
   | 'opportunity.accepted'
   | 'opportunity.refused'
+  | 'opportunity.closed'
   | 'referral.sent'
   | 'referral.consented'
   | 'referral.consent_removed'
