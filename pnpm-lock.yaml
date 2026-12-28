@@ -164,8 +164,12 @@ settings:
 
 overrides:
   '@opentelemetry/api': 1.10.0
+  dompurify@3: 3.5.2
+  glob@14: 14.0.6
+  http-proxy-middleware@3: 3.0.11
+  sanitize-html@2: 2.19.0
 
-packageExtensionsChecksum: sha256-PTU2j+1uvnK2zc9uAUz7x8cStrFGZiRwOIxGgpaqpPM=
+packageExtensionsChecksum: sha256-iaFJapFzLjCy4F0G4aSm+Bxc5Dok4LxWWNSwoJLt09Y=
 
 importers:
 
@@ -5837,8 +5841,8 @@ packages:
     resolution: {integrity: sha512-gYzvtM72ZtxQO0T048kd6HWSbbGCNOUwcnfQ01cqIJ4X2IYKFFHZ5mKvrQETcFXxsRObZulDaKmy//R7TPtsBg==}
     engines: {node: '>=20.19.0'}
 
-  dompurify@3.4.17:
-    resolution: {integrity: sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==}
+  dompurify@3.5.2:
+    resolution: {integrity: sha512-RvrJuC66vrhoj+qX7KJCM8b4831WYkav0NakRZhnAT283CIBYTfl87wAkqO6r9OPKJDoaNcMexNQRIDW94azOg==}
 
   domutils@4.1.2:
     resolution: {integrity: sha512-oSgrKh9KaGyxAsJSThQksmgAExC1H+pns6jiR63KYshmOIO96L5mt77RwcjsVT9SyRH/AyjLOVqORK49HQ+XAg==}
@@ -6273,12 +6277,8 @@ packages:
     resolution: {integrity: sha512-AOIgSQCepiJYwP3ARnGx+5VnTu2HBYdzbGP45eLw1vr3zB3vZLeyed1sC9hnbcOc9/SrMyM5RPQrkGz4aS9Zow==}
     engines: {node: '>= 6'}
 
-  glob@14.0.2:
-    resolution: {integrity: sha512-vfMgTR2djMHPUchsJMLpZlYQvtjVL+mHpEr5wPpoCbQs2vr/FBNK+3Gnl9Ara1DSs4Aeg4eG9HiADb5/rkY/ZA==}
-    engines: {node: 18 || 20 || >=22}
-
-  glob@14.0.9:
-    resolution: {integrity: sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw==}
+  glob@14.0.6:
+    resolution: {integrity: sha512-OwXjVP2svY5EyLY75Vek96C8qK43gqrt4xsZ+qSILdnaEiJPXkd62mcfUSNx/TQErQRdu5uM5kF67sfONragKw==}
     engines: {node: 18 || 20 || >=22}
 
   globby@11.1.0:
@@ -6337,9 +6337,9 @@ packages:
     resolution: {integrity: sha512-4FbRdAX+bSdmo4AUFuS0WNiPz8NgFt+r8ThgNWmlrjQjt1Q7ZR9+zTlce2859x4KSXrwIsaeTqDoKQmtP8pLmQ==}
     engines: {node: '>= 0.8'}
 
-  http-proxy-middleware@3.0.5:
-    resolution: {integrity: sha512-GLZZm1X38BPY4lkXA01jhwxvDoOkkXqjgVyUzVxiEK4iuRu03PZoYHhHRwxnfhQMDuaxi3vVri0YgSro/1oWqg==}
-    engines: {node: ^14.15.0 || ^16.10.0 || >=18.0.0}
+  http-proxy-middleware@3.0.11:
+    resolution: {integrity: sha512-juBSCfRpbRp+Ql4DbukzTx+beBdB8nQvVej1AhvznEIMTjX/O+ReCpyb1AJtob8NCHxD5KDBkLKS2QXl2vo11A==}
+    engines: {node: ^14.18.0 || ^16.10.0 || >=18.0.0}
 
   http-proxy@1.18.1:
     resolution: {integrity: sha512-7mz/721AbnJwIVbnaSv1Cz3Am0ZLT/UBwkC92VlxhXv/k/BBQfM2fXElQNC27BVGr0uwUpplYPQM9LnaBMR5NQ==}
@@ -7108,9 +7108,6 @@ packages:
     resolution: {integrity: sha512-TXfryirbmq34y8QBwgqCVLi+8oA3oWx2eAnSn62ITyEhEYaWRlVZ2DvMM9eZbMs/RfxPu/PK/aBLyGj4IrqMHw==}
     engines: {node: '>=18'}
 
-  parse-srcset@1.0.2:
-    resolution: {integrity: sha512-/2qh0lav6CmI15FzA3i/2Bzk2zCgQhGMkvhOhKNcBVQ1ldgpbfiNTVslmooUmWJcADi1f1kIeynbDRVzNlfR6Q==}
-
   parse5-parser-stream@8.1.1:
     resolution: {integrity: sha512-hMcVbbUJcQmP8rURWUdYrT1flRiBiBVjq/RYGguJpDUgIXSqdYKlE0CxthmdMWoSlBAuL5bUBa73g0pttSy7Hw==}
 
@@ -7648,8 +7645,8 @@ packages:
   safer-buffer@2.1.2:
     resolution: {integrity: sha512-YZo3K82SD7Riyi0E1EQPojLz7kpepnSQI9IyPbHHg1XXXevb5dJI7tpyN2ADxGcQbHG7vcyRHk0cbwqcQriUtg==}
 
-  sanitize-html@2.18.1:
-    resolution: {integrity: sha512-2X5lC8fYla8YaT8g73Nj+HcLWXan5dLyCWLgVvaOmfw7JI78IRsyNtIDytTHdn7hBQbIkCah7Zbmd5jabzeDig==}
+  sanitize-html@2.19.0:
+    resolution: {integrity: sha512-CUjy2wAlFkmPZ3R3oXDHBlKi6wRjvxnA8eb/uoU3Z78t3q+9MQfTS9EjcFZZ/J6ezHcP2ckGsngneYzCcwuh3Q==}
     engines: {node: '>=22.12.0'}
 
   saxes@6.0.0:
@@ -9631,7 +9628,7 @@ snapshots:
       compression: 1.8.2(supports-color@8.1.1)
       express: 5.3.0(supports-color@8.1.1)
       get-port: 7.2.0
-      glob: 14.0.2
+      glob: 14.0.6
       outdent: 0.8.0
       tailwindcss: 4.3.5
       vite: 8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1)
@@ -9811,7 +9808,7 @@ snapshots:
       express: 5.3.0(supports-color@8.1.1)
       fs-exists-cached: 1.0.0
       fs-extra: 11.4.1
-      glob: 14.0.2
+      glob: 14.0.6
       inquirer: 14.3.2(@types/node@26.6.12)
       is-valid-path: 0.1.1
       meant: 2.0.1
@@ -9841,7 +9838,7 @@ snapshots:
       '@medusajs/framework': 2.23.2(@medusajs/cli@2.23.2(@types/node@26.6.12)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1))(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)(vite@8.4.5(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(zod@4.6.7)
       '@medusajs/js-sdk': 2.23.2
       '@tanstack/react-query': 5.107.1(@types/react@19.3.4)(react@19.3.1)
-      dompurify: 3.4.17
+      dompurify: 3.5.2
     optionalDependencies:
       '@medusajs/admin-sdk': 2.23.2
       '@medusajs/cli': 2.23.2(@types/node@26.6.12)(debug@4.4.3(supports-color@8.1.1))(supports-color@8.1.1)
@@ -10074,7 +10071,7 @@ snapshots:
       cors: 2.8.6
       express: 5.3.0(supports-color@8.1.1)
       express-session: 1.19.0(supports-color@8.1.1)
-      glob: 14.0.2
+      glob: 14.0.6
       http-errors: 2.0.1
       jsonwebtoken: 9.0.3
       lodash.memoize: 4.1.2
@@ -10592,12 +10589,12 @@ snapshots:
       '@orama/orama': 3.1.18
       cors: 2.8.6
       express: 5.3.0(supports-color@8.1.1)
-      http-proxy-middleware: 3.0.5(supports-color@8.1.1)
+      http-proxy-middleware: 3.0.11(supports-color@8.1.1)
       jsonwebtoken: 9.0.3
       multer: 2.5.0
       pkg-dir: 4.2.0
       resolve-cwd: 3.0.0
-      sanitize-html: 2.18.1
+      sanitize-html: 2.19.0
       zod: 4.6.6
     transitivePeerDependencies:
       - redis
@@ -13328,7 +13325,7 @@ snapshots:
       async-sema: 3.1.1
       bindings: 1.5.0
       estree-walker: 2.0.2
-      glob: 14.0.9
+      glob: 14.0.6
       graceful-fs: 4.2.12
       node-gyp-build: 4.8.4
       picomatch: 4.0.7
@@ -13913,7 +13910,7 @@ snapshots:
     dependencies:
       domelementtype: 3.0.0
 
-  dompurify@3.4.17:
+  dompurify@3.5.2:
     optionalDependencies:
       '@types/trusted-types': 2.0.7
 
@@ -14346,13 +14343,7 @@ snapshots:
     dependencies:
       is-glob: 4.0.3
 
-  glob@14.0.2:
-    dependencies:
-      minimatch: 11.0.28
-      minipass: 7.1.3
-      path-scurry: 3.0.3
-
-  glob@14.0.9:
+  glob@14.0.6:
     dependencies:
       minimatch: 11.0.28
       minipass: 7.1.3
@@ -14415,7 +14406,7 @@ snapshots:
       statuses: 2.0.2
       toidentifier: 1.0.1
 
-  http-proxy-middleware@3.0.5(supports-color@8.1.1):
+  http-proxy-middleware@3.0.11(supports-color@8.1.1):
     dependencies:
       '@types/http-proxy': 1.17.17
       debug: 4.4.3(supports-color@8.1.1)
@@ -15128,8 +15119,6 @@ snapshots:
 
   parse-ms@4.0.0: {}
 
-  parse-srcset@1.0.2: {}
-
   parse5-parser-stream@8.1.1:
     dependencies:
       parse5: 8.1.1
@@ -15746,13 +15735,12 @@ snapshots:
 
   safer-buffer@2.1.2: {}
 
-  sanitize-html@2.18.1:
+  sanitize-html@2.19.0:
     dependencies:
       escape-string-regexp: 4.0.0
       htmlparser2: 12.0.0
       is-plain-object: 5.1.0
       launder: 1.7.3
-      parse-srcset: 1.0.2
       postcss: 8.5.35
 
   saxes@6.0.0:

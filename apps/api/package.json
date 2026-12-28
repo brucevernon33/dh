@@ -16,6 +16,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "test:load": "tsx --conditions=dh-source test/load.ts",
     "dev": "tsx watch --env-file-if-exists=../../.env --conditions=dh-source src/main.ts",
     "start": "node dist/main.js",
     "admin:bootstrap": "tsx --env-file-if-exists=../../.env --conditions=dh-source src/cli/bootstrap.ts"

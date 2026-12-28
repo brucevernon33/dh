@@ -146,7 +146,8 @@ services:
     image: dh-market
     restart: 'no'
     environment: &market
-      MARKET_DATABASE_URL: postgres://dh_market:${DB_MARKET_PASSWORD:?}@postgres:5432/dh_market
+      # Medusa needs TLS for a database that is not on `localhost`. This network is private.
+      MARKET_DATABASE_URL: postgres://dh_market:${DB_MARKET_PASSWORD:?}@postgres:5432/dh_market?sslmode=disable
       MARKET_SECRET: ${MARKET_SECRET:?}
     command: ['node', '../../scripts/medusa.js', 'db:migrate']
     networks: [private]

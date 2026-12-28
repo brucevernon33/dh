@@ -74,7 +74,13 @@ async function searchDatabase(tx: Tx, { filters, offset, limit }: IndexQuery): P
       .from(needsTable)
       .leftJoin(placesTable, eq(placesTable.id, needsTable.placeId))
       .where(
-        and(isPublicNeed(), conditions(filters), words ? sql`${document} @@ ${words}` : undefined),
+        and(
+          isPublicNeed(),
+          conditions(filters),
+          // Row-level security prevents the use of the word index here. The function can use it.
+          words &&
+            sql`${needsTable.id} in (select need_id from app.find_needs(${filters.words}, ${any}))`,
+        ),
       )
       .orderBy(
         ...(words ? [sql`ts_rank(${document}, ${words}) desc`] : []),

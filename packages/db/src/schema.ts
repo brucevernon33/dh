@@ -546,6 +546,8 @@ export const needs = pgTable(
     index('needs_status_id_idx').on(t.status, t.id),
     index('needs_country_status_id_idx').on(t.countryCode, t.status, t.id),
     index('needs_place_idx').on(t.placeId),
+    // The list of the newest needs reads this index in its order.
+    index('needs_newest_idx').on(t.publishedAt.desc().nullsFirst(), t.id.desc().nullsFirst()),
     index('needs_words_idx').using(
       'gin',
       sql`to_tsvector('simple', ${t.title} || ' ' || ${t.category} || ' ' || ${t.description})`,
