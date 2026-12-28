@@ -1,4 +1,12 @@
-import { envText, isMarketSafe, isPublic, isSearchSafe, loadEnv } from '@dh/config';
+import {
+  checkPayments,
+  envText,
+  isMarketSafe,
+  isPublic,
+  isSearchSafe,
+  loadEnv,
+  readPayments,
+} from '@dh/config';
 import { money, search } from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
 import { closeDb, createDb, loadContactDataKey } from '@dh/db';
@@ -21,12 +29,9 @@ const env = loadEnv(
       MAIL_FROM: z.string().min(3),
       ...envText.searchIndex(),
       ...envText.market(),
-      PAYMENT_PROVIDER: z.enum(['none', 'test']).default('none'),
+      ...envText.payments(),
     })
-    .refine((env) => env.PAYMENT_PROVIDER !== 'test' || !isPublic(env), {
-      path: ['PAYMENT_PROVIDER'],
-      message: 'production must not use the test provider',
-    })
+    .superRefine(checkPayments)
     .refine(isSearchSafe, { path: ['SEARCH_KEY'], message: 'production needs its own key' })
     .refine(isMarketSafe, {
       path: ['MARKET_SECRET'],
@@ -40,10 +45,7 @@ const mailer = createSmtpMailer(env.SMTP_URL, env.MAIL_FROM);
 const worker = await startWorker({
   databaseUrl: env.DATABASE_URL,
   log,
-  provider:
-    env.PAYMENT_PROVIDER === 'test'
-      ? money.createTestProvider(env.APP_URL)
-      : money.createNoProvider(),
+  provider: money.createProviders(readPayments(env), env.APP_URL),
   searchIndex: env.SEARCH_URL
     ? search.createMeilisearch({ url: env.SEARCH_URL, key: env.SEARCH_KEY ?? '' })
     : null,

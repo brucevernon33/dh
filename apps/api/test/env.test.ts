@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { loadApiEnv } from '../src/env.ts';
 
 const local = {
@@ -71,4 +71,28 @@ it('does not show the value of a secret in an error', () => {
     expect(String(error)).toContain('BETTER_AUTH_SECRET');
     expect(String(error)).not.toContain(secret);
   }
+});
+
+describe('the payment providers', () => {
+  const stripe = { STRIPE_SECRET_KEY: 'sk_test_1', STRIPE_WEBHOOK_SECRET: 'secret' };
+  it('can be different in each country', () => {
+    const env = loadApiEnv({ ...local, ...stripe, PAYMENT_COUNTRIES: 'IN=test, GB=stripe' });
+    expect(env.PAYMENT_COUNTRIES).toEqual({ IN: 'test', GB: 'stripe' });
+    expect(env.PAYMENT_PROVIDER).toBe('none');
+  });
+  it('need their keys', () => {
+    expect(() => loadApiEnv({ ...local, PAYMENT_PROVIDER: 'stripe' })).toThrow('STRIPE_SECRET_KEY');
+    expect(() => loadApiEnv({ ...local, PAYMENT_COUNTRIES: 'IN=razorpay' })).toThrow(
+      'RAZORPAY_KEY_ID',
+    );
+    expect(() => loadApiEnv({ ...local, PAYMENT_COUNTRIES: 'India' })).toThrow('PAYMENT_COUNTRIES');
+  });
+  it('never use test payments in production or a live key on a local address', () => {
+    expect(() => loadApiEnv({ ...production, PAYMENT_COUNTRIES: 'IN=test' })).toThrow(
+      'PAYMENT_COUNTRIES',
+    );
+    const live = { ...stripe, PAYMENT_PROVIDER: 'stripe', STRIPE_SECRET_KEY: 'sk_live_1' };
+    expect(() => loadApiEnv({ ...local, ...live })).toThrow('live key');
+    expect(loadApiEnv({ ...production, ...live }).PAYMENT_PROVIDER).toBe('stripe');
+  });
 });

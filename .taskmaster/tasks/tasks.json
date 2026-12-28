@@ -709,7 +709,7 @@
         "description": "Load tests, security test, backup restoration, monitoring and deployment files.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "medium",
         "subtasks": [
@@ -718,10 +718,10 @@
             "title": "Deployment files and guide",
             "description": "Images, compose file, Caddy, backup, restoration and a CI test. Includes task 9.",
             "details": "",
-            "status": "in-progress",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 8,
-            "updatedAt": "2026-12-28T02:26:51.578Z",
+            "updatedAt": "2026-12-28T06:26:18.985Z",
             "parentId": "undefined"
           },
           {
@@ -747,7 +747,7 @@
             "updatedAt": "2026-12-28T04:16:39.572Z"
           }
         ],
-        "updatedAt": "2026-12-28T04:16:39.572Z"
+        "updatedAt": "2026-12-28T06:26:18.985Z"
       },
       {
         "id": "9",
@@ -848,10 +848,74 @@
         "description": "Needs accounts and test keys from the user. Add real provider adapters, automatic renewal with consent, saved payment methods, payout accounts and rewards longer than the hold limit.",
         "details": "",
         "testStrategy": "",
-        "status": "pending",
+        "status": "in-progress",
         "dependencies": [],
         "priority": "medium",
-        "subtasks": []
+        "subtasks": [
+          {
+            "id": 1,
+            "title": "Checkout, webhook and refund adapters for Stripe and Razorpay",
+            "description": "Signed messages, idempotency, charge reference. Tests with simulated answers.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 13,
+            "updatedAt": "2026-12-28T06:33:46.644Z",
+            "parentId": "undefined"
+          },
+          {
+            "id": 2,
+            "title": "Provider for each country (rule 24.1)",
+            "description": "PAYMENT_PROVIDER and PAYMENT_COUNTRIES in the API, the worker and the production file.",
+            "details": "",
+            "status": "done",
+            "dependencies": [],
+            "parentTaskId": 13,
+            "parentId": "undefined",
+            "updatedAt": "2026-12-28T06:33:52.051Z"
+          },
+          {
+            "id": 3,
+            "title": "Payout accounts",
+            "description": "Stripe Connect onboarding and Razorpay linked accounts. Until then, a true provider refuses a payout request.",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 13,
+            "parentId": "undefined"
+          },
+          {
+            "id": 4,
+            "title": "Automatic renewal with consent and saved payment methods (rules 21.5.3, 24.2, 24.3)",
+            "description": "Needs the rules for repeated payments of each provider.",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 13,
+            "parentId": "undefined"
+          },
+          {
+            "id": 5,
+            "title": "Rewards longer than the hold limit of the provider",
+            "description": "A limit or a new payment. Confirm the hold limit with each provider.",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 13,
+            "parentId": "undefined"
+          },
+          {
+            "id": 6,
+            "title": "Test with the true test accounts",
+            "description": "Needs the keys from the user. Confirm the search of a Razorpay payment link by reference_id.",
+            "details": "",
+            "status": "pending",
+            "dependencies": [],
+            "parentTaskId": 13,
+            "parentId": "undefined"
+          }
+        ],
+        "updatedAt": "2026-12-28T06:33:52.051Z"
       },
       {
         "id": "14",
@@ -880,9 +944,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T06:25:02.291Z",
+      "lastModified": "2026-12-28T06:33:52.054Z",
       "taskCount": 15,
-      "completedCount": 13,
+      "completedCount": 14,
       "tags": [
         "master"
       ]

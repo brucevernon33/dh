@@ -829,6 +829,8 @@ export const payments = pgTable(
     status: paymentStatus('status').notNull().default('pending'),
     provider: text('provider').notNull(),
     providerRef: text('provider_ref'),
+    /** The charge at the provider. A refund and a reversal need it. */
+    chargeRef: text('charge_ref'),
     checkoutUrl: text('checkout_url'),
     expiresAt: time('expires_at').notNull(),
     paidAt: time('paid_at'),
@@ -836,6 +838,7 @@ export const payments = pgTable(
   },
   (t) => [
     uniqueIndex('payments_provider_ref_idx').on(t.provider, t.providerRef),
+    uniqueIndex('payments_charge_ref_idx').on(t.provider, t.chargeRef),
     index('payments_user_idx').on(t.userId, t.id),
     index('payments_referral_idx').on(t.referralId),
     index('payments_position_idx').on(t.positionId),

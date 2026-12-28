@@ -6,7 +6,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import type { RequestMeta } from '../meta.ts';
 import { requirePlan } from '../money/access.ts';
 import { type Checkout, findOrAdd, openCheckout } from '../money/payments.ts';
-import type { PaymentProvider } from '../money/provider.ts';
+import type { PaymentProvider, PaymentProviders } from '../money/provider.ts';
 import { becomeSystem, DAY, lockPerson, readPrices } from '../money/shared.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
 import { type AddressOptions, checkUrl, makeSecret } from '../partners/webhooks.ts';
@@ -367,7 +367,7 @@ export type NewRule = {
 /** Saves the limits of the owner, and opens the payment of the total (rules 10.13 and 11.5). */
 export async function addRule(
   db: Db,
-  provider: PaymentProvider,
+  provider: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
   input: NewRule,
   meta: RequestMeta,
@@ -463,7 +463,7 @@ async function readOwnRule(tx: Tx, userId: string, id: string) {
 /** Opens the payment of a rule again. */
 export async function payRule(
   db: Db,
-  provider: PaymentProvider,
+  provider: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
   id: string,
 ): Promise<Checkout> {

@@ -1,4 +1,4 @@
-import { envText, isPublic, isSearchSafe, loadEnv } from '@dh/config';
+import { checkPayments, envText, isPublic, isSearchSafe, loadEnv } from '@dh/config';
 import { z } from 'zod';
 
 const LOCAL_SECRET = /local-only|replace-this/i;
@@ -23,10 +23,10 @@ const apiEnv = z
     NETWORK_CHECK: z.enum(['none', 'test']).default('none'),
     ...envText.searchIndex(),
     ...envText.aiKeys(),
-    /** `test` moves no money. Stripe and Razorpay come later (task 13). */
-    PAYMENT_PROVIDER: z.enum(['none', 'test']).default('none'),
+    ...envText.payments(),
   })
   .superRefine((env, context) => {
+    checkPayments(env, context);
     if (!isPublic(env)) return;
     const refuse = (name: string, message: string) =>
       context.addIssue({ code: 'custom', path: [name], message });
@@ -43,9 +43,6 @@ const apiEnv = z
     if (!isSearchSafe(env)) refuse('SEARCH_KEY', 'production needs its own key');
     if (env.NETWORK_CHECK === 'test') {
       refuse('NETWORK_CHECK', 'production must not use the test check');
-    }
-    if (env.PAYMENT_PROVIDER === 'test') {
-      refuse('PAYMENT_PROVIDER', 'production must not use the test provider');
     }
     for (const name of ['APP_URL', 'TRUSTED_ORIGINS'] as const) {
       if ([env[name]].flat().some((origin) => !origin.startsWith('https://'))) {

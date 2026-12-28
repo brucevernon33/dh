@@ -1,3 +1,4 @@
+import { readPayments } from '@dh/config';
 import {
   assistant,
   createIdentity,
@@ -44,10 +45,7 @@ const app = createApp({
   db,
   identity,
   mailer,
-  provider:
-    env.PAYMENT_PROVIDER === 'test'
-      ? money.createTestProvider(env.APP_URL)
-      : money.createNoProvider(),
+  provider: money.createProviders(readPayments(env), env.APP_URL),
   searchIndex: env.SEARCH_URL
     ? search.createMeilisearch({ url: env.SEARCH_URL, key: env.SEARCH_KEY ?? '' })
     : null,

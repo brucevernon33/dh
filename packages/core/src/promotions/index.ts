@@ -5,7 +5,7 @@ import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '.
 import type { RequestMeta } from '../meta.ts';
 import { requirePlan } from '../money/access.ts';
 import { type Checkout, findOrAdd, openCheckout } from '../money/payments.ts';
-import type { PaymentProvider } from '../money/provider.ts';
+import type { PaymentProvider, PaymentProviders } from '../money/provider.ts';
 import { becomeSystem, DAY, forEachId, lockPerson, readPrices, share } from '../money/shared.ts';
 import {
   isOpen,
@@ -397,7 +397,11 @@ export function endUnpaid(db: Db): Promise<number> {
   });
 }
 
-const addCheckout = async (tx: Tx, provider: PaymentProvider, positionId: string) => {
+const addCheckout = async (
+  tx: Tx,
+  provider: PaymentProvider | PaymentProviders,
+  positionId: string,
+) => {
   const { position, period } = await lockPosition(tx, positionId);
   if (position.status !== 'waiting' || position.payBefore.getTime() <= Date.now()) {
     throw new ConflictError('The time for this payment ended.');
@@ -424,7 +428,7 @@ const addCheckout = async (tx: Tx, provider: PaymentProvider, positionId: string
 /** Buys a free position at the minimum price after the bids close (rule 13.9). */
 export async function buy(
   db: Db,
-  provider: PaymentProvider,
+  provider: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
   input: PeriodInput,
   meta: RequestMeta,
@@ -494,7 +498,7 @@ export async function buy(
 /** Opens the payment page for a position that the person won or selected. */
 export async function pay(
   db: Db,
-  provider: PaymentProvider,
+  provider: PaymentProvider | PaymentProviders,
   identity: ActorIdentity,
   positionId: string,
 ): Promise<Checkout> {

@@ -6,11 +6,22 @@ import { ConflictError, ForbiddenError } from '../errors.ts';
 export type PaymentEvent = {
   id: string;
   type: 'paid' | 'failed' | 'reversed';
-  paymentId: string;
+  /** A reversal of a true provider has only the charge. */
+  paymentId?: string | undefined;
+  chargeRef?: string | undefined;
   amount: number;
   currency: string;
 };
 type Money = { amount: number; currency: string };
+export type CheckoutInput = Money & {
+  id: string;
+  createdAt: Date;
+  expiresAt: Date;
+  /** The text on the payment page. */
+  title: string;
+  /** The page of the application after the payment. */
+  returnPath: string;
+};
 
 /**
  * A payment provider. The id of the row is the idempotency key of each call.
@@ -18,15 +29,25 @@ type Money = { amount: number; currency: string };
  */
 export type PaymentProvider = {
   name: string;
-  createCheckout(payment: Money & { id: string; expiresAt: Date }): Promise<{
-    ref: string;
-    url: string;
-  }>;
-  /** Examines the signature. Throws a `ForbiddenError` if it is not correct. */
-  readEvent(body: string, headers: Headers): PaymentEvent;
-  refund(refund: Money & { id: string; paymentRef: string | null }): Promise<{ ref: string }>;
-  payOut(payout: Money & { id: string; userId: string }): Promise<{ ref: string }>;
+  createCheckout(payment: CheckoutInput): Promise<{ ref: string; url: string }>;
+  /**
+   * Examines the signature. Throws a `ForbiddenError` if it is not correct.
+   * Gives `null` for a message that has no effect.
+   */
+  readEvent(body: string, headers: Headers): PaymentEvent | null;
+  refund(refund: Money & { id: string; chargeRef: string | null }): Promise<{ ref: string }>;
+  /** A provider without this function cannot pay a person yet. */
+  payOut?(payout: Money & { id: string; userId: string }): Promise<{ ref: string }>;
 };
+
+/** Each country can have its own provider (rule 24.1). */
+export type PaymentProviders = {
+  all: readonly PaymentProvider[];
+  forCountry(countryCode: string): PaymentProvider;
+};
+/** One provider is also a set, for all countries. */
+export const asProviders = (value: PaymentProvider | PaymentProviders): PaymentProviders =>
+  'all' in value ? value : { all: [value], forCountry: () => value };
 
 const SIGNATURE_HEADER = 'x-test-signature';
 const sign = (body: string) => contactData.hash(`test-payment-event:${body}`);
@@ -73,6 +94,5 @@ export function createNoProvider(): PaymentProvider {
     createCheckout: async () => refuse(),
     readEvent: refuse,
     refund: async () => refuse(),
-    payOut: async () => refuse(),
   };
 }

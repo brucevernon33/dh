@@ -533,7 +533,7 @@ describe('a payout', () => {
           const hold = { id: second, isHeld: true, reason: 'We examine this case.' };
           await admin.holdPayout(database.app, boss, hold, meta);
         }
-        return provider.payOut(input);
+        return { ref: input.id };
       },
     };
     await money.sendTransfers(database.app, slow);
@@ -668,4 +668,68 @@ it('closes a checkout after one hour', async () => {
   ]);
   await money.expirePayments(database.app);
   expect((await readPayment(paymentId)).status).toBe('expired');
+});
+
+describe('a provider for each country', () => {
+  const charge = `charge-${Date.now()}`;
+  const fake = (name: string, canPayOut: boolean): core.money.PaymentProvider => ({
+    name,
+    createCheckout: async ({ id, returnPath }) => ({
+      ref: `${name}-${id}`,
+      url: `https://${name}.example${returnPath}`,
+    }),
+    readEvent: (body) => JSON.parse(body),
+    refund: async ({ id, chargeRef }) => ({ ref: `${chargeRef}/${id}` }),
+    ...(canPayOut && { payOut: async ({ id }) => ({ ref: id }) }),
+  });
+  const india = fake('india', false);
+  const other = fake('other', true);
+  const providers = {
+    all: [other, india],
+    forCountry: (code: string) => (code === 'IN' ? india : other),
+  };
+  const send = (message: object) =>
+    money.receiveEvent(database.app, india, JSON.stringify(message), new Headers());
+
+  it('keeps the charge for the refund and the reversal', async () => {
+    const payer = weak(await addUser(database));
+    const { paymentId, url } = await money.startPlan(database.app, providers, payer);
+    expect(url).toBe('https://india.example/plan');
+    const { amount, currency, provider: name } = await readPayment(paymentId);
+    expect(name).toBe('india');
+    const values = { amount: Number(amount), currency };
+    // The reversal came first. The error makes the provider send it again.
+    const reversal = { ...values, id: 'r1', type: 'reversed', chargeRef: charge };
+    await expect(send(reversal)).rejects.toBeInstanceOf(NotFoundError);
+    await send({ ...values, id: 'p1', type: 'paid', paymentId, chargeRef: charge });
+    expect(await readPayment(paymentId)).toMatchObject({ status: 'paid', charge_ref: charge });
+
+    // A second payment of the plan goes back to its own charge.
+    const [second] = await query(
+      `insert into payments (id, user_id, kind, price_id, country_code, amount, tax, currency,
+         provider, expires_at)
+       select uuidv7(), user_id, kind, price_id, country_code, amount, tax, currency, provider,
+         expires_at from payments where id = $1 returning id`,
+      [paymentId],
+    );
+    const again = { ...values, id: 'p2', type: 'paid', chargeRef: `${charge}-2` };
+    await send({ ...again, paymentId: second.id });
+    await money.sendTransfers(database.app, providers);
+    const [refund] = await query('select * from refunds where payment_id = $1', [second.id]);
+    expect(refund).toMatchObject({ status: 'sent', provider_ref: `${charge}-2/${refund.id}` });
+
+    await send(reversal);
+    expect(await readPayment(paymentId)).toMatchObject({ status: 'reversed' });
+  });
+
+  it('refuses a payout if the provider cannot pay a person, and keeps the money', async () => {
+    const { referralId } = await accepted();
+    await age(referralId, 8);
+    await settle();
+    const ask = () => money.requestPayout(database.app, providers, referrer, 'INR', meta);
+    await expect(ask()).rejects.toThrow('Payouts are not available yet');
+    expect(await readRewards(referralId)).toContainEqual(
+      expect.objectContaining({ kind: 'accepted', status: 'available' }),
+    );
+  });
 });

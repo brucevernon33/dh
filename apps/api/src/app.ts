@@ -39,7 +39,7 @@ export type AppOptions = {
   /** Sends the codes of the consent page. */
   mailer: Mailer;
   /** Takes the payments. */
-  provider: money.PaymentProvider;
+  provider: money.PaymentProvider | money.PaymentProviders;
   /** `null`: the database does the search. */
   searchIndex: search.SearchIndex | null;
   /** Connects to the AI providers that have a key. */
