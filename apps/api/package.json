@@ -21,6 +21,7 @@
     "admin:bootstrap": "tsx --env-file-if-exists=../../.env --conditions=dh-source src/cli/bootstrap.ts"
   },
   "dependencies": {
+    "@a2a-js/sdk": "1.3.0",
     "@dh/config": "workspace:*",
     "@dh/core": "workspace:*",
     "@dh/db": "workspace:*",

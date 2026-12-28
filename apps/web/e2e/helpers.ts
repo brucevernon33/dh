@@ -152,6 +152,15 @@ export async function grantRole(page: Page, role: string): Promise<void> {
   });
 }
 
+/** Verifies the phone of the signed-in person of the page. The browser tests cannot read an SMS. */
+export async function verifyPhone(page: Page): Promise<void> {
+  const { user } = (await (await apiOf(page)).me()).data;
+  const args = ['--import', 'tsx', '--conditions=dh-source', 'e2e/verify-phone.ts'];
+  execFileSync(process.execPath, [...args, user.id], {
+    cwd: fileURLToPath(new URL('..', import.meta.url)),
+  });
+}
+
 /** Examines WCAG 2.2 AA and the page width in both themes. */
 export async function examine(page: Page, path: string): Promise<void> {
   for (const colorScheme of ['light', 'dark'] as const) {

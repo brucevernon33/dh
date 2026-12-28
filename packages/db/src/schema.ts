@@ -15,6 +15,7 @@ import {
   smallint,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -132,7 +133,7 @@ export const networkResult = pgEnum('network_result', ['clear', 'blocked', 'unkn
 export const signUpStatus = pgEnum('sign_up_status', ['approved', 'waiting', 'refused']);
 
 export const priceStatus = pgEnum('price_status', ['proposed', 'approved', 'cancelled']);
-export const paymentKind = pgEnum('payment_kind', ['plan', 'reward']);
+export const paymentKind = pgEnum('payment_kind', ['plan', 'reward', 'promotion', 'agent_budget']);
 export const paymentStatus = pgEnum('payment_status', [
   'pending',
   'paid',
@@ -155,6 +156,8 @@ export const ledgerAccount = pgEnum('ledger_account', [
   'payout_payable',
   'reversals',
   'partner_payable',
+  'promotion_income',
+  'agent_budgets',
 ]);
 
 export const partnerStatus = pgEnum('partner_status', ['waiting', 'active', 'stopped']);
@@ -162,6 +165,29 @@ export const partnerMode = pgEnum('partner_mode', ['live', 'test']);
 export const webhookStatus = pgEnum('webhook_status', ['active', 'stopped']);
 export const deliveryStatus = pgEnum('delivery_status', ['pending', 'sent', 'failed']);
 export const partnerChannel = pgEnum('partner_channel', ['api', 'mcp']);
+
+export const bidStatus = pgEnum('bid_status', ['active', 'won', 'lost', 'cancelled']);
+/** `waiting`: the buyer did not pay yet. `ended`: the position is free for a different buyer. */
+export const positionStatus = pgEnum('position_status', ['waiting', 'paid', 'ended']);
+
+/** A stopped agent does not start again. */
+export const agentStatus = pgEnum('agent_status', ['active', 'stopped']);
+/** `none`: the agent has no address, thus it cannot sell. */
+export const agentTestStatus = pgEnum('agent_test_status', ['none', 'waiting', 'passed', 'failed']);
+/** `waiting`: the owner did not pay the total yet. */
+export const agentRuleStatus = pgEnum('agent_rule_status', ['waiting', 'active', 'ended']);
+export const agentOrderStatus = pgEnum('agent_order_status', [
+  'bid',
+  'approval',
+  'working',
+  'passed',
+  'failed',
+  'refused',
+  'cancelled',
+  'expired',
+]);
+/** `sent`: the seller got the task and works on it. */
+export const agentTaskStatus = pgEnum('agent_task_status', ['pending', 'sent', 'done', 'failed']);
 
 export const countries = pgTable(
   'countries',
@@ -709,6 +735,8 @@ export const countryPrices = pgTable(
     planPrice: amount('plan_price').notNull(),
     commissionBps: integer('commission_bps').notNull(),
     taxBps: integer('tax_bps').notNull(),
+    /** The base price of a sponsored position for one hour (rule 22.2). */
+    promotionPrice: amount('promotion_price').notNull().default(500),
     startsAt: time('starts_at').notNull(),
     status: priceStatus('status').notNull().default('proposed'),
     reason: text('reason').notNull(),
@@ -721,7 +749,7 @@ export const countryPrices = pgTable(
     index('country_prices_current_idx').on(t.countryCode, t.status, t.startsAt),
     check(
       'country_prices_values',
-      sql`${t.planPrice} > 0 and ${t.commissionBps} between 0 and 5000 and ${t.taxBps} between 0 and 5000`,
+      sql`${t.planPrice} > 0 and ${t.promotionPrice} > 0 and ${t.commissionBps} between 0 and 5000 and ${t.taxBps} between 0 and 5000`,
     ),
     // A price change needs a second person.
     check(
@@ -740,6 +768,8 @@ export const payments = pgTable(
       .references(() => users.id),
     kind: paymentKind('kind').notNull(),
     referralId: uuid('referral_id').references(() => referrals.id),
+    positionId: uuid('position_id').references((): AnyPgColumn => promotionPositions.id),
+    ruleId: uuid('rule_id').references((): AnyPgColumn => agentRules.id),
     priceId: uuid('price_id')
       .notNull()
       .references(() => countryPrices.id),
@@ -760,10 +790,18 @@ export const payments = pgTable(
     uniqueIndex('payments_provider_ref_idx').on(t.provider, t.providerRef),
     index('payments_user_idx').on(t.userId, t.id),
     index('payments_referral_idx').on(t.referralId),
+    index('payments_position_idx').on(t.positionId),
+    index('payments_rule_idx').on(t.ruleId),
     index('payments_country_idx').on(t.countryCode, t.id),
     index('payments_pending_idx').on(t.expiresAt).where(sql`${t.status} = 'pending'`),
     check('payments_amount', sql`${t.amount} > 0 and ${t.tax} >= 0 and ${t.tax} < ${t.amount}`),
     check('payments_subject', sql`(${t.kind} = 'reward') = (${t.referralId} is not null)`),
+    // As text, because one transaction cannot add a value to a type and also use it.
+    check(
+      'payments_position',
+      sql`(${t.kind}::text = 'promotion') = (${t.positionId} is not null)`,
+    ),
+    check('payments_rule', sql`(${t.kind}::text = 'agent_budget') = (${t.ruleId} is not null)`),
   ],
 );
 
@@ -1610,3 +1648,400 @@ export const oauthClientAssertions = pgTable('oauth_client_assertions', {
   id: text('id').primaryKey(),
   expiresAt: time('expires_at').notNull(),
 });
+
+// ---------------------------------------------------------------------------
+// Promotions: the sponsored positions. Only the `system` context writes these tables.
+// ---------------------------------------------------------------------------
+
+/** The cities that have their own positions (rule 13.3). A country always has positions. */
+export const promotionCities = pgTable(
+  'promotion_cities',
+  {
+    placeId: uuid('place_id')
+      .primaryKey()
+      .references(() => places.id),
+    countryCode: countryCode(),
+    isOpen: boolean('is_open').notNull().default(true),
+    changedBy: uuid('changed_by')
+      .notNull()
+      .references(() => users.id),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index('promotion_cities_country_idx').on(t.countryCode)],
+);
+
+/** One hour in one market. The first bid or purchase makes the row and fixes the price. */
+export const promotionPeriods = pgTable(
+  'promotion_periods',
+  {
+    id: id(),
+    countryCode: countryCode(),
+    /** `null`: the positions of the country. */
+    placeId: uuid('place_id').references(() => places.id),
+    startsAt: time('starts_at').notNull(),
+    priceId: uuid('price_id')
+      .notNull()
+      .references(() => countryPrices.id),
+    minimumPrice: amount('minimum_price').notNull(),
+    priceStep: amount('price_step').notNull(),
+    currency: text('currency').notNull(),
+    /** The time when the worker selected the winners. */
+    closedAt: time('closed_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    unique('promotion_periods_market_idx')
+      .on(t.countryCode, t.placeId, t.startsAt)
+      .nullsNotDistinct(),
+    index('promotion_periods_open_idx').on(t.startsAt).where(sql`${t.closedAt} is null`),
+    check('promotion_periods_price', sql`${t.minimumPrice} > 0 and ${t.priceStep} > 0`),
+  ],
+);
+
+export const promotionBids = pgTable(
+  'promotion_bids',
+  {
+    id: id(),
+    periodId: uuid('period_id')
+      .notNull()
+      .references(() => promotionPeriods.id),
+    /** Equal to the start of the period. The unique index needs it. */
+    startsAt: time('starts_at').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    needId: uuid('need_id')
+      .notNull()
+      .references(() => needs.id),
+    /** The highest price that the person pays, without tax. */
+    amount: amount('amount').notNull(),
+    status: bidStatus('status').notNull().default('active'),
+    /** The first of two equal bids wins. A higher bid gets a new time. */
+    bidAt: time('bid_at').notNull().defaultNow(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // One position for each person and hour, in all markets together (rule 13.10).
+    uniqueIndex('promotion_bids_person_idx')
+      .on(t.userId, t.startsAt)
+      .where(sql`${t.status} = 'active'`),
+    index('promotion_bids_period_idx').on(t.periodId, t.status),
+    index('promotion_bids_user_idx').on(t.userId, t.id),
+    check('promotion_bids_amount', sql`${t.amount} > 0`),
+  ],
+);
+
+export const promotionPositions = pgTable(
+  'promotion_positions',
+  {
+    id: id(),
+    periodId: uuid('period_id')
+      .notNull()
+      .references(() => promotionPeriods.id),
+    startsAt: time('starts_at').notNull(),
+    number: smallint('number').notNull(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    needId: uuid('need_id')
+      .notNull()
+      .references(() => needs.id),
+    /** `null`: the person bought a free position. */
+    bidId: uuid('bid_id')
+      .unique()
+      .references(() => promotionBids.id),
+    price: amount('price').notNull(),
+    status: positionStatus('status').notNull().default('waiting'),
+    /** The position becomes free if there is no payment before this time. */
+    payBefore: time('pay_before').notNull(),
+    /** An administrator removed the promotion (rule 17.3). */
+    removedAt: time('removed_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('promotion_positions_number_idx')
+      .on(t.periodId, t.number)
+      .where(sql`${t.status} <> 'ended'`),
+    uniqueIndex('promotion_positions_person_idx')
+      .on(t.userId, t.startsAt)
+      .where(sql`${t.status} <> 'ended'`),
+    index('promotion_positions_user_idx').on(t.userId, t.id),
+    index('promotion_positions_waiting_idx').on(t.payBefore).where(sql`${t.status} = 'waiting'`),
+    check('promotion_positions_number', sql`${t.number} between 1 and 5`),
+    check('promotion_positions_price', sql`${t.price} > 0`),
+  ],
+);
+
+// ---------------------------------------------------------------------------
+// Agents. See docs/architecture/step-7-agents-promotions.md. Only the `system` context writes these
+// tables. The triggers of `0020_agent_security.sql` control the money of a rule.
+// ---------------------------------------------------------------------------
+
+export const agents = pgTable(
+  'agents',
+  {
+    id: id(),
+    /** The person who made the agent. The agent uses the plan of this person (rule 21.5.10). */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    /** `null`: the person is the owner. */
+    organisationId: uuid('organisation_id').references(() => organisations.id),
+    countryCode: countryCode(),
+    name: text('name').notNull(),
+    description: text('description').notNull(),
+    status: agentStatus('status').notNull().default('active'),
+    /** The A2A address of a seller. A buyer has no value. */
+    endpointUrl: text('endpoint_url'),
+    /** Signs the messages to the address. */
+    secret: encryptedValue('secret', 'agents.secret'),
+    testStatus: agentTestStatus('test_status').notNull().default('none'),
+    testedAt: time('tested_at'),
+    stoppedAt: time('stopped_at'),
+    /** The reason of an administrator. `null`: the owner stopped the agent. */
+    stopReason: text('stop_reason'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('agents_user_idx').on(t.userId, t.id),
+    index('agents_organisation_idx').on(t.organisationId),
+    index('agents_country_idx').on(t.countryCode, t.id),
+    check('agents_seller', sql`(${t.endpointUrl} is null) = (${t.secret} is null)`),
+    check('agents_test', sql`(${t.endpointUrl} is null) = (${t.testStatus} = 'none')`),
+    check('agents_encrypted', sql`${t.secret} ~ '^v1[.]'`),
+    check('agents_stopped', sql`(${t.status} = 'stopped') = (${t.stoppedAt} is not null)`),
+  ],
+);
+
+/** The database has only a keyed hash of the key. */
+export const agentKeys = pgTable(
+  'agent_keys',
+  {
+    id: id(),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    keyHash: text('key_hash').notNull().unique(),
+    /** The last characters. The owner finds the key in a list with them. */
+    hint: text('hint').notNull(),
+    revokedAt: time('revoked_at'),
+    lastUsedAt: time('last_used_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [index('agent_keys_agent_idx').on(t.agentId, t.id)],
+);
+
+/** One simple rule for one field of a result. It never contains code or a pattern (rule 11.8). */
+export type AgentCheck = {
+  field: string;
+  /** The limits are for the characters, the value or the items. */
+  kind: 'text' | 'number' | 'list' | 'boolean';
+  min?: number;
+  max?: number;
+};
+
+/** The terms of an offer do not change, because an order refers to them. */
+export const agentOffers = pgTable(
+  'agent_offers',
+  {
+    id: id(),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    countryCode: countryCode(),
+    title: text('title').notNull(),
+    description: text('description').notNull(),
+    category: text('category').notNull(),
+    /** What the agent does not do (rule 11.2). */
+    limits: text('limits').notNull(),
+    price: amount('price').notNull(),
+    currency: text('currency').notNull(),
+    timeLimitMinutes: integer('time_limit_minutes').notNull(),
+    checks: jsonb('checks').$type<AgentCheck[]>().notNull(),
+    stoppedAt: time('stopped_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('agent_offers_agent_idx').on(t.agentId, t.id),
+    index('agent_offers_search_idx')
+      .on(t.currency, t.category, t.price)
+      .where(sql`${t.stoppedAt} is null`),
+    check('agent_offers_price', sql`${t.price} > 0`),
+    check('agent_offers_time', sql`${t.timeLimitMinutes} between 5 and 10080`),
+    check(
+      'agent_offers_checks',
+      sql`jsonb_typeof(${t.checks}) = 'array' and jsonb_array_length(${t.checks}) between 1 and 20`,
+    ),
+  ],
+);
+
+/** The spending rule of a buyer agent (rules 10.13 and 11.5). */
+export const agentRules = pgTable(
+  'agent_rules',
+  {
+    id: id(),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    /** The person who pays, and who gets the refund. */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    priceId: uuid('price_id')
+      .notNull()
+      .references(() => countryPrices.id),
+    categories: text('categories').array().notNull(),
+    orderLimit: amount('order_limit').notNull(),
+    total: amount('total').notNull(),
+    /** The owner approves an order with a higher price (rule 11.6). */
+    approvalAbove: amount('approval_above').notNull(),
+    currency: text('currency').notNull(),
+    /** Only a trigger changes these two values. */
+    reserved: amount('reserved').notNull().default(0),
+    spent: amount('spent').notNull().default(0),
+    status: agentRuleStatus('status').notNull().default('waiting'),
+    endsAt: time('ends_at').notNull(),
+    endedAt: time('ended_at'),
+    /** The time when the money that is not used went back. */
+    settledAt: time('settled_at'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    // One rule at a time. Thus, an order never has two possible rules.
+    uniqueIndex('agent_rules_agent_idx').on(t.agentId).where(sql`${t.status} <> 'ended'`),
+    index('agent_rules_user_idx').on(t.userId, t.id),
+    index('agent_rules_open_idx').on(t.endsAt).where(sql`${t.settledAt} is null`),
+    check(
+      'agent_rules_limits',
+      sql`${t.orderLimit} > 0 and ${t.total} >= ${t.orderLimit} and ${t.approvalAbove} >= 0
+        and cardinality(${t.categories}) between 1 and 20`,
+    ),
+    check(
+      'agent_rules_money',
+      sql`${t.reserved} >= 0 and ${t.spent} >= 0 and ${t.reserved} + ${t.spent} <= ${t.total}`,
+    ),
+    // A provider holds money for a maximum of 90 days.
+    check('agent_rules_period', sql`${t.endsAt} <= ${t.createdAt} + interval '61 days'`),
+    check('agent_rules_ended', sql`(${t.status} = 'ended') = (${t.endedAt} is not null)`),
+    check(
+      'agent_rules_settled',
+      sql`${t.settledAt} is null or (${t.status} = 'ended' and ${t.reserved} = 0)`,
+    ),
+  ],
+);
+
+export const agentOrders = pgTable(
+  'agent_orders',
+  {
+    id: id(),
+    offerId: uuid('offer_id')
+      .notNull()
+      .references(() => agentOffers.id),
+    ruleId: uuid('rule_id')
+      .notNull()
+      .references(() => agentRules.id),
+    buyerAgentId: uuid('buyer_agent_id')
+      .notNull()
+      .references(() => agents.id),
+    sellerAgentId: uuid('seller_agent_id')
+      .notNull()
+      .references(() => agents.id),
+    /** The person who gets the money of the sale. */
+    sellerUserId: uuid('seller_user_id')
+      .notNull()
+      .references(() => users.id),
+    countryCode: countryCode(),
+    price: amount('price').notNull(),
+    commission: amount('commission').notNull(),
+    currency: text('currency').notNull(),
+    status: agentOrderStatus('status').notNull(),
+    /** A repeated request with the same key makes no second order (rule 10.15). */
+    requestKey: text('request_key').notNull(),
+    /** What the buyer asks for. It has no contact data. */
+    input: jsonb('input').$type<Record<string, unknown>>().notNull(),
+    result: jsonb('result').$type<Record<string, unknown>>(),
+    /** A short code of the end, for example `check_summary` or `no_answer`. */
+    reason: text('reason'),
+    approvedBy: uuid('approved_by').references(() => users.id),
+    /** The state ends at this time if there is no answer. */
+    dueAt: time('due_at').notNull(),
+    endedAt: time('ended_at'),
+    /** An administrator, or a reversal, stops the money of the seller. */
+    onHold: boolean('on_hold').notNull().default(false),
+    payoutId: uuid('payout_id').references(() => payouts.id),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('agent_orders_request_idx').on(t.buyerAgentId, t.requestKey),
+    index('agent_orders_seller_idx').on(t.sellerAgentId, t.id),
+    index('agent_orders_rule_idx').on(t.ruleId, t.status),
+    index('agent_orders_seller_user_idx').on(t.sellerUserId, t.status),
+    index('agent_orders_payout_idx').on(t.payoutId),
+    index('agent_orders_due_idx')
+      .on(t.dueAt)
+      .where(sql`${t.status} in ('bid', 'approval', 'working')`),
+    check(
+      'agent_orders_amount',
+      sql`${t.price} > 0 and ${t.commission} >= 0 and ${t.commission} < ${t.price}`,
+    ),
+    check('agent_orders_payout', sql`${t.payoutId} is null or ${t.status} = 'passed'`),
+    check(
+      'agent_orders_ended',
+      sql`(${t.status} in ('bid', 'approval', 'working')) = (${t.endedAt} is null)`,
+    ),
+  ],
+);
+
+/** One A2A task for a seller: an order, or the test before the first sale (rule 11.3). */
+export const agentTasks = pgTable(
+  'agent_tasks',
+  {
+    id: id(),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    /** `null`: the test of the platform. */
+    orderId: uuid('order_id')
+      .unique()
+      .references(() => agentOrders.id),
+    status: agentTaskStatus('status').notNull().default('pending'),
+    /** The id that the seller gave to the task. */
+    remoteId: text('remote_id'),
+    attempts: integer('attempts').notNull().default(0),
+    nextAttemptAt: time('next_attempt_at').notNull().defaultNow(),
+    dueAt: time('due_at').notNull(),
+    /** A short code, for example `ok` or `status_500`. */
+    outcome: text('outcome'),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex('agent_tasks_test_idx')
+      .on(t.agentId)
+      .where(sql`${t.orderId} is null and ${t.status} in ('pending', 'sent')`),
+    index('agent_tasks_agent_idx').on(t.agentId, t.id),
+    index('agent_tasks_next_idx')
+      .on(t.nextAttemptAt)
+      .where(sql`${t.status} in ('pending', 'sent')`),
+  ],
+);
+
+/** Each call of an agent (rule 10.14). It has no input text. */
+export const agentCalls = pgTable(
+  'agent_calls',
+  {
+    id: id(),
+    agentId: uuid('agent_id')
+      .notNull()
+      .references(() => agents.id),
+    operation: text('operation').notNull(),
+    /** `ok` or the code of the error. */
+    result: text('result').notNull(),
+    milliseconds: integer('milliseconds').notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index('agent_calls_agent_idx').on(t.agentId, t.id),
+    index('agent_calls_created_idx').on(t.createdAt),
+  ],
+);

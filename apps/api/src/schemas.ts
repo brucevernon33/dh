@@ -1,5 +1,7 @@
 import { z } from '@hono/zod-openapi';
 import {
+  type AdminAgent,
+  type AdminAgentSale,
   type AdminAppeal,
   type AdminCountry,
   type AdminDispute,
@@ -9,12 +11,19 @@ import {
   type AdminPayout,
   type AdminPrice,
   type AdminPrivacyRequest,
+  type AdminPromotion,
+  type AdminPromotionCity,
   type AdminRemoval,
   type AdminReport,
   type AdminReviewAppeal,
   type AdminRole,
   type AdminSignUp,
   type AdminUser,
+  type Agent,
+  type AgentCall,
+  type AgentDetails,
+  type AgentOffer,
+  type AgentOrder,
   AI_PROVIDERS,
   type AssistantSettings,
   AUDIT_ACTIONS,
@@ -36,6 +45,7 @@ import {
   type OAuthClient,
   type OpenedLink,
   type Organisation,
+  type OwnPromotions,
   type OwnRemoval,
   PARTNER_SCOPES,
   PARTNER_STATUSES,
@@ -53,6 +63,8 @@ import {
   type Price,
   type PrivacyRequest,
   type Profile,
+  type PromotionCity,
+  type PromotionPeriods,
   REFERRAL_ACTIONS,
   REFERRAL_STATUSES,
   REPORT_REASONS,
@@ -66,6 +78,7 @@ import {
   type Score,
   type SearchFilters,
   type SessionSummary,
+  type SponsoredNeed,
   type TestCheckout,
   type TestUser,
   type WebhookDelivery,
@@ -440,8 +453,10 @@ export const checkout = z
   .openapi('Checkout') satisfies z.ZodType<Checkout>;
 export const testCheckout = z.object({
   id,
-  kind: z.enum(['plan', 'reward']),
+  kind: z.enum(['plan', 'reward', 'promotion', 'agent_budget']),
   referralId: id.nullable(),
+  positionId: id.nullable(),
+  ruleId: id.nullable(),
   amount: money,
   tax: money,
   currency: z.string(),
@@ -506,6 +521,7 @@ export const adminPrice = z
     planPrice: money,
     commissionBps: bps,
     taxBps: bps,
+    promotionPrice: money,
     startsAt: time,
     status: z.enum(['proposed', 'approved', 'cancelled']),
     reason: z.string(),
@@ -892,6 +908,7 @@ export const newPrice = z.strictObject({
   planPrice: z.number(),
   commissionBps: z.number(),
   taxBps: z.number(),
+  promotionPrice: z.number().optional(),
   startsAt: time.optional(),
   reason,
 });
@@ -914,3 +931,250 @@ export const webhookParam = z.object({ id, webhookId: id });
 /** The name of the application in OAuth. It is not a UUID. */
 export const oauthClientParam = z.object({ clientId: z.string().max(100) });
 export const removedConnection = z.object({ clientId: z.string() });
+
+export const sponsoredNeed = z
+  .object({ number: z.int().min(1).max(5), need })
+  .openapi('SponsoredNeed') satisfies z.ZodType<SponsoredNeed>;
+export const promotionCity = z
+  .object({ placeId: id, city: z.string(), state: z.string() })
+  .openapi('PromotionCity') satisfies z.ZodType<PromotionCity>;
+export const promotionPeriods = z
+  .object({
+    timeZone: z.string(),
+    currency: z.string(),
+    taxBps: bps,
+    items: z.array(
+      z.object({
+        startsAt: time,
+        state: z.enum(['bid', 'buy', 'closed']),
+        minimumPrice: money,
+        priceStep: money,
+        tax: money,
+        free: z.int().min(0).max(5),
+        ownBid: z.object({ id, amount: money, needId: id }).nullable(),
+      }),
+    ),
+  })
+  .openapi('PromotionPeriods') satisfies z.ZodType<PromotionPeriods>;
+const promotionPlace = {
+  id,
+  needId: id,
+  needTitle: z.string().nullable(),
+  startsAt: time,
+  countryCode,
+  city: z.string().nullable(),
+  currency: z.string(),
+};
+const position = {
+  ...promotionPlace,
+  number: z.int().min(1).max(5),
+  price: money,
+  status: z.enum(['waiting', 'paid', 'ended']),
+  isRemoved: z.boolean(),
+};
+export const ownPromotions = z
+  .object({
+    bids: z.array(z.object({ ...promotionPlace, amount: money })),
+    positions: z.array(z.object({ ...position, payBefore: time })),
+    nextCursor: z.string().nullable(),
+  })
+  .openapi('OwnPromotions') satisfies z.ZodType<OwnPromotions>;
+export const adminPromotion = z
+  .object({ ...position, userName: z.string().nullable(), canRemove: z.boolean() })
+  .openapi('AdminPromotion') satisfies z.ZodType<AdminPromotion>;
+export const adminPromotionCity = z
+  .object({
+    placeId: id,
+    countryCode,
+    state: z.string(),
+    city: z.string(),
+    isOpen: z.boolean(),
+    publicNeeds: count,
+    recentBids: count,
+  })
+  .openapi('AdminPromotionCity') satisfies z.ZodType<AdminPromotionCity>;
+export const currentPromotionsQuery = z.strictObject({ placeId: id.optional() });
+export const countryQuery = z.strictObject({ country: countryCode });
+export const periodsQuery = z.strictObject({
+  country: countryCode,
+  placeId: id.optional(),
+  from: time.optional(),
+});
+export const newPurchase = z.strictObject({ needId: id, placeId: id.nullish(), startsAt: time });
+export const newBid = newPurchase.extend({ amount: z.number() });
+
+const agentCheck = z.object({
+  field: z.string().max(50),
+  kind: z.enum(['text', 'number', 'boolean', 'list']),
+  min: z.number().optional(),
+  max: z.number().optional(),
+});
+const agentScore = z.object({
+  completed: count,
+  successful: count,
+  score: z.int().min(0).max(100).nullable(),
+});
+const agentStatus = z.enum(['active', 'stopped']);
+const agentTestStatus = z.enum(['none', 'waiting', 'passed', 'failed']);
+const agentData = z.record(z.string(), z.unknown());
+const agentBase = z.object({
+  id,
+  name: z.string(),
+  description: z.string(),
+  organisationId: id.nullable(),
+  countryCode,
+  endpointUrl: z.string().nullable(),
+  status: agentStatus,
+  stopReason: z.string().nullable(),
+  testStatus: agentTestStatus,
+  testedAt: time.nullable(),
+  testOutcome: z.string().nullable(),
+  score: agentScore,
+  createdAt: time,
+});
+export const agent = agentBase
+  .extend({ approvals: count })
+  .openapi('Agent') satisfies z.ZodType<Agent>;
+export const agentDetails = agentBase
+  .extend({
+    keys: z.array(z.object({ id, hint: z.string(), lastUsedAt: time.nullable(), createdAt: time })),
+    offers: z.array(
+      z.object({
+        id,
+        title: z.string(),
+        category: z.string(),
+        price: money,
+        currency: z.string(),
+        timeLimitMinutes: count,
+        isActive: z.boolean(),
+      }),
+    ),
+    rules: z.array(
+      z.object({
+        id,
+        categories: z.array(z.string()),
+        orderLimit: money,
+        total: money,
+        approvalAbove: money,
+        reserved: money,
+        spent: money,
+        currency: z.string(),
+        status: z.enum(['waiting', 'active', 'ended']),
+        endsAt: time,
+        settledAt: time.nullable(),
+      }),
+    ),
+  })
+  .openapi('AgentDetails') satisfies z.ZodType<AgentDetails>;
+export const agentOrder = z
+  .object({
+    id,
+    role: z.enum(['buyer', 'seller']),
+    offerTitle: z.string().nullable(),
+    otherAgent: z.string(),
+    price: money,
+    commission: money,
+    currency: z.string(),
+    status: z.enum([
+      'bid',
+      'approval',
+      'working',
+      'passed',
+      'failed',
+      'refused',
+      'cancelled',
+      'expired',
+    ]),
+    reason: z.string().nullable(),
+    input: agentData,
+    result: agentData.nullable(),
+    dueAt: time,
+    createdAt: time,
+  })
+  .openapi('AgentOrder') satisfies z.ZodType<AgentOrder>;
+export const agentCall = z
+  .object({
+    id,
+    operation: z.string(),
+    result: z.string(),
+    milliseconds: count,
+    createdAt: time,
+  })
+  .openapi('AgentCall') satisfies z.ZodType<AgentCall>;
+export const agentOffer = z
+  .object({
+    id,
+    agentName: z.string(),
+    title: z.string(),
+    description: z.string(),
+    category: z.string(),
+    limits: z.string(),
+    price: money,
+    currency: z.string(),
+    timeLimitMinutes: count,
+    checks: z.array(agentCheck),
+    score: agentScore,
+  })
+  .openapi('AgentOffer') satisfies z.ZodType<AgentOffer>;
+export const agentCredentials = z.object({ id, secret: z.string().nullable() });
+export const agentKey = z.object({ id, key: z.string() });
+export const agentKeyParam = z.object({ id, keyId: id });
+export const agentOffersQuery = z.strictObject({
+  ...page,
+  country: countryCode.optional(),
+  category: z.string().max(60).optional(),
+});
+export const newAgent = z.strictObject({
+  name: text,
+  description: text,
+  organisationId: id.optional(),
+  endpointUrl: z.string().max(500).optional(),
+});
+export const newAgentOffer = z.strictObject({
+  title: text,
+  description: text,
+  category: text,
+  limits: text,
+  price: z.number(),
+  timeLimitMinutes: z.number(),
+  checks: z.array(agentCheck.strict()).max(50),
+});
+export const newAgentRule = z.strictObject({
+  categories: z.array(z.string().max(100)).max(50),
+  orderLimit: z.number(),
+  total: z.number(),
+  approvalAbove: z.number(),
+  endsAt: time,
+});
+export const adminAgent = z
+  .object({
+    id,
+    name: z.string(),
+    description: z.string(),
+    ownerName: z.string().nullable(),
+    countryCode,
+    isSeller: z.boolean(),
+    status: agentStatus,
+    stopReason: z.string().nullable(),
+    testStatus: agentTestStatus,
+    score: agentScore,
+    createdAt: time,
+    canStop: z.boolean(),
+  })
+  .openapi('AdminAgent') satisfies z.ZodType<AdminAgent>;
+export const adminAgentSale = z
+  .object({
+    id,
+    offerTitle: z.string().nullable(),
+    sellerAgent: z.string(),
+    buyerAgent: z.string(),
+    countryCode,
+    price: money,
+    commission: money,
+    currency: z.string(),
+    onHold: z.boolean(),
+    endedAt: time.nullable(),
+    isInPayout: z.boolean(),
+    canHold: z.boolean(),
+  })
+  .openapi('AdminAgentSale') satisfies z.ZodType<AdminAgentSale>;

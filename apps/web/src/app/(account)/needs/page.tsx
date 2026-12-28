@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { NeedList, NeedTabs } from '@/components/need-list';
 import { PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
+import { SponsoredNeeds } from '@/components/sponsored-needs';
 import { requireMe, searchData, serverApi } from '@/lib/api';
 import { filterText, readFilters, toQuery } from '@/lib/search';
 import { FilterForm } from './filter-form';
@@ -19,7 +20,12 @@ export default async function NeedsPage({ searchParams }: PageProps<'/needs'>) {
   const filters = readFilters(values, search);
   const query = toQuery(filters, search);
   const cursor = one(values.cursor);
-  const { data, nextCursor } = await api.needs.list({ ...filters, cursor });
+  // A city can have its own sponsored positions (rule 13.3).
+  const place = cursor ? undefined : query.place;
+  const [{ data, nextCursor }, sponsored] = await Promise.all([
+    api.needs.list({ ...filters, cursor }),
+    place ? api.promotions.current({ placeId: place }).then((result) => result.data) : [],
+  ]);
   const isFiltered = Object.keys(filters).length > 0;
 
   return (
@@ -42,6 +48,7 @@ export default async function NeedsPage({ searchParams }: PageProps<'/needs'>) {
           <SaveSearch filters={filters} summary={filterText(filters, search)} />
         </div>
       ) : null}
+      <SponsoredNeeds items={sponsored} />
       <Panel>
         {data.length === 0 ? (
           <EmptyState title={isFiltered ? 'No need agrees with the filter' : 'No open needs yet'}>

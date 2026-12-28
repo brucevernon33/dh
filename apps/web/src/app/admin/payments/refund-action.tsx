@@ -17,7 +17,11 @@ export function RefundAction({
       description={
         kind === 'plan'
           ? 'The full amount goes back, and the plan stops immediately.'
-          : 'The rewards that the platform still holds go back. A reward that the referrer earned stays.'
+          : kind === 'promotion'
+            ? 'The full amount goes back, and the position ends. This is possible only before its hour starts.'
+            : kind === 'agent_budget'
+              ? 'The agent stops its spending. The money that it did not use goes back. A completed order stays.'
+              : 'The rewards that the platform still holds go back. A reward that the referrer earned stays.'
       }
       confirm="Refund payment"
       confirmPending="Refunding…"

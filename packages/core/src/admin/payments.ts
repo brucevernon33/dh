@@ -1,6 +1,7 @@
 import { type ActorIdentity, type Db, schema } from '@dh/db';
 import { and, desc, eq, inArray, isNotNull, lt, sql } from 'drizzle-orm';
 import { can } from '../access/index.ts';
+import { endRule } from '../agents/shared.ts';
 import { record } from '../audit/index.ts';
 import { ConflictError, ForbiddenError, NotFoundError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
@@ -10,6 +11,7 @@ import { stopPlan } from '../money/plans.ts';
 import { refundReward } from '../money/rewards.ts';
 import { addRefund, becomeSystem } from '../money/shared.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
+import { lockPosition, refundPromotion } from '../promotions/shared.ts';
 import { isUuid } from '../uuid.ts';
 import { asAdmin, checkReason, inScope } from './shared.ts';
 
@@ -36,7 +38,7 @@ export function listPayments(db: Db, identity: ActorIdentity, input: PageInput) 
   });
 }
 
-/** Gives back a plan payment, or all rewards of a payment that the platform still holds. */
+/** Gives back a plan or promotion payment, or all rewards of a payment that the platform still holds. */
 export function refundPayment(
   db: Db,
   identity: ActorIdentity,
@@ -81,6 +83,19 @@ export function refundPayment(
           ['tax_payable', tax],
         ],
       });
+      return { id: payment.id };
+    }
+    if (payment.positionId) {
+      const { position } = await lockPosition(tx, payment.positionId);
+      if (position.startsAt.getTime() <= Date.now()) {
+        throw new ConflictError('This promotion started. A refund is not possible.');
+      }
+      await refundPromotion(tx, payment, reason);
+      return { id: payment.id };
+    }
+    if (payment.ruleId) {
+      // The money that the agent did not use goes back. A seller that works gets its result first.
+      await endRule(tx, payment.ruleId);
       return { id: payment.id };
     }
     const openDisputes = await tx.$count(

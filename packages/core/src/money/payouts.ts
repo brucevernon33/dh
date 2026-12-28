@@ -1,5 +1,5 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
-import { and, asc, desc, eq, inArray, lt } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt } from 'drizzle-orm';
 import { record } from '../audit/index.ts';
 import { ConflictError } from '../errors.ts';
 import type { RequestMeta } from '../meta.ts';
@@ -9,7 +9,7 @@ import { uuidv7 } from '../uuid.ts';
 import type { PaymentProvider } from './provider.ts';
 import { becomeSystem, forEachId, lockPerson, post } from './shared.ts';
 
-const { payments, payouts, refunds, rewards } = schema;
+const { agentOrders, payments, payouts, refunds, rewards } = schema;
 
 export const payoutColumns = {
   id: payouts.id,
@@ -22,7 +22,7 @@ export const payoutColumns = {
   createdAt: payouts.createdAt,
 };
 
-/** Asks for all available rewards in one currency. Each country gets its own payout. */
+/** Asks for all available rewards and agent sales in one currency. Each country gets its own payout. */
 export function requestPayout(
   db: Db,
   provider: PaymentProvider,
@@ -39,10 +39,18 @@ export function requestPayout(
       eq(rewards.status, 'available'),
       eq(rewards.onHold, false),
     );
+    const sold = and(
+      eq(agentOrders.sellerUserId, userId),
+      eq(agentOrders.currency, currency),
+      eq(agentOrders.status, 'passed'),
+      isNull(agentOrders.payoutId),
+      eq(agentOrders.onHold, false),
+    );
     const countries = await tx
       .selectDistinct({ code: rewards.countryCode })
       .from(rewards)
-      .where(available);
+      .where(available)
+      .union(tx.selectDistinct({ code: agentOrders.countryCode }).from(agentOrders).where(sold));
     const ids = new Map(countries.map(({ code }) => [code, uuidv7()]));
     // The audit event needs the context of the person. An error removes it.
     for (const [countryCode, id] of ids) {
@@ -63,7 +71,19 @@ export function requestPayout(
         .from(rewards)
         .where(and(available, eq(rewards.countryCode, countryCode)))
         .for('update');
-      const amount = chosen.reduce((sum, item) => sum + item.amount - item.commission, 0);
+      const sales = await tx
+        .select({
+          id: agentOrders.id,
+          amount: agentOrders.price,
+          commission: agentOrders.commission,
+        })
+        .from(agentOrders)
+        .where(and(sold, eq(agentOrders.countryCode, countryCode)))
+        .for('update');
+      const amount = [...chosen, ...sales].reduce(
+        (sum, item) => sum + item.amount - item.commission,
+        0,
+      );
       if (amount === 0) throw new ConflictError('The rewards changed. Try again.');
       const [payout] = await tx
         .insert(payouts)
@@ -76,6 +96,15 @@ export function requestPayout(
           inArray(
             rewards.id,
             chosen.map((item) => item.id),
+          ),
+        );
+      await tx
+        .update(agentOrders)
+        .set({ payoutId: id })
+        .where(
+          inArray(
+            agentOrders.id,
+            sales.map((item) => item.id),
           ),
         );
       await post(tx, { countryCode, currency, payoutId: id, userId }, [

@@ -13,18 +13,22 @@ export function Case({
   state,
   actions,
   facts,
+  as: Heading = 'h2',
 }: {
   title: ReactNode;
   intro: string;
   state: { name: string; tone: 'ok' | 'warn' | 'danger' | 'neutral' };
   actions?: ReactNode;
   facts: [label: string, value: string | null][];
+  as?: 'h2' | 'h3';
 }) {
   return (
     <li className="border-line border-t py-5 first:border-0">
       <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-72">
-          <h2 className="font-medium text-lg tracking-normal [overflow-wrap:anywhere]">{title}</h2>
+          <Heading className="font-medium text-lg tracking-normal [overflow-wrap:anywhere]">
+            {title}
+          </Heading>
           <p className="text-muted">{intro}</p>
         </div>
         <Badge tone={state.tone}>{state.name}</Badge>

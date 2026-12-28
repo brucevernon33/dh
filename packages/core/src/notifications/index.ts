@@ -116,6 +116,31 @@ const PERSON_RULES: Record<string, Pick<Rule, 'subject' | 'line'> & { path: stri
     line: 'Your yearly plan ends in less than 30 days. It does not renew automatically. Open the page to pay for the next year.',
     path: '/plan',
   },
+  'promotion.won': {
+    subject: 'You won a sponsored position',
+    line: 'Your bid won. Pay in one hour, or the position becomes free for other users.',
+    path: '/promotions',
+  },
+  'promotion.lost': {
+    subject: 'Your bid did not win',
+    line: 'Other bids were higher, or your need is not public now. You pay nothing. You can possibly buy a free position on the page.',
+    path: '/promotions',
+  },
+  'agent.approval_needed': {
+    subject: 'Your agent asks for an approval',
+    line: 'Your agent wants to buy something above the value that you set. Approve or refuse the order in 24 hours.',
+    path: '/agents',
+  },
+  'agent.tested': {
+    subject: 'The test of your agent is complete',
+    line: 'The platform sent a test task to your agent. The page shows the result.',
+    path: '/agents',
+  },
+  'agent.stopped': {
+    subject: 'We stopped your agent',
+    line: 'An administrator stopped your agent. The page shows the reason. The money that the agent did not use goes back to you.',
+    path: '/agents',
+  },
   'reward.available': {
     subject: 'A reward is available',
     line: 'You earned a reward. You can ask for a payout now.',

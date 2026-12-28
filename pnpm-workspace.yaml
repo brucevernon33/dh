@@ -5,6 +5,20 @@ saveExact: true
 minimumReleaseAge: 1440
 allowBuilds:
   esbuild: true
+  '@medusajs/telemetry': false
+  '@swc/core': false
+  msgpackr-extract: false
+  protobufjs: false
+# Mercur uses these packages, but its package.json does not name them.
+packageExtensions:
+  '@mercurjs/core':
+    dependencies:
+      '@medusajs/core-flows': 2.23.2
+      '@mercurjs/types': 2.5.1
+      cors: 2.8.6
+      http-proxy-middleware: 3.0.5
+      jsonwebtoken: 9.0.3
+      multer: 2.5.0
 # Two versions of this package make two copies of drizzle-orm, and their types do not agree.
 overrides:
   '@opentelemetry/api': 1.10.0

@@ -91,7 +91,7 @@ function SecretForm({
   );
 }
 
-function SecretList({ values, onDone }: { values: SecretValue[]; onDone: () => void }) {
+export function SecretList({ values, onDone }: { values: SecretValue[]; onDone: () => void }) {
   const toast = useToast();
   const copy = async ({ label, value }: SecretValue) => {
     try {

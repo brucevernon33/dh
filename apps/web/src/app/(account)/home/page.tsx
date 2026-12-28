@@ -3,6 +3,7 @@ import { Button } from '@dh/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { candidateName } from '@/components/referral-list';
+import { SponsoredNeeds } from '@/components/sponsored-needs';
 import { hasPasskey, requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import { needTypeNames, placeText } from '@/lib/text';
@@ -51,12 +52,14 @@ async function prismData() {
 
 export default async function SignedInHome() {
   const me = await requireMe();
-  const [{ data: organisations }, { data: plan }, passkey, prism] = await Promise.all([
-    serverApi().then((api) => api.organisations.list({ limit: 1 })),
-    serverApi().then((api) => api.plan.get()),
-    hasPasskey(),
-    prismData(),
-  ]);
+  const [{ data: organisations }, { data: plan }, { data: sponsored }, passkey, prism] =
+    await Promise.all([
+      serverApi().then((api) => api.organisations.list({ limit: 1 })),
+      serverApi().then((api) => api.plan.get()),
+      serverApi().then((api) => api.promotions.current()),
+      hasPasskey(),
+      prismData(),
+    ]);
   const strong = me.user.twoFactorEnabled || passkey === true;
 
   const steps = [
@@ -100,6 +103,7 @@ export default async function SignedInHome() {
       <div className="mt-8">
         <HomePrism {...prism} />
       </div>
+      <SponsoredNeeds items={sponsored} />
       <section aria-labelledby="prepare" className="mt-20">
         <h2 id="prepare" className="text-[clamp(1.75rem,3.2vw,2.5rem)] leading-tight">
           {open.length > 0 ? 'Prepare your account' : 'Your account is ready'}

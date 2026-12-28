@@ -41,7 +41,14 @@ export type OutboxTopic =
   | 'plan.ending'
   | 'reward.available'
   | 'refund.sent'
-  | 'payout.sent';
+  | 'payout.sent'
+  | 'promotion.won'
+  | 'promotion.lost'
+  | 'agent.offer_changed'
+  | 'agent.order_changed'
+  | 'agent.approval_needed'
+  | 'agent.tested'
+  | 'agent.stopped';
 
 /** The payload contains ids and codes only. It must not contain contact data. */
 export type NewOutboxEvent = {

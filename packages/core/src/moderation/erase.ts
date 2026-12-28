@@ -1,8 +1,9 @@
 import { contactData, type Db, schema, withContext } from '@dh/db';
-import { and, asc, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
+import { saveOfferEvent } from '../agents/shared.ts';
 import { record } from '../audit/index.ts';
 
-const { removals } = schema;
+const { agentOffers, agents, removals } = schema;
 const BATCH = 20;
 
 /**
@@ -54,6 +55,19 @@ export async function eraseDue(db: Db): Promise<number> {
         requestId: null,
         metadata: { item: type },
       });
+      if (type === 'user' || type === 'organisation') {
+        const owner =
+          type === 'user'
+            ? and(eq(agents.userId, targetId), isNull(agents.organisationId))
+            : eq(agents.organisationId, targetId);
+        const offers = await tx
+          .select({ id: agentOffers.id })
+          .from(agentOffers)
+          .innerJoin(agents, eq(agents.id, agentOffers.agentId))
+          .where(owner);
+        // The market then replaces the texts of its copies.
+        for (const offer of offers) await saveOfferEvent(tx, offer.id, 'erased');
+      }
       return 1;
     });
   }

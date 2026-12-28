@@ -1,0 +1,17 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "esModuleInterop": true,
+    "strict": true,
+    "skipLibCheck": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "outDir": ".medusa/server",
+    "types": ["node"]
+  },
+  "ts-node": { "swc": true },
+  "include": ["src", "test", "medusa-config.ts"],
+  "exclude": ["node_modules", ".medusa"]
+}

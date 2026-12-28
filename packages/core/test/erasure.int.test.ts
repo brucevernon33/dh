@@ -1,5 +1,12 @@
 import type { ActorIdentity, PlatformRole } from '@dh/db';
-import { addPlan, addRole, addUser, createTestDatabase, type TestDatabase } from '@dh/db/testing';
+import {
+  addAgent,
+  addPlan,
+  addRole,
+  addUser,
+  createTestDatabase,
+  type TestDatabase,
+} from '@dh/db/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ConflictError, ForbiddenError } from '../src/errors.ts';
 import * as core from '../src/index.ts';
@@ -145,6 +152,28 @@ describe('the erasure of a user', () => {
     expect([await money(), await events()]).toEqual(before);
     // The address is free again.
     await addUser(database, { email: 'rosa@example.com' });
+  });
+
+  it('tells the market about each offer of the agents of the user', async () => {
+    const user = await addUser(database);
+    const agentId = await addAgent(database, user, { isSeller: true });
+    const [offer] = await query(
+      `insert into agent_offers (agent_id, country_code, title, description, category, limits,
+         price, currency, time_limit_minutes, checks)
+       values ($1, 'IN', 'A secret title', 'A secret text', 'text', 'None at all', 500, 'INR', 60,
+         '[{"field":"summary","kind":"text","min":10}]') returning id`,
+      [agentId],
+    );
+    await erase('user', user, 'privacy');
+    expect(await moderation.eraseDue(database.app)).toBe(1);
+    expect(await query('select title from agent_offers where id = $1', [offer.id])).toEqual([
+      { title: 'Erased' },
+    ]);
+    expect(
+      await query(`select payload from outbox_events where idempotency_key = $1`, [
+        `agent.offer_changed:${offer.id}:erased`,
+      ]),
+    ).toEqual([{ payload: { offerId: offer.id, state: 'erased' } }]);
   });
 
   it('waits for open work, and does not stop other erasures', async () => {

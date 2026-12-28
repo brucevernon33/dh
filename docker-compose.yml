@@ -11,6 +11,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres_local}
       DB_OWNER_PASSWORD: ${DB_OWNER_PASSWORD:-dh_owner_local}
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:-dh_app_local}
+      DB_MARKET_PASSWORD: ${DB_MARKET_PASSWORD:-dh_market_local}
     ports:
       - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:

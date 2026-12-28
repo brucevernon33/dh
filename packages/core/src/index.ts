@@ -1,6 +1,7 @@
 export * as access from './access/index.ts';
 export * as account from './account/index.ts';
 export * as admin from './admin/index.ts';
+export * as agents from './agents/index.ts';
 export * as assistant from './assistant/index.ts';
 export * as audit from './audit/index.ts';
 export * from './errors.ts';
@@ -33,6 +34,7 @@ export * as outbox from './outbox/index.ts';
 export { MAX_LIMIT, type Page } from './page.ts';
 export * as partners from './partners/index.ts';
 export * as privacy from './privacy/index.ts';
+export * as promotions from './promotions/index.ts';
 export * as referrals from './referrals/index.ts';
 export * as reviews from './reviews/index.ts';
 export { type SafeError, safeError } from './safe-error.ts';

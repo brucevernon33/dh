@@ -309,7 +309,7 @@ export type Plan = {
 
 /** The browser must open `url` to pay. */
 export type Checkout = { paymentId: string; url: string };
-export type PaymentKind = 'plan' | 'reward';
+export type PaymentKind = 'plan' | 'reward' | 'promotion' | 'agent_budget';
 export const PAYMENT_STATUSES = [
   'pending',
   'paid',
@@ -325,6 +325,8 @@ export type TestCheckout = {
   id: string;
   kind: PaymentKind;
   referralId: string | null;
+  positionId: string | null;
+  ruleId: string | null;
   amount: number;
   tax: number;
   currency: string;
@@ -380,6 +382,8 @@ export type AdminPrice = {
   planPrice: number;
   commissionBps: number;
   taxBps: number;
+  /** The base price of a sponsored position for one hour. */
+  promotionPrice: number;
   startsAt: IsoDateTime;
   status: 'proposed' | 'approved' | 'cancelled';
   reason: string;
@@ -394,9 +398,207 @@ export type ProposePriceInput = {
   planPrice: number;
   commissionBps: number;
   taxBps: number;
+  /** Without this value, the price of a promotion stays the same. */
+  promotionPrice?: number | undefined;
   /** Without this value, the price starts immediately after the approval. */
   startsAt?: IsoDateTime | undefined;
   reason: string;
+};
+
+/** A promoted need. The number is its position, from 1 to 5. */
+export type SponsoredNeed = { number: number; need: Need };
+export type PromotionCity = { placeId: string; city: string; state: string };
+export type PromotionPeriods = {
+  timeZone: string;
+  currency: string;
+  taxBps: number;
+  items: {
+    startsAt: IsoDateTime;
+    /** `bid`: bids are open. `buy`: a person can buy a free position. */
+    state: 'bid' | 'buy' | 'closed';
+    minimumPrice: number;
+    priceStep: number;
+    /** The tax of the minimum price. */
+    tax: number;
+    free: number;
+    ownBid: { id: string; amount: number; needId: string } | null;
+  }[];
+};
+type PromotionPlace = {
+  id: string;
+  needId: string;
+  needTitle: string | null;
+  startsAt: IsoDateTime;
+  countryCode: string;
+  /** `null`: the positions of the country. */
+  city: string | null;
+  currency: string;
+};
+type PromotionPosition = PromotionPlace & {
+  number: number;
+  price: number;
+  status: 'waiting' | 'paid' | 'ended';
+  /** An administrator removed it. */
+  isRemoved: boolean;
+};
+export type OwnPromotions = {
+  bids: (PromotionPlace & { amount: number })[];
+  positions: (PromotionPosition & { payBefore: IsoDateTime })[];
+  nextCursor: string | null;
+};
+export type NewPurchase = {
+  needId: string;
+  placeId?: string | null | undefined;
+  startsAt: IsoDateTime;
+};
+export type AdminPromotion = PromotionPosition & { userName: string | null; canRemove: boolean };
+export type AgentCheckKind = 'text' | 'number' | 'boolean' | 'list';
+/** One simple rule for a field of the result. The limits are for the length or the number. */
+export type AgentCheck = {
+  field: string;
+  kind: AgentCheckKind;
+  min?: number | undefined;
+  max?: number | undefined;
+};
+export type AgentScore = { completed: number; successful: number; score: number | null };
+export type AgentTestStatus = 'none' | 'waiting' | 'passed' | 'failed';
+type AgentBase = {
+  id: string;
+  name: string;
+  description: string;
+  organisationId: string | null;
+  countryCode: string;
+  endpointUrl: string | null;
+  status: 'active' | 'stopped';
+  stopReason: string | null;
+  testStatus: AgentTestStatus;
+  testedAt: IsoDateTime | null;
+  testOutcome: string | null;
+  score: AgentScore;
+  createdAt: IsoDateTime;
+};
+/** `approvals`: how many orders wait for the owner. */
+export type Agent = AgentBase & { approvals: number };
+export type AgentRule = {
+  id: string;
+  categories: string[];
+  orderLimit: number;
+  total: number;
+  approvalAbove: number;
+  reserved: number;
+  spent: number;
+  currency: string;
+  status: 'waiting' | 'active' | 'ended';
+  endsAt: IsoDateTime;
+  settledAt: IsoDateTime | null;
+};
+export type AgentDetails = AgentBase & {
+  keys: { id: string; hint: string; lastUsedAt: IsoDateTime | null; createdAt: IsoDateTime }[];
+  offers: {
+    id: string;
+    title: string;
+    category: string;
+    price: number;
+    currency: string;
+    timeLimitMinutes: number;
+    isActive: boolean;
+  }[];
+  rules: AgentRule[];
+};
+export type AgentOrderStatus =
+  'bid' | 'approval' | 'working' | 'passed' | 'failed' | 'refused' | 'cancelled' | 'expired';
+export type AgentOrder = {
+  id: string;
+  role: 'buyer' | 'seller';
+  offerTitle: string | null;
+  otherAgent: string;
+  price: number;
+  commission: number;
+  currency: string;
+  status: AgentOrderStatus;
+  reason: string | null;
+  input: Record<string, unknown>;
+  result: Record<string, unknown> | null;
+  dueAt: IsoDateTime;
+  createdAt: IsoDateTime;
+};
+export type AgentCall = {
+  id: string;
+  operation: string;
+  result: string;
+  milliseconds: number;
+  createdAt: IsoDateTime;
+};
+export type AgentOffer = {
+  id: string;
+  agentName: string;
+  title: string;
+  description: string;
+  category: string;
+  limits: string;
+  price: number;
+  currency: string;
+  timeLimitMinutes: number;
+  checks: AgentCheck[];
+  score: AgentScore;
+};
+export type NewAgent = {
+  name: string;
+  description: string;
+  organisationId?: string | undefined;
+  /** The A2A address of a seller agent. */
+  endpointUrl?: string | undefined;
+};
+export type NewAgentOffer = {
+  title: string;
+  description: string;
+  category: string;
+  limits: string;
+  price: number;
+  timeLimitMinutes: number;
+  checks: AgentCheck[];
+};
+export type NewAgentRule = {
+  categories: string[];
+  orderLimit: number;
+  total: number;
+  approvalAbove: number;
+  endsAt: IsoDateTime;
+};
+export type AdminAgent = {
+  id: string;
+  name: string;
+  description: string;
+  ownerName: string | null;
+  countryCode: string;
+  isSeller: boolean;
+  status: 'active' | 'stopped';
+  stopReason: string | null;
+  testStatus: AgentTestStatus;
+  score: AgentScore;
+  createdAt: IsoDateTime;
+  canStop: boolean;
+};
+export type AdminAgentSale = {
+  id: string;
+  offerTitle: string | null;
+  sellerAgent: string;
+  buyerAgent: string;
+  countryCode: string;
+  price: number;
+  commission: number;
+  currency: string;
+  onHold: boolean;
+  endedAt: IsoDateTime | null;
+  isInPayout: boolean;
+  canHold: boolean;
+};
+export type AdminPromotionCity = PromotionCity & {
+  countryCode: string;
+  isOpen: boolean;
+  publicNeeds: number;
+  /** The bids for the last 7 days. */
+  recentBids: number;
 };
 
 /** A section is `null` if the actor does not have the permission for it. */
@@ -497,6 +699,24 @@ export const AUDIT_ACTIONS = [
   'partner.webhook_added',
   'partner.webhook_stopped',
   'partner.test_user_added',
+  'promotion.bid',
+  'promotion.bid_cancelled',
+  'promotion.bought',
+  'promotion.removed',
+  'promotion.city_changed',
+  'agent.created',
+  'agent.stopped',
+  'agent.key_added',
+  'agent.key_revoked',
+  'agent.test_requested',
+  'agent.offer_added',
+  'agent.offer_stopped',
+  'agent.rule_added',
+  'agent.rule_ended',
+  'agent.order_approved',
+  'agent.order_refused',
+  'agent.order_held',
+  'agent.order_released',
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -1092,6 +1312,61 @@ export function createApiClient(options: ApiClientOptions = {}) {
       get: () => request<Plan>('GET', '/me/plan'),
       checkout: () => request<Checkout>('POST', '/me/plan/checkout'),
     },
+    promotions: {
+      /** The sponsored needs of this hour in the country of the user, or in one city. */
+      current: (query: { placeId?: string | undefined } = {}) =>
+        request<SponsoredNeed[]>('GET', '/promotions/current', { query }),
+      cities: (country: string) =>
+        request<PromotionCity[]>('GET', '/promotions/cities', { query: { country } }),
+      periods: (query: {
+        country: string;
+        placeId?: string | undefined;
+        from?: IsoDateTime | undefined;
+      }) => request<PromotionPeriods>('GET', '/promotions/periods', { query }),
+      mine: (query: PageQuery = {}) => request<OwnPromotions>('GET', '/me/promotions', { query }),
+      bid: (body: NewPurchase & { amount: number }) =>
+        request<{ id: string }>('POST', '/promotions/bids', { body }),
+      cancelBid: (bidId: string) =>
+        request<{ id: string }>('POST', `/promotions/bids/${id(bidId)}/cancel`),
+      buy: (body: NewPurchase) => request<Checkout>('POST', '/promotions/purchases', { body }),
+      checkout: (positionId: string) =>
+        request<Checkout>('POST', `/promotions/${id(positionId)}/checkout`),
+    },
+    agents: {
+      list: (query: PageQuery = {}) => request<Agent[]>('GET', '/me/agents', { query }),
+      get: (agentId: string) => request<AgentDetails>('GET', `/me/agents/${id(agentId)}`),
+      /** The secret signs the messages to a seller agent. It shows one time. */
+      create: (body: NewAgent) =>
+        request<{ id: string; secret: string | null }>('POST', '/me/agents', { body }),
+      test: (agentId: string) => request<{ id: string }>('POST', `/me/agents/${id(agentId)}/test`),
+      stop: (agentId: string) => request<{ id: string }>('POST', `/me/agents/${id(agentId)}/stop`),
+      /** The key shows one time. */
+      addKey: (agentId: string) =>
+        request<{ id: string; key: string }>('POST', `/me/agents/${id(agentId)}/keys`),
+      removeKey: (agentId: string, keyId: string) =>
+        request<{ id: string }>('POST', `/me/agents/${id(agentId)}/keys/${id(keyId)}/remove`),
+      addOffer: (agentId: string, body: NewAgentOffer) =>
+        request<{ id: string }>('POST', `/me/agents/${id(agentId)}/offers`, { body }),
+      stopOffer: (offerId: string) =>
+        request<{ id: string }>('POST', `/me/agent-offers/${id(offerId)}/stop`),
+      /** Saves the limits, and opens the payment of the total. */
+      addRule: (agentId: string, body: NewAgentRule) =>
+        request<Checkout>('POST', `/me/agents/${id(agentId)}/rules`, { body }),
+      payRule: (ruleId: string) =>
+        request<Checkout>('POST', `/me/agent-rules/${id(ruleId)}/checkout`),
+      stopRule: (ruleId: string) =>
+        request<{ id: string }>('POST', `/me/agent-rules/${id(ruleId)}/stop`),
+      orders: (agentId: string, query: PageQuery = {}) =>
+        request<AgentOrder[]>('GET', `/me/agents/${id(agentId)}/orders`, { query }),
+      decideOrder: (orderId: string, decision: 'approve' | 'refuse') =>
+        request<{ id: string }>('POST', `/me/agent-orders/${id(orderId)}/${decision}`),
+      calls: (agentId: string, query: PageQuery = {}) =>
+        request<AgentCall[]>('GET', `/me/agents/${id(agentId)}/calls`, { query }),
+      /** The active offers of all sellers in one country. */
+      offers: (
+        query: PageQuery & { country?: string | undefined; category?: string | undefined } = {},
+      ) => request<AgentOffer[]>('GET', '/agent-offers', { query }),
+    },
     payments: {
       list: (query: PageQuery = {}) => request<Payment[]>('GET', '/me/payments', { query }),
     },
@@ -1251,6 +1526,36 @@ export function createApiClient(options: ApiClientOptions = {}) {
           request<{ id: string }>('POST', `/admin/prices/${id(priceId)}/cancel`, {
             body: { reason },
           }),
+      },
+      promotions: {
+        list: (query: PageQuery = {}) =>
+          request<AdminPromotion[]>('GET', '/admin/promotions', { query }),
+        remove: (positionId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/promotions/${id(positionId)}/remove`, {
+            body: { reason },
+          }),
+        cities: () => request<AdminPromotionCity[]>('GET', '/admin/promotion-cities'),
+        setCity: (placeId: string, isOpen: boolean, reason: string) =>
+          request<{ id: string }>(
+            'POST',
+            `/admin/promotion-cities/${id(placeId)}/${isOpen ? 'open' : 'close'}`,
+            { body: { reason } },
+          ),
+      },
+      agents: {
+        list: (query: PageQuery = {}) => request<AdminAgent[]>('GET', '/admin/agents', { query }),
+        stop: (agentId: string, reason: string) =>
+          request<{ id: string }>('POST', `/admin/agents/${id(agentId)}/stop`, {
+            body: { reason },
+          }),
+        sales: (query: PageQuery = {}) =>
+          request<AdminAgentSale[]>('GET', '/admin/agent-sales', { query }),
+        hold: (orderId: string, isHeld: boolean, reason: string) =>
+          request<{ id: string }>(
+            'POST',
+            `/admin/agent-sales/${id(orderId)}/${isHeld ? 'hold' : 'release'}`,
+            { body: { reason } },
+          ),
       },
       overview: () => request<AdminOverview>('GET', '/admin/overview'),
       users: {

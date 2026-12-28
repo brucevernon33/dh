@@ -1,9 +1,11 @@
 import {
+  agents,
   moderation,
   money,
   notifications,
   outbox,
   partners,
+  promotions,
   referrals,
   reviews,
   safeError,
@@ -25,10 +27,12 @@ export type WorkerOptions = {
   notifications: notifications.NotificationOptions;
   /** Sends the refunds and the payouts. */
   provider: money.PaymentProvider;
-  /** Limits for the webhooks of partners. */
+  /** Limits for the webhooks of partners and for the seller agents. */
   webhooks?: partners.SendOptions;
   /** `null`: the database does the search. */
   searchIndex: search.SearchIndex | null;
+  /** `null`: the offers and the orders of agents have no copy in Mercur. */
+  market?: agents.MarketOptions | null;
   pollMilliseconds?: number;
 };
 export type Worker = { health: Hono; stop(): Promise<void> };
@@ -45,7 +49,7 @@ const NEED_TOPICS = new Set(['need.published', 'need.closed', 'need.hidden', 'ne
  * tasks for referrals and money, until `stop` is called.
  */
 export async function startWorker(options: WorkerOptions): Promise<Worker> {
-  const { databaseUrl, log, searchIndex, pollMilliseconds = 1000 } = options;
+  const { databaseUrl, log, searchIndex, market, pollMilliseconds = 1000 } = options;
   const onError = (error: Error) => log.error({ error: safeError(error) }, 'A connection failed.');
   const db = createDb(databaseUrl, { max: 3, applicationName: 'dh-worker', onError });
   // The migration makes the tables. The application role has no permission to change them.
@@ -87,10 +91,12 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
           await notifications.deliver(db, event, options.notifications);
           await updateScores(event);
           await updateSearch(event);
+          // Last, because a market that is down must not stop the other steps.
+          if (market) await agents.sendToMarket(db, market, event);
         } catch (error) {
           log.error(
             { eventId: event.id, topic: event.topic, error: safeError(error) },
-            'A message did not go out, or a score, the search or a webhook did not change. The queue tries again.',
+            'A message did not go out, or a score, the search, a webhook or the market did not change. The queue tries again.',
           );
           throw error;
         }
@@ -150,11 +156,16 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
   const chores: [name: string, work: () => Promise<number>][] = [
     ['close old referrals', () => referrals.expireOverdue(db)],
     ['close old checkouts', () => money.expirePayments(db)],
+    // The close comes first. Thus, a winner gets the full time to pay.
+    ['close promotion bids', () => promotions.closePeriods(db, onMoneyError)],
+    ['end unpaid promotions', () => promotions.endUnpaid(db)],
+    ['close agent orders and rules', () => agents.closeDue(db, onMoneyError)],
     ['settle rewards', () => money.settleRewards(db, onMoneyError)],
     ['send refunds and payouts', () => money.sendTransfers(db, options.provider, onMoneyError)],
     ['send plan reminders', () => money.remindPlans(db)],
     ['erase deleted items', () => moderation.eraseDue(db)],
     ['remove old partner records', () => partners.removeOld(db)],
+    ['remove old agent calls', () => agents.removeOld(db)],
   ];
   let nextChores = 0;
   async function doChores(): Promise<void> {
@@ -189,12 +200,32 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
       if (sent < WEBHOOK_BATCH) await wait(pollMilliseconds);
     }
   }
-  const running = Promise.all([run(), sendWebhooks()]);
+  /** A seller agent with a slow server must not stop the webhooks. */
+  async function sendAgentTasks(): Promise<void> {
+    const onTaskError = (error: unknown) =>
+      log.error({ error: safeError(error) }, 'An agent task failed. The worker tries again.');
+    while (!stopping.signal.aborted) {
+      let sent = 0;
+      try {
+        sent = await agents.sendTasks(db, options.webhooks, onTaskError, WEBHOOK_BATCH);
+      } catch (error) {
+        log.error({ error: safeError(error) }, 'The worker cannot send the agent tasks.');
+      }
+      if (sent < WEBHOOK_BATCH) await wait(pollMilliseconds);
+    }
+  }
+  const running = Promise.all([run(), sendWebhooks(), sendAgentTasks()]);
   // An index that was away for some time gets the needs that it does not have.
   const filling = searchIndex
     ? search.rebuild(db, searchIndex).then(
         (needs) => log.info({ needs }, 'The search index is full.'),
         (error) => log.error({ error: safeError(error) }, 'The search index did not answer.'),
+      )
+    : undefined;
+  const refreshing = market
+    ? agents.refreshMarket(db, market, stopping.signal).then(
+        (items) => log.info({ items }, 'The market has the offers and the orders.'),
+        (error) => log.error({ error: safeError(error) }, 'The market did not answer.'),
       )
     : undefined;
 
@@ -208,6 +239,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     stopping.abort();
     await running;
     await filling;
+    await refreshing;
     await boss.stop({ graceful: false });
     await closeDb(db);
   }

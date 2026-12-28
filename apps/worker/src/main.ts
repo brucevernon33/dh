@@ -1,4 +1,4 @@
-import { envText, isPublic, isSearchSafe, loadEnv } from '@dh/config';
+import { envText, isMarketSafe, isPublic, isSearchSafe, loadEnv } from '@dh/config';
 import { money, search } from '@dh/core';
 import { createSmtpMailer } from '@dh/core/mail';
 import { contactData } from '@dh/db';
@@ -20,13 +20,18 @@ const env = loadEnv(
       SMTP_URL: z.url({ protocol: /^smtps?$/ }),
       MAIL_FROM: z.string().min(3),
       ...envText.searchIndex(),
+      ...envText.market(),
       PAYMENT_PROVIDER: z.enum(['none', 'test']).default('none'),
     })
     .refine((env) => env.PAYMENT_PROVIDER !== 'test' || !isPublic(env), {
       path: ['PAYMENT_PROVIDER'],
       message: 'production must not use the test provider',
     })
-    .refine(isSearchSafe, { path: ['SEARCH_KEY'], message: 'production needs its own key' }),
+    .refine(isSearchSafe, { path: ['SEARCH_KEY'], message: 'production needs its own key' })
+    .refine(isMarketSafe, {
+      path: ['MARKET_SECRET'],
+      message: 'a market needs a secret, and production needs its own',
+    }),
 );
 const log = pino({ level: env.LOG_LEVEL, base: { service: 'worker' } });
 contactData.setContactDataKey(env.CONTACT_DATA_KEY);
@@ -41,6 +46,8 @@ const worker = await startWorker({
   searchIndex: env.SEARCH_URL
     ? search.createMeilisearch({ url: env.SEARCH_URL, key: env.SEARCH_KEY ?? '' })
     : null,
+  market:
+    env.MARKET_URL && env.MARKET_SECRET ? { url: env.MARKET_URL, secret: env.MARKET_SECRET } : null,
   webhooks: { allowLocal: !isPublic(env) },
   notifications: { appName: env.APP_NAME, baseUrl: env.APP_URL, mailer },
 });
