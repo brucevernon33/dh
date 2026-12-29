@@ -496,6 +496,141 @@ describe('a reward', () => {
   });
 });
 
+describe('a success reward without a result (hold limit)', () => {
+  const events = async (referralId: string, topic: string) =>
+    query(
+      `select id, topic, payload from outbox_events where topic = $1
+      and payload->>'referralId' = $2 order by id`,
+      [topic, referralId],
+    );
+  const remind = () => money.remindHolds(database.app);
+  const openDispute = (referralId: string, by = referrer) =>
+    referrals.openDispute(
+      database.app,
+      by,
+      { referralId, reason: 'The contract is signed.' },
+      meta,
+    );
+
+  // These tests must not use the daily limit of the referrer for the other tests.
+  afterAll(async () => {
+    await query('alter table referrals disable trigger referrals_check_change');
+    await query(`update referrals set created_at = created_at - interval '2 days'`);
+    await query('alter table referrals enable trigger referrals_check_change');
+  });
+
+  it('shows the end of the hold only while there is no result', async () => {
+    const { referralId } = await accepted();
+    const view = await referrals.get(database.app, author, referralId);
+    expect(view.holdEndsAt?.getTime()).toBe((view.acceptedAt as Date).getTime() + 80 * DAY);
+    const after = await referrals.succeed(database.app, author, { referralId }, meta);
+    expect(after.holdEndsAt).toBeNull();
+  });
+
+  it('returns to the requester 80 days after the acceptance', async () => {
+    const { referralId, paymentId } = await accepted();
+    await referrals.start(database.app, author, { referralId }, meta);
+    await age(referralId, 79);
+    await settle();
+    expect((await readRewards(referralId))[1]).toMatchObject({ status: 'held' });
+    await age(referralId, 1);
+    await settle();
+    await settle();
+    expect(await readRewards(referralId)).toMatchObject([
+      { kind: 'accepted', status: 'available' },
+      { kind: 'success', status: 'refunded' },
+    ]);
+    const refunds = await query('select amount::int, reason from refunds where payment_id = $1', [
+      paymentId,
+    ]);
+    expect(refunds).toEqual([{ amount: 500_000, reason: 'hold_limit' }]);
+    expect(await events(referralId, 'reward.returned')).toHaveLength(1);
+  });
+
+  it('gives no reward for a success after the refund', async () => {
+    const { referralId } = await accepted();
+    await age(referralId, 80);
+    await settle();
+    await referrals.succeed(database.app, author, { referralId }, meta);
+    await age(referralId, 8);
+    await settle();
+    expect((await readRewards(referralId))[1]).toMatchObject({ status: 'refunded' });
+  });
+
+  it('goes to the referrer if the requester reported the success before the limit', async () => {
+    const { referralId } = await accepted();
+    await age(referralId, 79);
+    await referrals.succeed(database.app, author, { referralId }, meta);
+    await age(referralId, 8);
+    await settle();
+    expect((await readRewards(referralId))[1]).toMatchObject({ status: 'available' });
+  });
+
+  it('stays after the limit while a dispute is open, which the referrer can open until then', async () => {
+    const { referralId } = await accepted();
+    await age(referralId, 79);
+    await openDispute(referralId);
+    await age(referralId, 10);
+    await settle();
+    expect((await readRewards(referralId))[1]).toMatchObject({ status: 'held' });
+  });
+
+  it('refuses a new dispute after the limit', async () => {
+    const { referralId } = await accepted();
+    await age(referralId, 80);
+    await expect(openDispute(referralId)).rejects.toThrow(ConflictError);
+  });
+
+  it('sends one reminder after 60 days and one after 75 days', async () => {
+    const { referralId } = await accepted();
+    const count = async () => (await events(referralId, 'reward.hold_ending')).length;
+    await age(referralId, 59);
+    await remind();
+    expect(await count()).toBe(0);
+    await age(referralId, 1);
+    await remind();
+    await remind();
+    expect(await count()).toBe(1);
+    await age(referralId, 15);
+    await remind();
+    await remind();
+    expect(await count()).toBe(2);
+  });
+
+  it('sends no reminder after a success, during a dispute or after the refund', async () => {
+    const [done, disputed, returned] = [await accepted(), await accepted(), await accepted()];
+    await referrals.succeed(database.app, author, { referralId: done.referralId }, meta);
+    await openDispute(disputed.referralId);
+    for (const { referralId } of [done, disputed]) await age(referralId, 61);
+    await age(returned.referralId, 80);
+    await settle();
+    await remind();
+    for (const { referralId } of [done, disputed, returned]) {
+      expect(await events(referralId, 'reward.hold_ending')).toEqual([]);
+    }
+  });
+
+  it('sends the messages to the requester and the referrer', async () => {
+    const { referralId } = await accepted();
+    await age(referralId, 61);
+    await remind();
+    await age(referralId, 19);
+    await settle();
+    const mail = new Outbox();
+    const app = { appName: 'DH', baseUrl: 'http://localhost:3000', mailer: mail.mailer };
+    for (const topic of ['reward.hold_ending', 'reward.returned']) {
+      const [row] = await events(referralId, topic);
+      mail.emails.length = 0;
+      await core.notifications.deliver(database.app, row, app);
+      expect(mail.emails.map((email) => email.to).sort()).toEqual([
+        'author@example.com',
+        'referrer@example.com',
+      ]);
+      expect(mail.emails[0]?.text).toContain(`/referrals/${referralId}`);
+    }
+  });
+});
+
 describe('a payment reversal', () => {
   it('stops a refund that did not go out, so the person gets the money one time', async () => {
     const user = weak(await addUser(database));

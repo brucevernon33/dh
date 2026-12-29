@@ -22,7 +22,7 @@ import { ReviewForm } from './review-form';
 export const metadata: Metadata = { title: 'Referral' };
 
 /** Tells the person what occurs next. */
-function nextStep({ role, status, expiresAt }: Referral): string | null {
+function nextStep({ role, status, expiresAt, holdEndsAt }: Referral): string | null {
   if (status === 'sent') {
     return `The referred person must give consent before ${formatDate(expiresAt)}.`;
   }
@@ -32,9 +32,13 @@ function nextStep({ role, status, expiresAt }: Referral): string | null {
       : `The requester must answer before ${formatDate(expiresAt)}.`;
   }
   if (status === 'accepted' || status === 'in_progress') {
-    return role === 'requester'
-      ? 'Confirm the success when the condition of the need is true.'
-      : 'The requester confirms the success when the condition of the need is true.';
+    const next =
+      role === 'requester'
+        ? 'Confirm the success when the condition of the need is true.'
+        : 'The requester confirms the success when the condition of the need is true.';
+    return holdEndsAt === null || role === 'candidate'
+      ? next
+      : `${next} Without a result before ${formatDate(holdEndsAt)}, a reward for success goes back to the requester.`;
   }
   return null;
 }

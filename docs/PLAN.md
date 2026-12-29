@@ -80,7 +80,7 @@ The public release occurs after step 8 and contains all of `mvp.txt`. Each step 
    - Threads from contacts enter a glass sphere and leave as colored light to each reward.
    - The light theme is pearl glass. The dark theme is wine red.
    - The superadmin panel uses the same style with compact tables. Old phones and reduced-motion settings get a simple version.
-2. **Rewards longer than the hold limit:** default is a payment at success, with a saved payment method.
+2. **Rewards longer than the hold limit:** decided on 2026-12-29. After 80 days without a result, the reward goes back to the requester. See `architecture/step-3-money.md`.
 3. **Product name and languages:** default is a temporary name, and English with translation support.
 4. **Commission and protection period:** default is 10% and 180 days. The superadmin can change both.
 5. **Identity, phone, tax and VPN checks:** default is provider interfaces with test adapters. You select paid providers before release.

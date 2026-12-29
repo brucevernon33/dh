@@ -63,6 +63,7 @@ An approver can return a need to `draft` with a reason. The requester can move e
 ## Disputes
 
 - The referrer or the requester can open one dispute for each referral, after the decision of the requester. The time limit is 30 days after the last state change.
+- While an accepted referral has no result, a dispute is possible for 80 days after the acceptance. Then the hold of the money ends.
 - An administrator with `disputes.resolve` in the country of the need decides for the requester or the referrer. The decision changes the referral to `rejected` or `successful`.
 
 ## HTTP API

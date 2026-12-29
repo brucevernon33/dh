@@ -901,10 +901,11 @@
             "title": "Rewards longer than the hold limit of the provider",
             "description": "A limit or a new payment. Confirm the hold limit with each provider.",
             "details": "",
-            "status": "pending",
+            "status": "done",
             "dependencies": [],
             "parentTaskId": 13,
-            "parentId": "undefined"
+            "parentId": "undefined",
+            "updatedAt": "2026-12-29T09:59:29.703Z"
           },
           {
             "id": 6,
@@ -917,7 +918,7 @@
             "parentId": "undefined"
           }
         ],
-        "updatedAt": "2026-12-28T07:33:44.289Z"
+        "updatedAt": "2026-12-29T09:59:29.703Z"
       },
       {
         "id": "14",
@@ -1173,7 +1174,7 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-29T06:47:22.810Z",
+      "lastModified": "2026-12-29T09:59:29.703Z",
       "taskCount": 34,
       "completedCount": 32,
       "tags": [

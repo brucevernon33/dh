@@ -1,11 +1,21 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
-import { and, asc, desc, eq, inArray, lt, ne, type SQL, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, lt, ne, type SQL, sql } from 'drizzle-orm';
 import { enqueue } from '../outbox/index.ts';
 import { decodeCursor, type PageInput, pageLimit, toPage } from '../page.ts';
-import { lockReferral } from '../referrals/shared.ts';
+import { HOLD_DAYS, lockReferral } from '../referrals/shared.ts';
 import { addRefund, forEachId, type Payment, post, type Reward } from './shared.ts';
 
-const { agentOrders, disputes, needs, payments, referrals, rewards } = schema;
+const { agentOrders, disputes, needs, outboxEvents, payments, referrals, rewards } = schema;
+
+/** The first reminder and the last reminder, in days after the acceptance. */
+const HOLD_REMINDER_DAYS = [60, 75] as const;
+
+/** The requester reported no result. */
+const isWithoutResult = sql`${rewards.kind} = 'success'
+  and ${referrals.status} in ('accepted', 'in_progress')`;
+const acceptedBefore = (days: number) =>
+  sql`${referrals.acceptedAt} <= now() - make_interval(days => ${days})`;
+const holdEnded = sql`(${isWithoutResult} and ${acceptedBefore(HOLD_DAYS)})`;
 
 /** A decision of a dispute has effect immediately. An open dispute stops each change. */
 const releaseIsDue = sql`case
@@ -17,12 +27,17 @@ const releaseIsDue = sql`case
 const refundIsDue = sql`case
   when ${disputes.status} = 'resolved' then ${disputes.decidedFor} = 'requester'
   when ${disputes.status} = 'open' then false
-  else ${rewards.kind} = 'success' and ${referrals.status} = 'rejected'
-    and ${referrals.statusChangedAt} <= now() - interval '30 days' end`;
+  else ${holdEnded} or (${rewards.kind} = 'success' and ${referrals.status} = 'rejected'
+    and ${referrals.statusChangedAt} <= now() - interval '30 days') end`;
 
 const selectDue = (tx: Tx, filter?: SQL) =>
   tx
-    .select({ reward: rewards, payment: payments, isRelease: sql<boolean>`${releaseIsDue}` })
+    .select({
+      reward: rewards,
+      payment: payments,
+      isRelease: sql<boolean>`${releaseIsDue}`,
+      isHoldEnd: sql<boolean>`${holdEnded}`,
+    })
     .from(rewards)
     .innerJoin(referrals, eq(referrals.id, rewards.referralId))
     .innerJoin(payments, eq(payments.id, rewards.paymentId))
@@ -96,13 +111,69 @@ export async function settleRewards(
     async (tx, referralId) => {
       await lockReferral(tx, referralId);
       // The state possibly changed before the lock.
-      for (const { reward, payment, isRelease } of await selectDue(
+      for (const { reward, payment, isRelease, isHoldEnd } of await selectDue(
         tx,
         eq(rewards.referralId, referralId),
       )) {
         if (isRelease) await release(tx, reward);
-        else await refundReward(tx, payment, reward, 'not_earned');
+        else await refundReward(tx, payment, reward, isHoldEnd ? 'hold_limit' : 'not_earned');
+        if (isHoldEnd) {
+          await enqueue(tx, {
+            topic: 'reward.returned',
+            payload: { referralId },
+            idempotencyKey: `reward.returned:${reward.id}`,
+          });
+        }
       }
+      return true;
+    },
+    onError,
+  );
+}
+
+/** Tells both parties that the hold ends soon. Each reminder goes out one time. */
+export async function remindHolds(
+  db: Db,
+  onError?: (error: unknown) => void,
+  limit = 200,
+): Promise<number> {
+  const [first, last] = HOLD_REMINDER_DAYS;
+  const key = sql<string>`'reward.hold_ending:' || ${rewards.id} || ':'
+    || case when ${acceptedBefore(last)} then ${last}::int else ${first}::int end`;
+  const select = (tx: Tx, filter?: SQL) =>
+    tx
+      .select({ referralId: rewards.referralId, key })
+      .from(rewards)
+      .innerJoin(referrals, eq(referrals.id, rewards.referralId))
+      .leftJoin(disputes, eq(disputes.referralId, rewards.referralId))
+      .where(
+        and(
+          eq(rewards.status, 'held'),
+          eq(rewards.onHold, false),
+          isNull(disputes.id),
+          isWithoutResult,
+          acceptedBefore(first),
+          sql`not ${acceptedBefore(HOLD_DAYS)}`,
+          sql`not exists (select 1 from ${outboxEvents}
+            where ${outboxEvents.idempotencyKey} = ${key})`,
+          filter,
+        ),
+      )
+      .orderBy(asc(rewards.id));
+  const due = await withContext(db, 'system', (tx) => select(tx).limit(limit));
+  return forEachId(
+    db,
+    due.map(({ referralId }) => referralId),
+    async (tx, referralId) => {
+      await lockReferral(tx, referralId);
+      // The state possibly changed before the lock.
+      const [row] = await select(tx, eq(rewards.referralId, referralId));
+      if (!row) return false;
+      await enqueue(tx, {
+        topic: 'reward.hold_ending',
+        payload: { referralId },
+        idempotencyKey: row.key,
+      });
       return true;
     },
     onError,

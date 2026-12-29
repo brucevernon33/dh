@@ -24,7 +24,7 @@ export function ReferralActions({
         <ConfirmDialog
           trigger="Accept"
           title="Accept this referral"
-          description={`You pay ${cost ?? 'the reward'} now, and the platform holds it. A fee for success comes back to you if there is no success. After the payment, you see the name and the contact data of the person. Use them only for this need.`}
+          description={`You pay ${cost ?? 'the reward'} now, and the platform holds it. A fee for success comes back to you if there is no success in 80 days. After the payment, you see the name and the contact data of the person. Use them only for this need.`}
           statement="I accept the reward terms and the protection period of this need."
           confirm="Accept and pay"
           confirmPending="Opening the payment…"

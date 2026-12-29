@@ -45,5 +45,5 @@ export {
 } from './provider.ts';
 export { createProviders, type PaymentSettings } from './providers.ts';
 export { renewPlans } from './renewals.ts';
-export { type Earnings, getEarnings, listRewards, settleRewards } from './rewards.ts';
+export { type Earnings, getEarnings, listRewards, remindHolds, settleRewards } from './rewards.ts';
 export type { Price } from './shared.ts';

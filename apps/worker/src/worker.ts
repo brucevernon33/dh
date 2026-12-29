@@ -164,6 +164,7 @@ export async function startWorker(options: WorkerOptions): Promise<Worker> {
     ['end unpaid promotions', () => promotions.endUnpaid(db)],
     ['close agent orders and rules', () => agents.closeDue(db, onMoneyError)],
     ['settle rewards', () => money.settleRewards(db, onMoneyError)],
+    ['send hold reminders', () => money.remindHolds(db, onMoneyError)],
     ['send refunds and payouts', () => money.sendTransfers(db, options.provider, onMoneyError)],
     ['propose prices of levels', () => admin.proposeLevelPrices(db)],
     ['renew plans', () => money.renewPlans(db, options.provider, onMoneyError)],
