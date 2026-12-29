@@ -21,15 +21,11 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Last run
 
-- The rules of `mvp.txt` were compared with the code on 2026-12-28. Tasks 18 to 28 contain the rules that had no code.
-- 18 to 28 are complete and merged. `docs/architecture/step-11-*.md` describe them.
+- `docs/architecture/` describes the rules of each step.
 - 29 to 32 correct the gaps of a second comparison, and are merged. `docs/architecture/step-12-checks.md` describes them and the known differences.
-- Production now needs `BACKUP_KEY`. Migration 0036 is new.
 - The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
-- `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` describe the money rules.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
-
 - 33 prepares the live start: `docker/setup-production.sh` makes `.env.production`, `check-keys.js` tests the keys, and `LEGAL_*` completes the legal pages. `docs/DEPLOY.md` has the steps.
 - 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-6ace6e27a14b-amd64.tar`.
 - The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with this archive in an empty Docker.
@@ -54,14 +50,12 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - If a Docker layer is `not found` after a restart, run `docker pull postgis/postgis:18-3.6`. Then run `DOCKER_BUILDKIT=0 docker build --no-cache -t dh-postgres:18-3.6 -f docker/postgres/Dockerfile .` and the command above.
 - Next.js keeps an `X-Forwarded-For` value from a visitor. Caddy replaces this header. A different host must do this too.
 - Phone checks are off in production until the user sets Twilio (`SMS_ADAPTER=twilio`). No true message was sent yet.
-- The MCP servers `task-master-ai` and `code-review-graph` had a connection timeout. Their CLIs operate correctly.
 - `.mcp.json` and the graph hooks contain paths for this computer. On a new computer, run `code-review-graph install --platform claude-code --no-instructions`.
 - `NETWORK_CHECK` has only `none` and `test`. A true VPN service needs an account and a key from the user.
 - A memory guard outside the container stops browser tabs (SIGTERM) below about 850 MB. On 2026-12-28 the full run with two workers passed in 11 minutes (lowest free memory: 1155 MB). Later that day the guard stopped two tests, and they passed with one worker. Do no other large work at the same time. Use `--workers=1` if a tab stops. CI runs all browser tests.
 - Remove protections for a test only in a copy. Do not link its `node_modules` to the project. `pnpm exec` installs packages and changes the project through the link. Run `node_modules/.bin/vitest` of the root folder directly. Change `PREFIX` in `testing.ts`, so that the copy has its own databases.
 - To use Mercur locally with an old database volume, make its role first: `docker compose exec -T -e DB_MARKET_PASSWORD=dh_market_local postgres bash < docker/postgres/init/30-market.sh`. Then run `pnpm market:migrate` and `pnpm market:start`, and set `MARKET_URL`.
 - Mercur does not name all its packages. `packageExtensions` in `pnpm-workspace.yaml` adds them. Medusa must stay below 2.24.
-- `a.sh` deletes parts of the installed tools.
 
 <!-- auto:start -->
 ## Automatic state
