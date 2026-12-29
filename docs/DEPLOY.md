@@ -9,6 +9,24 @@ All services operate on one Linux server with Docker. The images are also usable
 3. Open ports 80 and 443. Close all other ports, but keep SSH for your own address.
 4. An SMTP service.
 
+## Start from a release package
+
+A release package contains the finished images. The server needs Docker with Compose, but not the source code. The package operates only on the processor type in its name (`amd64` or `arm64`).
+
+1. Copy `dh-<version>-amd64.tar` and its `.sha256` file to the server.
+2. Run `sha256sum -c dh-<version>-amd64.tar.sha256`, then `tar -xf dh-<version>-amd64.tar` and `cd dh`.
+3. Run `bash deploy.sh <domain>`. It makes `.env.production` with a new value for each secret.
+4. Save a copy of `CONTACT_DATA_KEY` and `BACKUP_KEY` in a different safe place.
+5. Set `SMTP_URL`, `MAIL_FROM` and the other keys that you have in `.env.production`.
+6. Run `bash deploy.sh` again. It loads the images, tests the keys and starts the application.
+7. Do steps 6 to 8 of "First start".
+
+For an update, extract the new package in the same place, then run `bash deploy.sh`. It saves the databases first. The archive does not change `.env.production` or `backups/`.
+
+To make a package, commit the changes and run `bash docker/make-release.sh`. The result is in `release/`. The build needs approximately 15 GB of free disk.
+
+The `dhc` commands in this guide need the alias of "First start". With a package, do not use `dhc build`.
+
 ## First start
 
 1. Get the code: `git clone <repository>`.
