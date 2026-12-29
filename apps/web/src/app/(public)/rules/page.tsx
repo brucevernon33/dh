@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { LegalPage } from '@/components/legal-page';
 
-export const metadata: Metadata = { title: 'Platform rules (draft)' };
+export const metadata: Metadata = { title: 'Platform rules' };
 
 // This text is a copy of section 27 of mvp.txt.
 const items: [string, string][] = [
@@ -22,7 +22,8 @@ export default function RulesPage() {
   return (
     <LegalPage
       title="Platform rules"
-      intro="These rules apply to each user, organisation and AI agent. A lawyer must examine this draft before the platform opens."
+      intro="These rules apply to each user, organisation and AI agent."
+      draftIntro="These rules apply to each user, organisation and AI agent. A lawyer must examine this draft before the platform opens."
       items={items}
     />
   );

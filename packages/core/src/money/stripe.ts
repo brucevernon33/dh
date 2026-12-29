@@ -6,15 +6,21 @@ import { callProvider, checkoutEnd, type Fetch, isSigned, ProviderError } from '
 
 /*
  * Stripe with a hosted Checkout Session. https://docs.stripe.com/api
- * The endpoint of the webhook needs these events:
- * checkout.session.completed, checkout.session.async_payment_succeeded,
- * checkout.session.async_payment_failed, charge.dispute.funds_withdrawn,
- * payment_intent.succeeded and payment_intent.payment_failed.
  */
 
-const API = 'https://api.stripe.com/v1';
+/** The endpoint of the webhook needs these events. */
+export const STRIPE_EVENTS = [
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+  'charge.dispute.funds_withdrawn',
+  'payment_intent.succeeded',
+  'payment_intent.payment_failed',
+] as const;
+
+export const STRIPE_API = 'https://api.stripe.com/v1';
 /** The version of the documentation that we used. A new version can change the fields. */
-const VERSION = '2026-12-16.endive';
+export const STRIPE_VERSION = '2026-12-16.endive';
 /** An old message is possibly a copy that a different person sends again. */
 const TOLERANCE_SECONDS = 300;
 
@@ -64,21 +70,21 @@ export function createStripe(
   fetcher: Fetch = fetch,
 ): PaymentProvider {
   const post = (path: string, key: string, fields: Record<string, string>) =>
-    callProvider('stripe', fetcher, `${API}${path}`, {
+    callProvider('stripe', fetcher, `${STRIPE_API}${path}`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${secretKey}`,
         'Content-Type': 'application/x-www-form-urlencoded',
         'Idempotency-Key': key,
-        'Stripe-Version': VERSION,
+        'Stripe-Version': STRIPE_VERSION,
       },
       body: new URLSearchParams(fields).toString(),
     });
 
   const get = (path: string) =>
-    callProvider('stripe', fetcher, `${API}${path}`, {
+    callProvider('stripe', fetcher, `${STRIPE_API}${path}`, {
       method: 'GET',
-      headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': VERSION },
+      headers: { Authorization: `Bearer ${secretKey}`, 'Stripe-Version': STRIPE_VERSION },
     });
 
   function examine(body: string, header: string): void {

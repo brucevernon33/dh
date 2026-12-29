@@ -10,31 +10,26 @@ if [[ -n $(docker volume ls -q --filter label=com.docker.compose.project=dh-prod
   echo 'The production services exist on this computer. The test stops.' >&2
   exit 1
 fi
-cat > "$env_file" <<END
-APP_DOMAIN=localhost
-APP_NAME=Test
-POSTGRES_PASSWORD=$(openssl rand -hex 24)
-DB_OWNER_PASSWORD=$(openssl rand -hex 24)
-DB_APP_PASSWORD=$(openssl rand -hex 24)
-DB_MARKET_PASSWORD=$(openssl rand -hex 24)
-BETTER_AUTH_SECRET=$(openssl rand -hex 32)
-CONTACT_DATA_KEY=$(openssl rand -base64 32)
-MARKET_SECRET=whsec_$(openssl rand -base64 32)
-SEARCH_KEY=$(openssl rand -hex 32)
-BACKUP_KEY=$(openssl rand -hex 32)
-SMTP_URL=smtp://127.0.0.1:1025
-MAIL_FROM=Test <no-reply@example.com>
-END
+# The setup command makes each secret. It must not replace a file that exists.
+rm "$env_file"
+ENV_FILE=$env_file bash docker/setup-production.sh localhost
+if ENV_FILE=$env_file bash docker/setup-production.sh localhost 2>/dev/null; then exit 1; fi
+sed -i 's|^SMTP_URL=.*|SMTP_URL=smtp://127.0.0.1:1025|; s|^LEGAL_NAME=.*|LEGAL_NAME=Test Company|' "$env_file"
 finish() {
   local code=$?
-  if ((code)); then dhc ps -a; dhc logs --tail 60; fi
+  if ((code)); then
+    dhc ps -a
+    dhc logs --tail 60
+    sudo -n ss -ltnp '( sport = :80 or sport = :443 )' || true
+  fi
   dhc down --volumes --timeout 5
   rm -f "$env_file" "$env_file.states"
 }
 trap finish EXIT
 
 dhc build
-dhc up -d
+# On a CI computer, a port was busy for a short time (2026-12-28). A second start is sufficient then.
+dhc up -d || { sleep 15; dhc up -d; }
 for _ in $(seq 60); do
   curl -kfsS https://localhost/api/health/ready 2>/dev/null && break
   sleep 3
@@ -45,6 +40,14 @@ curl -kfsS https://localhost/api/health/ready
 curl -kfsS https://localhost/sign-in | grep -q '<html'
 curl -kfsS https://localhost/.well-known/agent-card.json | grep -q '"JSONRPC"'
 [[ $(curl -ks -o /dev/null -w '%{http_code}' https://localhost/api/v1/me) == 401 ]]
+
+echo '== The legal page shows the settings, and is a draft without an approval'
+page=$(curl -kfsS https://localhost/terms)
+[[ $page == *'Test Company'* && $page == *Draft* ]]
+
+echo '== The check of the keys finds a mail server that does not answer'
+if dhc run --rm -T --no-deps api node dist/cli/check-keys.js | tee "$env_file.states"; then exit 1; fi
+grep -q '^ERROR .*Email' "$env_file.states"
 
 echo '== The server permits TLS 1.3 only'
 if curl -kfsS --tls-max 1.2 https://localhost/api/health/ready 2>/dev/null; then exit 1; fi

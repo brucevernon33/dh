@@ -4,9 +4,8 @@ Last update: 2026-12-28
 
 ## Status
 
-Steps 1 to 11 are merged into `main` (PR 11, 2026-12-28). The CI job `production` passed (images, start, backup, key change, address header).
+Steps 1 to 12 are merged into `main` (PR 12, 2026-12-28). Task 33 is on the branch `step-12-checks`, and needs a pull request and its CI run. The CI job `production` passed (images, start, backup, key change, address header).
 Step 10 has the payout accounts, the automatic renewal and the SMS adapter.
-PR 12 (`step-12-checks`) passed its CI and waits for the approval of the merge.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -23,12 +22,15 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 - The rules of `mvp.txt` were compared with the code on 2026-12-28. Tasks 18 to 28 contain the rules that had no code.
 - 18 to 28 are complete and merged. `docs/architecture/step-11-*.md` describe them.
-- 29 to 32 correct the gaps of a second comparison, on the branch `step-12-checks`. `docs/architecture/step-12-checks.md` describes them and the known differences.
+- 29 to 32 correct the gaps of a second comparison, and are merged. `docs/architecture/step-12-checks.md` describes them and the known differences.
 - Production now needs `BACKUP_KEY`. Migration 0036 is new.
 - The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
 - `docs/architecture/step-3-money.md` and `docs/DEPLOY.md` describe the money rules.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
+
+- 33 prepares the live start: `docker/setup-production.sh` makes `.env.production`, `check-keys.js` tests the keys, and `LEGAL_*` completes the legal pages. `docs/DEPLOY.md` has the steps.
+- The CI job `production` of `main` failed one time after PR 12, because port 443 was busy. The test now starts a second time and shows the program that uses the port. The Codespace token cannot run a CI job again.
 
 ## Next steps
 
@@ -36,7 +38,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
 3. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
 4. 13.6: test with the true test accounts. The user must supply the keys.
-5. The user supplies a host, a domain, an SMTP service, and the legal, tax and invoice texts. Then do the load test on that server.
+5. The user supplies a host, a domain, an SMTP service, the `LEGAL_*` values, and the tax and invoice texts. Then do the load test on that server.
 
 ## Known problems
 
@@ -61,13 +63,14 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-28T10:42Z, event Stop
-- Continue the session: `claude --resume 77e716be-9671-4e24-8aa2-8b9029b8dbc0`
-- Tasks: 30 of 32 done. In progress:
+- Saved: 2026-12-28T14:24Z, event Stop
+- Continue the session: `claude --resume b9d83acd-b89b-468a-ac98-196f2d958cfd`
+- Tasks: 30 of 33 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.5 Rewards longer than the hold limit of the provider (pending)
   - 13.6 Test with the true test accounts (pending)
-- Code graph: updated
+  - 33 Production setup and check of the keys
+- Code graph: the update failed. Run `code-review-graph build`
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0
 <!-- auto:end -->

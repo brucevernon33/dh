@@ -145,6 +145,12 @@ services:
     image: dh-web
     environment:
       API_URL: http://api:4000
+      LEGAL_NAME: ${LEGAL_NAME:-}
+      LEGAL_CONTACT: ${LEGAL_CONTACT:-}
+      LEGAL_OFFICER: ${LEGAL_OFFICER:-}
+      LEGAL_LAW: ${LEGAL_LAW:-}
+      LEGAL_RETENTION: ${LEGAL_RETENTION:-}
+      LEGAL_APPROVED: ${LEGAL_APPROVED:-}
     networks: [private]
     depends_on:
       api: { condition: service_healthy }

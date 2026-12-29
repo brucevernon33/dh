@@ -1145,13 +1145,25 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2026-12-28T10:40:23.990Z"
+      },
+      {
+        "id": "33",
+        "title": "Production setup and check of the keys",
+        "description": "One command makes .env.production with new secrets. One command tests the SMTP, payment, SMS and webhook keys before the start. Correct the port fault of the CI production job. Update docs/DEPLOY.md.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-28T14:34:22.926Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-28T10:40:23.991Z",
-      "taskCount": 32,
-      "completedCount": 30,
+      "lastModified": "2026-12-28T14:34:22.926Z",
+      "taskCount": 33,
+      "completedCount": 31,
       "tags": [
         "master"
       ]
