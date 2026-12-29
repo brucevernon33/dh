@@ -19,6 +19,13 @@ ENV_FILE=$env_file bash docker/setup-production.sh localhost > /dev/null
 for service in postgres api worker web market; do
   docker compose -f docker-compose.production.yml --env-file "$env_file" build "$service"
 done
+# A folder with an inherited access list (ACL) can give images that their user cannot read.
+for name in api worker web market; do
+  docker run --rm --entrypoint sh "dh-$name" -c 'bad=$(find /app ! -readable -print -quit) && [ -z "$bad" ]' || {
+    echo "The user of the image dh-$name cannot read all its files. Examine the ACL of the Docker folder." >&2
+    exit 1
+  }
+done
 
 # The server uses the finished images with this version, and does not build.
 file=$work/dh/docker-compose.production.yml
