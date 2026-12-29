@@ -64,6 +64,16 @@ const REFERRAL_RULES: Record<string, Rule> = {
     subject: 'A dispute has a decision',
     line: 'An administrator decided the dispute.',
   },
+  'reward.hold_ending': {
+    to: ['referrer', 'requester'],
+    subject: 'A reward for success goes back soon',
+    line: 'The referral has no result yet. The page shows the date on which the reward for success goes back to the requester. Before that date, the requester can confirm the success, and each side can open a dispute.',
+  },
+  'reward.returned': {
+    to: ['referrer', 'requester'],
+    subject: 'A reward for success went back',
+    line: 'The referral had no result 80 days after the acceptance. The reward for success goes back to the requester. The platform pays no reward for a later success.',
+  },
   'review.created': {
     to: ['referrer', 'requester'],
     subject: 'You have a review',

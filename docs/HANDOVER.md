@@ -4,8 +4,8 @@ Last update: 2026-12-29
 
 ## Status
 
-Steps 1 to 12 and task 33 are merged into `main` (PR 13, 2026-12-29). The CI run of `main` passed, with the job `production`.
-Task 34 (release package) is on the branch `release-package`, and needs a merge. The user must request it.
+Steps 1 to 12 and tasks 33 and 34 are merged into `main` (PR 14, 2026-12-29).
+Task 13.5 (hold limit) is on the branch `step-13-hold-limit`. Its merge needs a request of the user.
 Step 10 has the payout accounts, the automatic renewal and the SMS adapter.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
@@ -29,13 +29,15 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - 33 prepares the live start: `docker/setup-production.sh` makes `.env.production`, `check-keys.js` tests the keys, and `LEGAL_*` completes the legal pages. `docs/DEPLOY.md` has the steps.
 - 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-6ace6e27a14b-amd64.tar`.
 - The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with this archive in an empty Docker.
+- 13.5: a reward for success without a result goes back to the requester 80 days after the acceptance (user decision, 2026-12-29). Emails go out after 60 and 75 days. `docs/architecture/step-3-money.md` has the rules.
+- The release file in `release/` is older than 13.5. Run `docker/make-release.sh` again after the merge.
 - The seed permits only the countries IN and US at sign-up.
 
 ## Next steps
 
 1. The user examines the local app (built API, worker and web on port 3000). Correct what they find. Do not add `a.py` and `a.sh`.
 2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
-3. 13.5: rewards longer than the hold limit. Each provider must confirm its limit for held money.
+3. Ask Stripe and Razorpay to confirm their limits for held money. `HOLD_DAYS` in `referrals/shared.ts` has the value.
 4. 13.6: test with the true test accounts. The user must supply the keys.
 5. The user supplies a host, a domain, an SMTP service, the `LEGAL_*` values, and the tax and invoice texts. Then do the load test on that server.
 
@@ -62,13 +64,13 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-29T06:51Z, event Stop
-- Continue the session: `claude --resume 5abb3068-ed3a-4288-8471-6aa76c389115`
+- Saved: 2026-12-29T09:55Z, event Stop
+- Continue the session: `claude --resume 6ed646d4-3d27-4276-8d3d-ca7fe4a10373`
 - Tasks: 32 of 34 done. In progress:
   - 13 Stripe and Razorpay adapters
-  - 13.5 Rewards longer than the hold limit of the provider (pending)
+  - 13.5 Rewards longer than the hold limit of the provider (in-progress)
   - 13.6 Test with the true test accounts (pending)
-- Code graph: updated
+- Code graph: the update failed. Run `code-review-graph build`
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0
 <!-- auto:end -->

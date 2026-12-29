@@ -19,6 +19,11 @@ export const DECISION_DAYS = 30;
 export const DISPUTE_DAYS = 30;
 /** After this time, the referrer gets the reward for success. */
 const SUCCESS_DISPUTE_DAYS = 7;
+/**
+ * The platform holds a reward for success for this time after the acceptance. The payment
+ * providers limit the time of held money, in most countries to 90 days.
+ */
+export const HOLD_DAYS = 80;
 export const inDays = (days: number) => new Date(Date.now() + days * DAY);
 
 export const candidateKey = (email: string) =>
@@ -113,6 +118,12 @@ const canDo = (row: ReferralRow, userId: string, action: string) =>
 export type ReferralAction =
   'accept' | 'start' | 'succeed' | 'reject' | 'dispute' | 'remove_consent';
 
+/** The end of the hold while the requester did not report a result. */
+const holdEnd = (row: Pick<ReferralRow, 'status' | 'acceptedAt'>): Date | null =>
+  (row.status === 'accepted' || row.status === 'in_progress') && row.acceptedAt
+    ? new Date(row.acceptedAt.getTime() + HOLD_DAYS * DAY)
+    : null;
+
 export function canDispute(row: ReferralRow, userId: string): boolean {
   const role = roleOf(row, userId);
   const isParty = role === 'referrer' || canDecide(row, userId);
@@ -122,7 +133,10 @@ export function canDispute(row: ReferralRow, userId: string): boolean {
     row.status === 'successful' ||
     (row.status === 'rejected' && row.consentedAt !== null);
   const days = row.status === 'successful' ? SUCCESS_DISPUTE_DAYS : DISPUTE_DAYS;
-  const isInTime = row.statusChangedAt.getTime() > Date.now() - days * DAY;
+  // Before the hold ends, the referrer can always ask for a decision.
+  const isInTime =
+    row.statusChangedAt.getTime() > Date.now() - days * DAY ||
+    (holdEnd(row)?.getTime() ?? 0) > Date.now();
   return isParty && isDecided && isInTime && row.dispute === null;
 }
 
@@ -186,6 +200,8 @@ export function toReferral(row: ReferralRow, userId: string) {
     consentedAt: row.consentedAt,
     consentRemovedAt: row.consentRemovedAt,
     acceptedAt: row.acceptedAt,
+    /** Without a result at this time, a reward for success goes back to the requester. */
+    holdEndsAt: holdEnd(row),
     statusChangedAt: row.statusChangedAt,
     createdAt: row.createdAt,
     /** The first time that the requester saw the contact data. The requester does not get it. */

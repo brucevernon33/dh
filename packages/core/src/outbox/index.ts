@@ -53,6 +53,8 @@ export type OutboxTopic =
   | 'plan.renewal_failed'
   | 'plan.renewal_stopped'
   | 'reward.available'
+  | 'reward.hold_ending'
+  | 'reward.returned'
   | 'refund.sent'
   | 'payout.sent'
   | 'promotion.won'

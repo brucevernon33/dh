@@ -456,6 +456,7 @@ export const referral = z
     consentedAt: time.nullable(),
     consentRemovedAt: time.nullable(),
     acceptedAt: time.nullable(),
+    holdEndsAt: time.nullable(),
     statusChangedAt: time,
     createdAt: time,
     contactSeenAt: time.nullable(),

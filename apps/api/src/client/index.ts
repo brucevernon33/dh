@@ -285,6 +285,8 @@ export type Referral = {
   consentedAt: IsoDateTime | null;
   consentRemovedAt: IsoDateTime | null;
   acceptedAt: IsoDateTime | null;
+  /** Without a result at this time, a reward for success goes back to the requester. */
+  holdEndsAt: IsoDateTime | null;
   statusChangedAt: IsoDateTime;
   createdAt: IsoDateTime;
   /** The first time that the requester saw the contact data. A requester gets `null`. */

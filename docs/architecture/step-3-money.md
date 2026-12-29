@@ -82,7 +82,12 @@ All amounts are whole numbers in the smallest unit of the currency. Commission a
 | Reward | Released | Refunded |
 |---|---|---|
 | `accepted` | 7 days after acceptance | A dispute in these 7 days has a decision for the requester |
-| `success` | 7 days after success | 30 days after a rejection without a dispute |
+| `success` | 7 days after success | 30 days after a rejection without a dispute, or 80 days after acceptance without a result |
+
+- Stripe documents a limit for held money: 2 years in the USA, 10 days in Thailand and 90 days in most other countries. Razorpay publishes no limit. Each provider must still confirm its limit.
+- The user selected the rule of 80 days on 2026-12-29. Both parties get an email after 60 days and after 75 days.
+- A success after the refund gives no reward.
+- A dispute, or a success or a rejection near day 80, can hold the money for longer than 80 days. Decide the disputes quickly.
 
 - An open dispute or a hold stops each change. After a decision, the reward changes immediately.
 - For a successful referral, a dispute is possible for 7 days.
@@ -144,6 +149,5 @@ If a dispute supports the referrer, the state changes to `successful`, but there
 ## Not in this step
 
 - Payouts and automatic renewal in India: they need Razorpay Route or a mandate of the bank (task 13).
-- Rewards that are longer than the hold limit of the provider: task 13. The provider must confirm its limit.
 - Different countries of phone number and payment method (rule 21.3.6): task 25.
 - The tax values are examples. An accountant must confirm them for each country before release.
