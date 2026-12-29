@@ -4,8 +4,8 @@ Last update: 2026-12-29
 
 ## Status
 
-Steps 1 to 12 and tasks 33 and 34 are merged into `main` (PR 14, 2026-12-29).
-Task 13.5 (hold limit) is on the branch `step-13-hold-limit`. Its merge needs a request of the user.
+Steps 1 to 12 and tasks 13.5, 33 and 34 are merged into `main` (PR 15, 2026-12-29). The CI run of `main` passed.
+The remaining tasks 13.6 and 17 need keys and answers from the user.
 Step 10 has the payout accounts, the automatic renewal and the SMS adapter.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
@@ -27,10 +27,10 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 - 33 prepares the live start: `docker/setup-production.sh` makes `.env.production`, `check-keys.js` tests the keys, and `LEGAL_*` completes the legal pages. `docs/DEPLOY.md` has the steps.
-- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-6ace6e27a14b-amd64.tar`.
-- The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with this archive in an empty Docker.
+- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-790dff31a36a-amd64.tar`. The file with `6ace6e27a14b` is older, without 13.5.
+- The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with the older archive in an empty Docker.
 - 13.5: a reward for success without a result goes back to the requester 80 days after the acceptance (user decision, 2026-12-29). Emails go out after 60 and 75 days. `docs/architecture/step-3-money.md` has the rules.
-- The release file in `release/` is older than 13.5. Run `docker/make-release.sh` again after the merge.
+- On 2026-12-29, `deploy.sh` started this archive in an empty Docker with a test mail server, and all services were healthy. Sign-up, the first superadmin and an update had a test only with the older archive.
 - The seed permits only the countries IN and US at sign-up.
 
 ## Next steps
@@ -64,13 +64,12 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-29T09:55Z, event Stop
+- Saved: 2026-12-29T10:01Z, event Stop
 - Continue the session: `claude --resume 6ed646d4-3d27-4276-8d3d-ca7fe4a10373`
 - Tasks: 32 of 34 done. In progress:
   - 13 Stripe and Razorpay adapters
-  - 13.5 Rewards longer than the hold limit of the provider (in-progress)
   - 13.6 Test with the true test accounts (pending)
-- Code graph: the update failed. Run `code-review-graph build`
+- Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0
 <!-- auto:end -->
