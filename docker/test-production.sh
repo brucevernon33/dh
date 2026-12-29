@@ -5,7 +5,13 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 env_file=$(mktemp)
-dhc() { docker compose -f docker-compose.production.yml --env-file "$env_file" "$@"; }
+# A CI computer can have its own program on port 443 of 127.0.0.2. Thus, the test uses 127.0.0.1 only.
+cat > "$env_file.yml" <<'END'
+services:
+  caddy:
+    ports: !override ['127.0.0.1:80:80', '127.0.0.1:443:443', '127.0.0.1:443:443/udp']
+END
+dhc() { docker compose -f docker-compose.production.yml -f "$env_file.yml" --env-file "$env_file" "$@"; }
 if [[ -n $(docker volume ls -q --filter label=com.docker.compose.project=dh-production) ]]; then
   echo 'The production services exist on this computer. The test stops.' >&2
   exit 1
@@ -23,13 +29,12 @@ finish() {
     sudo -n ss -ltnp '( sport = :80 or sport = :443 )' || true
   fi
   dhc down --volumes --timeout 5
-  rm -f "$env_file" "$env_file.states"
+  rm -f "$env_file" "$env_file.states" "$env_file.yml"
 }
 trap finish EXIT
 
 dhc build
-# On a CI computer, a port was busy for a short time (2026-12-28). A second start is sufficient then.
-dhc up -d || { sleep 15; dhc up -d; }
+dhc up -d
 for _ in $(seq 60); do
   curl -kfsS https://localhost/api/health/ready 2>/dev/null && break
   sleep 3
