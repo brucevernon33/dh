@@ -1,8 +1,8 @@
-import { agents, organisations } from '@dh/core';
+import { agents, money, organisations } from '@dh/core';
 import type { Db } from '@dh/db';
 import { createRoute, type OpenAPIHono, z } from '@hono/zod-openapi';
-import { type AppEnv, wire } from './http.ts';
-import { body, errors, one, requestMeta, signedIn } from './route-helpers.ts';
+import { type AppEnv, wire, wirePage } from './http.ts';
+import { body, errors, many, one, requestMeta, signedIn } from './route-helpers.ts';
 import * as schemas from './schemas.ts';
 
 /** The members and the invitations of an organisation. The core examines the role. */
@@ -136,6 +136,35 @@ export function addOrganisationRoutes(app: OpenAPIHono<AppEnv>, db: Db): void {
       const actor = c.get('actor');
       await organisations.cancelInvitation(db, actor, id, invitationId, requestMeta(c));
       return c.json({ data: { id: invitationId } }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/organisations/{id}/payments',
+      ...signedIn,
+      request: { params: schemas.idParam, query: schemas.pageQuery },
+      responses: { 200: many(schemas.organisationPayment), ...errors },
+    }),
+    async (c) => {
+      const { id } = c.req.valid('param');
+      const page = c.req.valid('query');
+      const data = await money.listOrganisationPayments(db, c.get('actor'), id, page);
+      return c.json(wirePage(data), 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
+      path: '/api/v1/organisations/{id}/payments/{paymentId}',
+      ...signedIn,
+      request: { params: schemas.organisationPaymentParam },
+      responses: { 200: one(schemas.invoice), ...errors },
+    }),
+    async (c) => {
+      const { id, paymentId } = c.req.valid('param');
+      const data = await money.getOrganisationInvoice(db, c.get('actor'), id, paymentId);
+      return c.json({ data: wire(data) }, 200);
     },
   );
   app.openapi(

@@ -1,10 +1,12 @@
 import type { FundableAgent, Member } from '@dh/api/client';
 import { Avatar, Badge, Notice } from '@dh/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { LogoForm } from '@/components/image-form';
 import { BackLink, Facts, PageHead, Panel, Section } from '@/components/page-head';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
+import { canReadPayments } from '@/lib/organisation';
 import {
   formatDate,
   imageAddress,
@@ -68,6 +70,17 @@ export default async function OrganisationPage({ params }: PageProps<'/organisat
       </div>
       <Panel>
         <Facts items={facts} />
+        {canReadPayments(organisation) ? (
+          <Section
+            id="payments"
+            title="Payments"
+            intro="The owners and the finance members see what the members paid for the organisation."
+          >
+            <Link href={`/organisations/${organisation.id}/payments`} className="text-link">
+              See the payments
+            </Link>
+          </Section>
+        ) : null}
         {isOwner && ['unverified', 'rejected'].includes(organisation.verificationStatus) ? (
           <Section
             id="check"

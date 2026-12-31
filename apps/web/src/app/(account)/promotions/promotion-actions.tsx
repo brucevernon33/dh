@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { api, apiMessage } from '@/lib/browser-api';
 import { feeInput, formatMoney, parseMoney } from '@/lib/money';
+import { paymentPage } from '@/lib/payment-page';
 import { text, useForm } from '@/lib/use-form';
 
 export function CancelBid({ id, time }: { id: string; time: string }) {
@@ -33,7 +34,7 @@ function useCheckout() {
     setPending(true);
     setError(null);
     try {
-      window.location.assign((await checkout()).data.url);
+      window.location.assign(paymentPage((await checkout()).data.url));
     } catch (problem) {
       setError(apiMessage(problem));
       setPending(false);

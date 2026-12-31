@@ -3,6 +3,7 @@
 import { Button, Checkbox, Notice } from '@dh/ui';
 import { type ReactNode, useState } from 'react';
 import { api, apiMessage } from '@/lib/browser-api';
+import { paymentPage } from '@/lib/payment-page';
 
 type CheckoutButtonProps = {
   children: ReactNode;
@@ -19,7 +20,7 @@ export function CheckoutButton({ children, renewal }: CheckoutButtonProps) {
     setPending(true);
     setError(null);
     try {
-      window.location.assign((await api.plan.checkout({ renews })).data.url);
+      window.location.assign(paymentPage((await api.plan.checkout({ renews })).data.url));
     } catch (problem) {
       setError(apiMessage(problem));
       setPending(false);

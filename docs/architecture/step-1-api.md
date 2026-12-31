@@ -107,6 +107,8 @@ A `countryCode` of `null` means all countries.
 | `PATCH /organisations/:id/members/:memberId` | Owner | Changes the role |
 | `PUT /organisations/:id/members/:memberId/budget` | Owner | `{ "monthlyBudget": 500000 }` sets the budget of a buyer (rule 4.7). `null` removes it. |
 | `GET /organisations/:id/agents` | Owner, admin, buyer | The active agents, with the spending limits that are open |
+| `GET /organisations/:id/payments?cursor&limit` | Owner, finance | The completed payments of all members for the organisation, with the name of the buyer |
+| `GET /organisations/:id/payments/:paymentId` | Owner, finance | One invoice of the organisation |
 | `DELETE /organisations/:id/members/:memberId` | Owner, or the member | Removes the member. The records stay with the organisation (rule 4.8). |
 | `GET`, `POST /organisations/:id/invitations` | Owner | The open invitations, and a new one for an email address and a role |
 | `DELETE /organisations/:id/invitations/:invitationId` | Owner | Cancels an open invitation |

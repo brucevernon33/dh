@@ -1170,13 +1170,49 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2026-12-29T06:47:22.810Z"
+      },
+      {
+        "id": "35",
+        "title": "Correct payments and opportunities for a remote browser",
+        "description": "Keep the test payment page on the present address. Show the need for a plan before the opportunity form. Test all functions through the UI.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T04:23:57.018Z"
+      },
+      {
+        "id": "36",
+        "title": "Payments of an organisation for the owner and the finance member",
+        "description": "Read-only list and invoices of the payments of an organisation (rules 4.5, 4.8 and 7.6). Only the owner and the finance member see them.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T07:17:11.054Z"
+      },
+      {
+        "id": "37",
+        "title": "Test the complete application as a user",
+        "description": "Operate each function in a browser on the local application. Correct each fault.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T08:13:33.311Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-29T09:59:29.703Z",
-      "taskCount": 34,
-      "completedCount": 32,
+      "lastModified": "2026-12-31T08:13:33.311Z",
+      "taskCount": 37,
+      "completedCount": 35,
       "tags": [
         "master"
       ]

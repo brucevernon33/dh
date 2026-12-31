@@ -1,5 +1,6 @@
 export { type CreditEntry, listCredits } from './credits.ts';
 export { checkRazorpayKeys, checkStripeKeys, type KeyCheck } from './key-check.ts';
+export { getOrganisationInvoice, listOrganisationPayments } from './organisation-payments.ts';
 export {
   comparePartnerReport,
   listPartnerReports,

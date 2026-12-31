@@ -260,6 +260,13 @@
       "when": 1798453623451,
       "tag": "0036_reports_and_views",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1798699891604,
+      "tag": "0037_organisation_payments",
+      "breakpoints": true
     }
   ]
 }

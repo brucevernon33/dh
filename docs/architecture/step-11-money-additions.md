@@ -4,7 +4,7 @@
 
 - A trigger adds a row in `invoices` for each paid payment. The number starts at 1 for each country and year, and has no gap.
 - The invoice keeps the seller of its date. A superadmin writes the seller on the page "Prices" of the administration.
-- `GET /api/v1/me/payments/:id` gives one invoice. Only its buyer can read it. The page prints without the menu.
+- `GET /api/v1/me/payments/:id` gives one invoice. Only its buyer can read it. An owner and a finance member read the invoices of their organisation with `GET /api/v1/organisations/:id/payments/:paymentId`. The page prints without the menu.
 - The seller text and the tax values need a check by an accountant in each country before release.
 
 ## Time zones (rule 6.7)

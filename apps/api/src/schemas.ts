@@ -60,6 +60,7 @@ import {
   type OpportunityConsentView,
   type OpportunityDetails,
   type Organisation,
+  type OrganisationPayment,
   type OwnPromotions,
   type OwnRemoval,
   type OwnWarning,
@@ -564,6 +565,9 @@ const paymentRow = testCheckout.extend({
 export const payment = paymentRow
   .extend({ needTitle: z.string().nullable() })
   .openapi('Payment') satisfies z.ZodType<Payment>;
+export const organisationPayment = payment
+  .extend({ buyerName: z.string() })
+  .openapi('OrganisationPayment') satisfies z.ZodType<OrganisationPayment>;
 export const invoice = payment
   .extend({
     number: z.string(),
@@ -900,6 +904,7 @@ export const auditQuery = z.strictObject({
 // The core gives 404 for an id that has an incorrect format.
 export const idParam = z.object({ id: z.string() });
 export const memberParam = z.object({ id: z.string(), memberId: z.string() });
+export const organisationPaymentParam = z.object({ id: z.string(), paymentId: z.string() });
 export const invitationParam = z.object({ id: z.string(), invitationId: z.string() });
 export const codeParam = z.object({ code: z.string() });
 

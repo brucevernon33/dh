@@ -1,5 +1,15 @@
 import { expect, test } from '@playwright/test';
-import { examine, grantRole, join, newPerson, open, setUpAuthenticator } from './helpers';
+import {
+  apiOf,
+  buyPlan,
+  examine,
+  grantRole,
+  join,
+  needInput,
+  newPerson,
+  open,
+  setUpAuthenticator,
+} from './helpers';
 
 test('an owner invites a member, changes the role and removes the member', async ({
   browser,
@@ -43,6 +53,60 @@ test('an owner invites a member, changes the role and removes the member', async
   await page.getByRole('button', { name: 'Remove Gita Guest' }).click();
   await page.getByRole('button', { name: 'Remove member' }).click();
   await expect(page.getByRole('button', { name: 'Remove Gita Guest' })).toHaveCount(0);
+});
+
+test('a finance member sees the payments of the organisation, and a viewer does not', async ({
+  browser,
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const member = await (await browser.newContext()).newPage();
+  const memberPerson = newPerson('Fina Finance');
+  await Promise.all([join(page, newPerson('Olaf Owner')), join(member, memberPerson)]);
+  const [owner, guest] = [await apiOf(page), await apiOf(member)];
+  const { data: organisation } = await owner.organisations.create({
+    name: 'Paying Works',
+    countryCode: 'IN',
+  });
+  const path = `/organisations/${organisation.id}`;
+  await owner.organisations.invite(organisation.id, { email: memberPerson.email, role: 'viewer' });
+  const [invitation] = (await guest.organisations.myInvitations()).data;
+  await guest.organisations.answerInvitation(invitation?.id as string, true);
+
+  await examine(page, `${path}/payments`);
+  await expect(page.getByText('The organisation has no payments')).toBeVisible();
+
+  // The owner promotes a need of the organisation.
+  await buyPlan(page);
+  const need = await owner.needs.create({
+    ...needInput('A payroll system for Paying Works'),
+    organisationId: organisation.id,
+  });
+  await owner.needs.submit(need.data.id);
+  await owner.needs.approve(need.data.id);
+  const { data: periods } = await owner.promotions.periods({ country: 'IN' });
+  // The first hour can close while the test operates.
+  const startsAt = periods.items.filter(({ state }) => state === 'buy')[1]?.startsAt as string;
+  const { data: checkout } = await owner.promotions.buy({ needId: need.data.id, startsAt });
+  await owner.testCheckout.complete(checkout.paymentId, 'paid');
+
+  await open(member, path);
+  await expect(member.getByRole('link', { name: 'See the payments' })).toHaveCount(0);
+  await member.goto(`${path}/payments`);
+  await expect(member.getByRole('heading', { name: 'This page does not exist' })).toBeVisible();
+  await expect(member.getByText('Paid by')).toHaveCount(0);
+
+  const { data: members } = await owner.organisations.members(organisation.id);
+  const viewer = members.find(({ role }) => role === 'viewer');
+  await owner.organisations.changeRole(organisation.id, viewer?.id as string, 'finance');
+  await open(member, path);
+  await member.getByRole('link', { name: 'See the payments' }).click();
+  await expect(member.getByText(/^Paid by Olaf Owner/)).toBeVisible();
+  await examine(member, `${path}/payments`);
+  await member.getByRole('link', { name: /^Invoice/ }).click();
+  await expect(member.getByRole('heading', { name: /^Invoice IN-/ })).toBeVisible();
+  await expect(member.getByText('Paid by Olaf Owner')).toBeVisible();
+  await examine(member, new URL(member.url()).pathname);
 });
 
 test('an administrator examines an organisation', async ({ browser, page }) => {

@@ -1,12 +1,15 @@
+import { Button, EmptyState } from '@dh/ui';
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { BackLink, PageHead, Panel } from '@/components/page-head';
-import { requireMe } from '@/lib/api';
+import { requireMe, serverApi } from '@/lib/api';
 import { NewOpportunityForm } from './new-form';
 
 export const metadata: Metadata = { title: 'Send an opportunity' };
 
 export default async function NewOpportunityPage() {
   await requireMe();
+  const { data: plan } = await (await serverApi()).plan.get();
   return (
     <>
       <BackLink href="/opportunities">Opportunities</BackLink>
@@ -17,7 +20,20 @@ export default async function NewOpportunityPage() {
         />
       </div>
       <Panel>
-        <NewOpportunityForm />
+        {plan.status === 'none' ? (
+          <EmptyState
+            title="A yearly plan is necessary"
+            action={
+              <Button asChild>
+                <Link href="/plan">See the plan</Link>
+              </Button>
+            }
+          >
+            <p>With a plan, you can send opportunities. The free action is not for them.</p>
+          </EmptyState>
+        ) : (
+          <NewOpportunityForm />
+        )}
       </Panel>
     </>
   );
