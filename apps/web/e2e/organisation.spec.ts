@@ -135,3 +135,32 @@ test('an administrator examines an organisation', async ({ browser, page }) => {
   await open(page, new URL(page.url()).pathname);
   await expect(page.getByText('Verified', { exact: true })).toBeVisible();
 });
+
+test('a second click during a slow page load does not add a second organisation', async ({
+  page,
+}) => {
+  await join(page, newPerson('Sara Slow'));
+  await open(page, '/organisations/new');
+  let added = 0;
+  page.on('response', (response) => {
+    const isAdd =
+      response.request().method() === 'POST' && response.url().endsWith('/organisations');
+    if (isAdd && response.ok()) added += 1;
+  });
+  // The API is fast. Only the next page is slow.
+  await page.route(
+    (url) => url.searchParams.has('_rsc'),
+    async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 2000));
+      await route.continue();
+    },
+  );
+  await page.getByLabel('Legal name').fill('Slow Works');
+  await page.getByRole('button', { name: 'Add organisation' }).click();
+  await expect.poll(() => added).toBe(1);
+  // The name of the button changes. A press of Enter in the field does the same as a click.
+  await page.getByLabel('Legal name').press('Enter');
+  await expect(page.getByRole('button', { name: 'Adding…' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Slow Works' })).toBeVisible();
+  expect(added).toBe(1);
+});

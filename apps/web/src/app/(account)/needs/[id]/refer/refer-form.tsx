@@ -33,7 +33,7 @@ export function ReferForm({ needId }: { needId: string }) {
           permissionConfirmed: true,
         });
         toast({ title: 'Referral sent', description: 'The person gets an email from us.' });
-        router.push(`/referrals/${sent.data.id}`);
+        return () => router.push(`/referrals/${sent.data.id}`);
       } catch (error) {
         return apiMessage(error);
       }

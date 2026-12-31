@@ -20,7 +20,7 @@ export function RespondForm({ code, hasPhone }: { code: string; hasPhone: boolea
           note: text(data, 'note') || null,
         });
         toast({ title: 'Answer sent', description: 'The requester examines it now.' });
-        router.push(`/referrals/${referral.id}`);
+        return () => router.push(`/referrals/${referral.id}`);
       } catch (error) {
         return apiMessage(error);
       }

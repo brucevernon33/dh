@@ -1,15 +1,18 @@
 'use client';
 
-import { type FormEvent, useRef, useState } from 'react';
+import { type FormEvent, useRef, useState, useTransition } from 'react';
 
 type Errors = Record<string, string | undefined>;
 
 type FormOptions = {
   /** Gives a message for each incorrect field. The key is the "name" of the control. */
   validate?: (data: FormData) => Errors;
-  /** Returns a message for the full form, or nothing after success. */
+  /**
+   * Returns a message for the full form, or nothing after success. To open a different page, it
+   * returns a function that does this. Then the form stays locked until that page is open.
+   */
   // biome-ignore lint/suspicious/noConfusingVoidType: a submit function can return nothing.
-  submit: (data: FormData) => Promise<string | undefined | void>;
+  submit: (data: FormData) => Promise<string | (() => void) | undefined | void>;
 };
 
 /** Submit state for one form: field errors, one form error, and protection against two clicks. */
@@ -17,11 +20,12 @@ export function useForm({ validate, submit }: FormOptions) {
   const [errors, setErrors] = useState<Errors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [leaving, startLeaving] = useTransition();
   const busy = useRef(false);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (busy.current) return;
+    if (busy.current || leaving) return;
     const form = event.currentTarget;
     const data = new FormData(form);
     const found = Object.fromEntries(
@@ -39,7 +43,9 @@ export function useForm({ validate, submit }: FormOptions) {
     busy.current = true;
     setPending(true);
     try {
-      setFormError((await submit(data)) ?? null);
+      const result = await submit(data);
+      if (typeof result === 'function') startLeaving(result);
+      else setFormError(result ?? null);
     } catch {
       setFormError('Something went wrong. Check your connection and try again.');
     } finally {
@@ -53,7 +59,7 @@ export function useForm({ validate, submit }: FormOptions) {
     formProps: { onSubmit, noValidate: true, method: 'post' as const },
     errors,
     formError,
-    pending,
+    pending: pending || leaving,
   };
 }
 

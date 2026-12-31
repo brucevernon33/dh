@@ -99,8 +99,10 @@ export function NeedForm({
       try {
         const saved = need ? await api.needs.update(need.id, input) : await api.needs.create(input);
         toast({ title: 'Draft saved', description: saved.data.title });
-        router.push(`/needs/${saved.data.id}`);
-        router.refresh();
+        return () => {
+          router.push(`/needs/${saved.data.id}`);
+          router.refresh();
+        };
       } catch (error) {
         return apiMessage(error);
       }

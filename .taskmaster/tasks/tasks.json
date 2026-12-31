@@ -1242,13 +1242,25 @@
         "priority": "low",
         "subtasks": [],
         "updatedAt": "2026-12-31T11:21:50.593Z"
+      },
+      {
+        "id": "41",
+        "title": "Correct the faults from the test with unusual input",
+        "description": "1: a second click during a slow page load makes a second organisation or need. 2: an opportunity with a last day of 90 days is refused. 3: the text of the finance role does not tell about the payments.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "high",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T11:44:18.779Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-31T11:21:50.594Z",
-      "taskCount": 40,
-      "completedCount": 37,
+      "lastModified": "2026-12-31T11:44:18.779Z",
+      "taskCount": 41,
+      "completedCount": 38,
       "tags": [
         "master"
       ]
