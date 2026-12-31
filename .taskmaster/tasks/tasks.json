@@ -1261,18 +1261,18 @@
         "description": "1: users in India see the last day of a need one day too late. 2: a second click on Set limits makes a second request, and the payment of the first one goes back. 3: 0.00 is refused as a limit and as a budget.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "high",
         "subtasks": [],
-        "updatedAt": "2026-12-31T12:11:05.231Z"
+        "updatedAt": "2026-12-31T12:24:59.964Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-31T12:11:05.232Z",
+      "lastModified": "2026-12-31T12:24:59.967Z",
       "taskCount": 42,
-      "completedCount": 38,
+      "completedCount": 39,
       "tags": [
         "master"
       ]

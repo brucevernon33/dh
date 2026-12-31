@@ -4,7 +4,7 @@ Last update: 2026-12-31
 
 ## Status
 
-Steps 1 to 12 and tasks 13.5 and 33 to 39 are merged into `main` (PR 17, 2026-12-31). The CI run of `main` passed.
+Steps 1 to 12 and tasks 13.5 and 33 to 41 are merged into `main` (PR 18, 2026-12-31). Task 42 is in PR 19, which waits for a merge.
 The remaining tasks 13.6 and 17 need keys and answers from the user.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
@@ -24,17 +24,17 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 - 33 prepares the live start: `docker/setup-production.sh` makes `.env.production`, `check-keys.js` tests the keys, and `LEGAL_*` completes the legal pages. `docs/DEPLOY.md` has the steps.
-- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-bc99d6e4f189-amd64.tar`. It has all merged tasks. The file with `dc7d5227f0a8` is older.
+- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-f0e129ef8337-amd64.tar`. It has all merged tasks, but not 42. The files with `bc99d6e4f189` and `dc7d5227f0a8` are older.
 - The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with the older archive in an empty Docker.
 - 13.5: a reward for success without a result goes back to the requester 80 days after the acceptance (user decision, 2026-12-29). Emails go out after 60 and 75 days. `docs/architecture/step-3-money.md` has the rules.
-- On 2026-12-31, `deploy.sh` started this archive in an empty Docker with a test mail server. All services were healthy, and sign-up, email confirmation and sign-in passed. An update and the first superadmin had a test only with an older archive.
+- On 2026-12-31, `deploy.sh` started this archive in an empty Docker with a test mail server. All services were healthy, and sign-up, email confirmation and sign-in passed. Later that day, `dh-f0e129ef8337` passed an update from `bc99d6e4f189` (old account, backups, first superadmin) and a new installation.
 - The disk of the Codespace is almost full. Build the archive in a `docker:dind` container with its data below `/tmp`: set `DOCKER_HOST`, and give an output folder to `make-release.sh`.
 - The seed permits only the countries IN and US at sign-up.
 - 35, 2026-12-31: `apps/web/src/lib/payment-page.ts` keeps the test payment page on the present address. Before, a browser on the forwarded Codespace address could not pay. `/opportunities/new` now shows the need for a plan first.
 - A reward between two accounts of one network waits in `/admin/rewards` (`app.hold_linked_reward`). This is a rule, not a fault.
 - 36, 2026-12-31: the owner and the finance member see the payments and the invoices of the organisation on `/organisations/:id/payments`. Migration 0037 adds `app.organisation_payments`, which examines the role. `dh` and `dh_demo` have it. All checks passed, with all 29 browser tests (one corrected and run again).
 - `/prices` gave 500 on 2026-12-31 because the API was off after the Codespace stopped (`NETWORK_ERROR` in the web log). With the API on, the page operates. Start all three services, not only the web.
-- 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. 38: a second test operated the functions that no browser test uses (drafts, refusals, sessions, password, passkey, backup codes, organisation approval, payout and administrator actions). No fault. 39: the browser tests now also operate the country status, country shares, partner webhooks and test persons, a refused agent order, a request for erasure, and a price approval by a second person. Each button of a list now has a full name for a screen reader (`triggerLabel` in `confirm-dialog.tsx`). The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place. Later on 2026-12-31, a third test as a user on `dh_demo` passed with mouse and keyboard only (44 steps): account, need, opportunity, organisation with approval and payment, and a phone-size screen. 40: it found two incorrect texts, and both are corrected. A refused or expired referral now shows `No protection` (`isProtected` in `lib/text.ts`), and the need page tells when a requester sees the name. 41: a test with unusual input found three faults, and all are corrected. A second click during a slow page load made a second organisation or need. Now a `submit` of `useForm` returns a function that opens the next page, and the form stays locked until then. A last day of 90 days is now possible for an opportunity. The text of the finance role tells about the payments. PR 18 has 40 and 41. The release archive does not have them. The test accounts start with `walk-`. An organisation cannot earn rewards. The user must decide.
+- 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. 38: a second test operated the functions that no browser test uses (drafts, refusals, sessions, password, passkey, backup codes, organisation approval, payout and administrator actions). No fault. 39: the browser tests now also operate the country status, country shares, partner webhooks and test persons, a refused agent order, a request for erasure, and a price approval by a second person. Each button of a list now has a full name for a screen reader (`triggerLabel` in `confirm-dialog.tsx`). The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place. Later on 2026-12-31, a third test as a user on `dh_demo` passed with mouse and keyboard only (44 steps): account, need, opportunity, organisation with approval and payment, and a phone-size screen. 40: it found two incorrect texts, and both are corrected. A refused or expired referral now shows `No protection` (`isProtected` in `lib/text.ts`), and the need page tells when a requester sees the name. 41: a test with unusual input found three faults, and all are corrected. A second click during a slow page load made a second organisation or need. Now a `submit` of `useForm` returns a function that opens the next page, and the form stays locked until then. A last day of 90 days is now possible for an opportunity. The text of the finance role tells about the payments. 42: the last day of a need or an opportunity ends in UTC, and `formatLastDay` shows the same day in each zone (India saw one day too many). `leaveTo` in `lib/payment-page.ts` keeps a form locked while a payment page opens. `0.00` is the same as `0` for a limit and a budget. The test accounts start with `walk-`. An organisation cannot earn rewards. The user must decide.
 
 ## Next steps
 
@@ -67,13 +67,27 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-31T11:26Z, event Stop
+- Saved: 2026-12-31T12:21Z, event Stop
 - Continue the session: `claude --resume cdd56c1c-8b70-4933-85b5-e549de87bb7b`
-- Tasks: 37 of 40 done. In progress:
+- Tasks: 38 of 42 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.6 Test with the true test accounts (pending)
   - 40 Correct the protection text of a refused referral
-- Code graph: updated
+  - 42 Correct the last day and the payment form of an agent
+- Code graph: the update failed. Run `code-review-graph build`
 - claude-mem: the worker operates
-- Files that changed after the last handover text: 0
+- Files that changed after the last handover text: 18
+  - `apps/web/src/app/(account)/agents/[id]/agent-actions.tsx`
+  - `apps/web/src/app/(account)/needs/[id]/page.tsx`
+  - `apps/web/src/app/(account)/opportunities/[id]/page.tsx`
+  - `apps/web/src/app/(account)/opportunities/new/new-form.tsx`
+  - `apps/web/src/app/(account)/organisations/member-actions.tsx`
+  - `apps/web/src/app/(account)/r/[code]/page.tsx`
+  - `apps/web/src/app/(public)/consent/opportunity/[token]/page.tsx`
+  - `apps/web/src/components/form-dialog.tsx`
+  - `apps/web/src/components/need-list.tsx`
+  - `apps/web/src/components/opportunity-list.tsx`
+  - `apps/web/src/lib/money.ts`
+  - `apps/web/src/lib/payment-page.ts`
+  - and 6 more
 <!-- auto:end -->
