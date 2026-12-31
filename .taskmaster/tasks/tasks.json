@@ -1266,13 +1266,25 @@
         "priority": "high",
         "subtasks": [],
         "updatedAt": "2026-12-31T12:24:59.964Z"
+      },
+      {
+        "id": "43",
+        "title": "Add tests for the last day and the spending limits",
+        "description": "A browser test for a second click on Set limits during a slow payment page, and a unit test for the last day of an opportunity.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T13:40:13.137Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-31T12:24:59.967Z",
-      "taskCount": 42,
-      "completedCount": 39,
+      "lastModified": "2026-12-31T13:40:13.137Z",
+      "taskCount": 43,
+      "completedCount": 40,
       "tags": [
         "master"
       ]

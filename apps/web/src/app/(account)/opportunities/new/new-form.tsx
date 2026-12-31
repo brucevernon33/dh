@@ -4,21 +4,8 @@ import { Button, Checkbox, Field, Input, Notice, Textarea, useToast } from '@dh/
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, apiMessage } from '@/lib/browser-api';
+import { endOf, lastDayError } from '@/lib/last-day';
 import { emailError, text, useForm } from '@/lib/use-form';
-
-const DAY = 86_400_000;
-const MAX_DAYS = 90;
-/** The day ends in UTC, the same as for a need. Each person then sees the same last day. */
-const endOf = (day: string) => new Date(`${day}T23:59:59.000Z`);
-/** The calendar day of the person, as the date control gives it. */
-const localDay = (days: number) => new Date(Date.now() + days * DAY).toLocaleDateString('sv');
-/** The API has the same limit. This check gives the message at the field. */
-function dayError(day: string): string | undefined {
-  if (!day) return 'Select the last day.';
-  return endOf(day).getTime() > Date.now() && day <= localDay(MAX_DAYS)
-    ? undefined
-    : `Select a day in the next ${MAX_DAYS} days.`;
-}
 
 export function NewOpportunityForm() {
   const router = useRouter();
@@ -29,7 +16,7 @@ export function NewOpportunityForm() {
       title: text(data, 'title').length < 5 ? 'Use 5 to 120 characters.' : undefined,
       description: text(data, 'description').length < 10 ? 'Use 10 to 5000 characters.' : undefined,
       category: text(data, 'category').length < 2 ? 'Use 2 to 60 characters.' : undefined,
-      endsOn: dayError(text(data, 'endsOn')),
+      endsOn: lastDayError(text(data, 'endsOn')),
       name: hasPerson && !text(data, 'name') ? 'Enter the name.' : undefined,
       email: hasPerson ? emailError(text(data, 'email')) : undefined,
       permission:
