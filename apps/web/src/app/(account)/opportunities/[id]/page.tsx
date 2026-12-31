@@ -107,6 +107,7 @@ export default async function OpportunityPage({ params }: PageProps<'/opportunit
                       <AnswerRequest
                         id={item.id}
                         requestId={request.id}
+                        need={request.needTitle ?? 'a need that you cannot see'}
                         namesPerson={item.namesPerson}
                       />
                     ) : null}

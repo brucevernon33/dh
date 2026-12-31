@@ -115,6 +115,7 @@ export function StopItem({
   return (
     <ConfirmDialog
       trigger="Stop"
+      triggerLabel={`Stop ${name}`}
       triggerVariant="outline"
       title={`Stop ${name}`}
       description={

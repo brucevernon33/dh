@@ -16,6 +16,8 @@ import { useForm } from '@/lib/use-form';
 
 type ConfirmDialogProps = {
   trigger: string;
+  /** The full name of the button, if a list has the same button for each item. */
+  triggerLabel?: string;
   triggerVariant?: ButtonProps['variant'];
   title: string;
   description: ReactNode;
@@ -31,13 +33,19 @@ type ConfirmDialogProps = {
 /** Explains the result of an action before it occurs. */
 export function ConfirmDialog({
   trigger,
+  triggerLabel,
   triggerVariant = 'primary',
   ...content
 }: ConfirmDialogProps) {
   const [open, setOpen] = useState(false);
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <Button variant={triggerVariant} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <Button
+        variant={triggerVariant}
+        aria-haspopup="dialog"
+        aria-label={triggerLabel}
+        onClick={() => setOpen(true)}
+      >
         {trigger}
       </Button>
       <DialogContent title={content.title} description={content.description}>
@@ -55,7 +63,9 @@ function ConfirmForm({
   done,
   action,
   onDone,
-}: Omit<ConfirmDialogProps, 'trigger' | 'title' | 'description'> & { onDone: () => void }) {
+}: Omit<ConfirmDialogProps, 'trigger' | 'triggerLabel' | 'title' | 'description'> & {
+  onDone: () => void;
+}) {
   const router = useRouter();
   const toast = useToast();
   const { formProps, errors, formError, pending } = useForm({

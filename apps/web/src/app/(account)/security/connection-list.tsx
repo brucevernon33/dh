@@ -33,6 +33,7 @@ export function ConnectionList({ connections, timeZone }: ConnectionListProps) {
           </div>
           <ConfirmDialog
             trigger="Remove"
+            triggerLabel={`Remove ${clientName}`}
             triggerVariant="outline"
             title={`Remove ${clientName}`}
             description="The application loses access immediately. Your needs and referrals stay."

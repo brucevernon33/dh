@@ -70,6 +70,7 @@ export function RemovalActions({
       {canDelete && erasureReason && !isErasureApproved && !requestedByMe ? (
         <ConfirmDialog
           trigger="Approve erasure"
+          triggerLabel={`Approve erasure of ${name}`}
           triggerVariant="danger"
           title={`Erase ${name}`}
           description="The platform removes the text and the personal data. The money records and the audit log stay."

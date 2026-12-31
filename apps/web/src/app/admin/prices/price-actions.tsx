@@ -97,6 +97,7 @@ export function PriceActions({
       {canApprove ? (
         <ConfirmDialog
           trigger="Approve"
+          triggerLabel={`Approve ${name}`}
           title={`Approve ${name}`}
           description="New plans and renewals use this price from its start. A paid year keeps its price."
           confirm="Approve price"

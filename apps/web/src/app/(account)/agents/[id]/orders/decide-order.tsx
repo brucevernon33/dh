@@ -8,6 +8,7 @@ export function DecideOrder({ id, title, price }: { id: string; title: string; p
     <div className="flex flex-wrap gap-2">
       <ConfirmDialog
         trigger="Approve order"
+        triggerLabel={`Approve order ${title}`}
         title={`Approve ${title}`}
         description={`The seller starts now. We pay ${price} from your total only if the result passes.`}
         confirm="Approve"
@@ -17,6 +18,7 @@ export function DecideOrder({ id, title, price }: { id: string; title: string; p
       />
       <ConfirmDialog
         trigger="Refuse order"
+        triggerLabel={`Refuse order ${title}`}
         triggerVariant="outline"
         title={`Refuse ${title}`}
         description="The order ends. The agent can use the money for a different order."

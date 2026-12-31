@@ -155,6 +155,17 @@ test('an agent sells, a second agent buys, and an administrator stops the seller
     }).toPass({ timeout: 20_000 });
     await examine(page, `${buyerPath}/orders`);
     await examine(page, `${buyerPath}/calls`);
+
+    // The owner refuses a second order, and pays nothing for it.
+    await ask('place_order', {
+      offerId: offer.id,
+      input: { text: 'A different text' },
+      requestKey: 'request-2',
+    });
+    await open(page, `${buyerPath}/orders`);
+    await page.getByRole('button', { name: 'Refuse order' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Refuse' }).click();
+    await expect(page.getByText('The owner refused the order.')).toBeVisible();
     await open(page, buyerPath);
     await expect(page.getByText('₹100 of ₹500 spent')).toBeVisible();
     await examine(page, buyerPath);
