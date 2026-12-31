@@ -3,7 +3,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Facts, PageHead, Panel, Section } from '@/components/page-head';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
-import { formatDate, needTypeNames, placeText } from '@/lib/text';
+import { formatLastDay, needTypeNames, placeText } from '@/lib/text';
 import { RespondForm } from './respond-form';
 
 export const metadata: Metadata = {
@@ -25,7 +25,7 @@ export default async function LinkPage({ params }: PageProps<'/r/[code]'>) {
             ['Requester', need.requesterName],
             ['Type', `${needTypeNames[need.type]}, ${need.category}`],
             ['Place', placeText(need)],
-            ['Last day', formatDate(need.endsAt)],
+            ['Last day', formatLastDay(need.endsAt)],
           ]}
         />
         <Section

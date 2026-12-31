@@ -157,8 +157,9 @@ export async function create(
     endsAt: input.endsAt,
   };
   const days = (input.endsAt.getTime() - Date.now()) / DAY;
-  // The opportunity is open until the end of the last day. Thus, day 90 ends before 91 times 24 hours.
-  if (!(days > 0 && days < MAX_DAYS + 1)) {
+  // The last day ends in UTC. In Asia, a day starts earlier than in UTC. Thus, the end of day 90 can
+  // be almost 92 times 24 hours from now.
+  if (!(days > 0 && days < MAX_DAYS + 2)) {
     throw new ValidationError(`The last day must be in the next ${MAX_DAYS} days.`);
   }
   let person: { name: string; email: string } | null = null;

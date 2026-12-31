@@ -25,6 +25,9 @@ export function parseMoney(value: string, currency: string): number | null {
   return Number.isSafeInteger(minor) && minor > 0 ? minor : null;
 }
 
+/** `parseMoney` refuses zero, because a price cannot be zero. Some limits can. */
+export const isZeroAmount = (value: string): boolean => /^0+(\.0*)?$/.test(value.trim());
+
 /** The text of an amount for a form control. */
 export const feeInput = (minor: number | null, currency: string): string =>
   minor === null ? '' : (minor / 10 ** digits(currency)).toFixed(digits(currency));

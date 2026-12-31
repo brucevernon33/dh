@@ -7,7 +7,7 @@ import { ConfirmDialog } from '@/components/confirm-dialog';
 import { FormDialog } from '@/components/form-dialog';
 import { FormProblem } from '@/components/reason-dialog';
 import { api } from '@/lib/browser-api';
-import { feeInput, parseMoney } from '@/lib/money';
+import { feeInput, isZeroAmount, parseMoney } from '@/lib/money';
 import { memberRoleNames } from '@/lib/text';
 import { text } from '@/lib/use-form';
 
@@ -134,8 +134,9 @@ export function SetBudget({
       done="Budget saved"
       action={(data) => {
         const value = text(data, 'budget').trim();
-        const amount = /^0*$/.test(value) ? null : parseMoney(value, currency);
-        if (amount === null && !/^0*$/.test(value)) {
+        const isZero = value === '' || isZeroAmount(value);
+        const amount = isZero ? null : parseMoney(value, currency);
+        if (amount === null && !isZero) {
           throw new FormProblem('Write the budget as a number.');
         }
         return api.organisations.setBudget(organisationId, member.id, amount);

@@ -445,6 +445,8 @@ function format(iso: string, kind: 'date' | 'time', zone: string): string {
 /** A value without a time, for example "2026-12-28", is the same day in each zone. */
 export const formatDate = (iso: string, zone = requestZone().value) =>
   format(iso, 'date', iso.length === 10 ? 'UTC' : zone);
+/** The last day of a need or an opportunity ends in UTC. Thus, it is the same day in each zone. */
+export const formatLastDay = (iso: string) => formatDate(iso.slice(0, 10));
 /** The text contains the name of the zone. */
 export const formatTime = (iso: string, zone = requestZone().value) => format(iso, 'time', zone);
 

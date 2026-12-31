@@ -8,13 +8,16 @@ import { emailError, text, useForm } from '@/lib/use-form';
 
 const DAY = 86_400_000;
 const MAX_DAYS = 90;
-const endOf = (day: string) => new Date(`${day}T23:59:59`);
+/** The day ends in UTC, the same as for a need. Each person then sees the same last day. */
+const endOf = (day: string) => new Date(`${day}T23:59:59.000Z`);
+/** The calendar day of the person, as the date control gives it. */
+const localDay = (days: number) => new Date(Date.now() + days * DAY).toLocaleDateString('sv');
 /** The API has the same limit. This check gives the message at the field. */
 function dayError(day: string): string | undefined {
   if (!day) return 'Select the last day.';
-  const last = new Date(Date.now() + MAX_DAYS * DAY).setHours(23, 59, 59, 999);
-  const end = endOf(day).getTime();
-  return end > Date.now() && end <= last ? undefined : `Select a day in the next ${MAX_DAYS} days.`;
+  return endOf(day).getTime() > Date.now() && day <= localDay(MAX_DAYS)
+    ? undefined
+    : `Select a day in the next ${MAX_DAYS} days.`;
 }
 
 export function NewOpportunityForm() {

@@ -11,8 +11,7 @@ type FormOptions = {
    * Returns a message for the full form, or nothing after success. To open a different page, it
    * returns a function that does this. Then the form stays locked until that page is open.
    */
-  // biome-ignore lint/suspicious/noConfusingVoidType: a submit function can return nothing.
-  submit: (data: FormData) => Promise<string | (() => void) | undefined | void>;
+  submit: (data: FormData) => Promise<string | (() => void | Promise<void>) | undefined | void>;
 };
 
 /** Submit state for one form: field errors, one form error, and protection against two clicks. */
