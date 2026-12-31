@@ -2,7 +2,7 @@ import type { Opportunity } from '@dh/api/client';
 import { Badge } from '@dh/ui';
 import Link from 'next/link';
 import { NavLink } from '@/components/nav-link';
-import { countryName, formatDate, opportunityStatusNames } from '@/lib/text';
+import { countryName, formatLastDay, opportunityStatusNames } from '@/lib/text';
 
 export const opportunityTone = { waiting: 'warn', public: 'ok', stopped: 'neutral' } as const;
 
@@ -35,7 +35,7 @@ export function OpportunityList({
             </Link>
             <p className="text-muted">
               {item.category}, {item.city ? `${item.city}, ` : ''}
-              {countryName(item.countryCode)}. Last day {formatDate(item.endsAt)}
+              {countryName(item.countryCode)}. Last day {formatLastDay(item.endsAt)}
             </p>
           </div>
           {showStatus ? (

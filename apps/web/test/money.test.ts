@@ -4,6 +4,7 @@ import {
   feeInput,
   formatMoney,
   formatPercent,
+  isZeroAmount,
   parseMoney,
   parsePercent,
   rewardText,
@@ -59,4 +60,9 @@ test('changes a percent value into basis points and back', () => {
   for (const value of ['', '-1', '10.555', '10%', '1e2']) expect(parsePercent(value)).toBeNull();
   expect(formatPercent(1050)).toBe('10.5%');
   expect(formatPercent(0)).toBe('0%');
+});
+
+test('recognizes zero with and without decimal digits', () => {
+  for (const value of ['0', '0.00', ' 0. ', '00']) expect(isZeroAmount(value)).toBe(true);
+  for (const value of ['', '0.01', '-0', '0,00', 'zero']) expect(isZeroAmount(value)).toBe(false);
 });

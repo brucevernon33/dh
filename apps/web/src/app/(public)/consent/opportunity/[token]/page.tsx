@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { AuthFrame } from '@/components/auth-frame';
 import { orNotFound, serverApi } from '@/lib/api';
-import { formatDate } from '@/lib/text';
+import { formatLastDay } from '@/lib/text';
 import { ConsentPanel } from '../../[token]/consent-panel';
 
 export const metadata: Metadata = {
@@ -21,7 +21,7 @@ export default async function OpportunityConsentPage({
       intro={`${view.authorName} wants to recommend you with this text.`}
     >
       <p className="mb-6 whitespace-pre-line [overflow-wrap:anywhere]">{view.description}</p>
-      <ConsentPanel token={token} initial={view} lastDay={formatDate(view.endsAt)} />
+      <ConsentPanel token={token} initial={view} lastDay={formatLastDay(view.endsAt)} />
     </AuthFrame>
   );
 }

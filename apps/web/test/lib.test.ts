@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { canChangeUser, canRevoke, grantableRoles, hasIn } from '@/lib/access';
 import { safeNextPath, withNext } from '@/lib/next-path';
 import { contentSecurityPolicy } from '@/lib/policy';
-import { deviceName, isProtected } from '@/lib/text';
+import { deviceName, formatLastDay, isProtected, setRequestZone } from '@/lib/text';
 
 describe('safeNextPath', () => {
   test.each(['/security', '/admin/users?query=a&status=active', '/organisations/1#top'])(
@@ -106,4 +106,11 @@ describe('isProtected', () => {
     expect(isProtected({ status: 'expired', consentedAt })).toBe(false);
     expect(isProtected({ status: 'expired', consentedAt: null })).toBe(false);
   });
+});
+
+test('the last day is the same day in each time zone', () => {
+  for (const zone of ['Asia/Kolkata', 'America/Los_Angeles', 'UTC']) {
+    setRequestZone(zone);
+    expect(formatLastDay('2027-01-30T23:59:59.000Z')).toBe('30 Jan 2027');
+  }
 });

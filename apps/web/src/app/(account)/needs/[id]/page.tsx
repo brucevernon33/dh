@@ -10,7 +10,7 @@ import { hasIn } from '@/lib/access';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { rewardText } from '@/lib/money';
 import {
-  formatDate,
+  formatLastDay,
   needStatusNames,
   needTypeNames,
   placeText,
@@ -114,7 +114,7 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
             ],
             ['Type', `${needTypeNames[need.type]}, ${need.category}`],
             ['Place', placeText(need)],
-            ['Last day', formatDate(need.endsAt)],
+            ['Last day', formatLastDay(need.endsAt)],
             ['Protection period', `${need.protectionDays} days for the first referrer`],
           ]}
         />

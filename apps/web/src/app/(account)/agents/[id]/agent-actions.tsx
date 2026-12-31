@@ -8,8 +8,8 @@ import { FormDialog } from '@/components/form-dialog';
 import { FormProblem } from '@/components/reason-dialog';
 import { SecretDialog } from '@/components/secret-dialog';
 import { api, apiMessage } from '@/lib/browser-api';
-import { parseMoney } from '@/lib/money';
-import { paymentPage } from '@/lib/payment-page';
+import { isZeroAmount, parseMoney } from '@/lib/money';
+import { leaveTo, paymentPage } from '@/lib/payment-page';
 import { checkKindNames } from '@/lib/text';
 import { text } from '@/lib/use-form';
 
@@ -134,7 +134,7 @@ function amountOf(
   canBeZero = false,
 ) {
   const value = text(data, name);
-  const amount = canBeZero && /^0+$/.test(value) ? 0 : parseMoney(value, currency);
+  const amount = canBeZero && isZeroAmount(value) ? 0 : parseMoney(value, currency);
   if (amount === null) throw new FormProblem(`Write "${label}" as a number.`);
   return amount;
 }
@@ -159,7 +159,7 @@ export function StartRule({ agentId, currency }: { agentId: string; currency: st
           // One hour less, because the clock of this computer can be different.
           endsAt: new Date(Date.now() + Number(text(data, 'days')) * DAY - DAY / 24).toISOString(),
         });
-        window.location.assign(paymentPage(checkout.data.url));
+        return leaveTo(paymentPage(checkout.data.url));
       }}
     >
       <Field label="Categories" hint="Put a comma between two categories.">

@@ -17,7 +17,7 @@ type FormDialogProps = {
   done?: string;
   children: ReactNode;
   onOpen?: () => void;
-  /** Throw a `FormProblem` to show a message. */
+  /** Throw a `FormProblem` to show a message. Return `leaveTo()` to open a payment page. */
   action: (data: FormData) => Promise<unknown>;
 };
 
@@ -54,11 +54,13 @@ function DialogForm({
   const toast = useToast();
   const { formProps, formError, pending } = useForm({
     submit: async (data) => {
+      let result: unknown;
       try {
-        await action(data);
+        result = await action(data);
       } catch (error) {
         return error instanceof FormProblem ? error.message : apiMessage(error);
       }
+      if (typeof result === 'function') return result as () => Promise<void>;
       if (!done) return;
       toast({ title: done });
       onDone();

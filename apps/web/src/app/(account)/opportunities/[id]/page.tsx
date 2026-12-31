@@ -7,7 +7,7 @@ import { BackLink, Facts, PageHead, Panel } from '@/components/page-head';
 import { ReportButton } from '@/components/report-button';
 import { hasIn } from '@/lib/access';
 import { orNotFound, requireMe, serverApi } from '@/lib/api';
-import { countryName, formatDate, opportunityStatusNames } from '@/lib/text';
+import { countryName, formatLastDay, opportunityStatusNames } from '@/lib/text';
 import { AnswerRequest, AskForOpportunity, StopOpportunity } from './opportunity-actions';
 
 export const metadata: Metadata = { title: 'Opportunity' };
@@ -78,7 +78,7 @@ export default async function OpportunityPage({ params }: PageProps<'/opportunit
                 ? 'About one person. You get the contact data after the person agrees to your need.'
                 : 'Not about one person',
             ],
-            ['Last day', formatDate(item.endsAt)],
+            ['Last day', formatLastDay(item.endsAt)],
           ]}
         />
       </Panel>

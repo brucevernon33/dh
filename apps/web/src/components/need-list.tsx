@@ -3,7 +3,7 @@ import { Badge } from '@dh/ui';
 import Link from 'next/link';
 import { rewardText } from '@/lib/money';
 import {
-  formatDate,
+  formatLastDay,
   needStatusNames,
   needTypeNames,
   placeText,
@@ -37,7 +37,7 @@ export function NeedList({ needs, showStatus = false }: { needs: Need[]; showSta
                 {need.title}
               </span>
               <span className="mt-1 block text-muted [overflow-wrap:anywhere]">
-                {needTypeNames[need.type]}, {placeText(need)}, until {formatDate(need.endsAt)}.{' '}
+                {needTypeNames[need.type]}, {placeText(need)}, until {formatLastDay(need.endsAt)}.{' '}
                 {need.requesterName} ({scoreText(need.requester.score)})
               </span>
             </span>
