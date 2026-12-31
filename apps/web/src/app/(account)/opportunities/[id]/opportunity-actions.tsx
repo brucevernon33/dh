@@ -77,14 +77,19 @@ export function AskForOpportunity({
   );
 }
 
-type AnswerProps = { id: string; requestId: string; namesPerson: boolean };
+type AnswerProps = { id: string; requestId: string; need: string; namesPerson: boolean };
 
 export function AnswerRequest(props: AnswerProps) {
   const [open, setOpen] = useState(false);
   return (
     <div className="flex flex-wrap gap-2">
       <Dialog open={open} onOpenChange={setOpen}>
-        <Button size="sm" aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <Button
+          size="sm"
+          aria-haspopup="dialog"
+          aria-label={`Accept the request for ${props.need}`}
+          onClick={() => setOpen(true)}
+        >
           Accept
         </Button>
         <DialogContent
@@ -96,6 +101,7 @@ export function AnswerRequest(props: AnswerProps) {
       </Dialog>
       <ConfirmDialog
         trigger="Refuse"
+        triggerLabel={`Refuse the request for ${props.need}`}
         triggerVariant="outline"
         title="Refuse this request"
         description="The requester gets a message. You cannot change this decision."

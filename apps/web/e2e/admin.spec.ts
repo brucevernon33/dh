@@ -8,6 +8,7 @@ import {
   emailLink,
   examine,
   fillSignIn,
+  grantRole,
   join,
   newPerson,
   open,
@@ -20,7 +21,7 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   browser,
   page,
 }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
   const admin = newPerson('Ada Admin');
   const target = newPerson('Oscar Target');
   const other = await (await browser.newContext()).newPage();
@@ -138,6 +139,9 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await open(page, '/admin/prices');
   await page.getByRole('button', { name: 'Propose a price' }).click();
   await page.getByLabel('Price for one year, without tax').fill('12');
+  // The new price starts later. Thus, the other tests keep the present price.
+  const start = new Date(Date.now() + 300 * 86_400_000).toISOString().slice(0, 10);
+  await page.getByLabel('Start date').fill(start);
   await page.getByLabel('Reason').fill('A higher price');
   await page.getByRole('button', { name: 'Save proposal' }).click();
   await expect(page.getByText('Write the tax and the commission as numbers')).toBeVisible();
@@ -146,6 +150,17 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await page.getByRole('button', { name: 'Save proposal' }).click();
   await expect(page.getByText('Waits for approval')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  const second = await (await browser.newContext()).newPage();
+  const secondPerson = newPerson('Sia Second');
+  await join(second, secondPerson);
+  await grantRole(second, 'country_superadmin');
+  await setUpAuthenticator(second, secondPerson);
+  await open(second, '/admin/prices');
+  await second.getByRole('button', { name: /^Approve India/ }).click();
+  await second.getByRole('button', { name: 'Approve price' }).click();
+  await expect(second.getByText('Waits for approval')).toHaveCount(0);
+  await second.context().close();
+  await open(page, '/admin/prices');
   await page.getByRole('button', { name: 'Price levels of India' }).click();
   await page.getByRole('textbox', { name: 'Levels' }).fill('1000: 20\n10000: 30');
   await page.getByLabel('Reason').fill('The first levels');
@@ -160,6 +175,30 @@ test('the first superadmin needs a strong sign-in, and can suspend a user', asyn
   await expect(page.getByText('The settings are saved').first()).toBeVisible();
   await open(author, '/plan');
   await expect(author.getByText('We give the money back in the first 14 days.')).toBeVisible();
+
+  await open(page, '/admin/country-shares');
+  await page.getByRole('button', { name: 'Set a share' }).click();
+  await page.getByLabel('Country of the requester').selectOption('IN');
+  await page.getByLabel('Country of the referrer').selectOption('US');
+  await page.getByLabel('Share of the requester country (%)').fill('70');
+  await page.getByLabel('Reason').fill('The written contract');
+  await page.getByRole('button', { name: 'Save share' }).click();
+  await expect(page.getByRole('cell', { name: '70%' })).toBeVisible();
+
+  // A stopped country does not accept new accounts.
+  await open(page, '/admin/countries');
+  for (const [status, isOpen] of [
+    ['stopped', false],
+    ['active', true],
+  ] as const) {
+    await page.getByRole('button', { name: 'Change status of United States' }).click();
+    await page.getByLabel('New status').selectOption(status);
+    await page.getByLabel('Reason').fill('A test of the status');
+    await page.getByRole('dialog').getByRole('button', { name: 'Change status' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await open(other, '/sign-up');
+    await expect(other.getByRole('option', { name: 'United States' })).toHaveCount(isOpen ? 1 : 0);
+  }
   await open(page, '/admin/payouts');
   await expect(page.getByRole('heading', { name: 'Payouts', exact: true })).toBeVisible();
 

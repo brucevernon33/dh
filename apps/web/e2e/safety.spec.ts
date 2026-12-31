@@ -110,6 +110,16 @@ test('reports, appeals and privacy requests operate', async ({ browser, page }) 
   await second.getByLabel('I examined the item.').check();
   await second.getByRole('dialog').getByRole('button', { name: 'Approve erasure' }).click();
   await expect(second.getByText('Privacy request. Approved.')).toBeVisible();
+
+  // A person cannot approve the erasure that they asked for.
+  await open(second, needPath);
+  await second.getByRole('button', { name: 'Delete this need' }).click();
+  await decide(second, 'Delete item', 'The author asked for it.');
+  await open(second, '/admin/removals?kind=deleted');
+  await second.getByRole('button', { name: `Ask for erasure of ${title}` }).click();
+  await decide(second, 'Ask for erasure', 'The text is illegal.');
+  await expect(second.getByText('Waits for a second superadmin')).toBeVisible();
+  await expect(second.getByRole('button', { name: 'Approve erasure' })).toHaveCount(0);
 });
 
 test('a sign-up through a VPN waits for a manual check', async ({ browser, page }) => {
@@ -150,7 +160,7 @@ test('a sign-up through a VPN waits for a manual check', async ({ browser, page 
   await page.getByRole('button', { name: 'Remove the exception: The office in Pune' }).click();
   await expect(page.getByText('No exceptions')).toBeVisible();
   await open(page, '/admin/rewards');
-  await expect(page.getByRole('heading', { name: 'Rewards on hold' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Rewards on hold', exact: true })).toBeVisible();
   expect((await (await apiOf(page)).admin.rewards.held()).data).toEqual(expect.any(Array));
 });
 

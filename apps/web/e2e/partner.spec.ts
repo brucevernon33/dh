@@ -1,6 +1,14 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { examine, grantRole, join, newPerson, open, setUpAuthenticator } from './helpers';
+import {
+  examine,
+  fillSignIn,
+  grantRole,
+  join,
+  newPerson,
+  open,
+  setUpAuthenticator,
+} from './helpers';
 import { APP_URL } from './settings';
 
 const BACK = 'http://localhost:4299/back';
@@ -53,6 +61,40 @@ test('a partner connects an application, and the person removes it', async ({ br
   await boss.getByRole('button', { name: 'Approve', exact: true }).click();
   await expect(boss.getByRole('button', { name: 'Approve application' })).toHaveCount(0);
   await examine(boss, '/admin/partners');
+
+  await open(page, partnerPath);
+  await page.getByRole('button', { name: 'Add webhook' }).click();
+  await dialog.getByLabel('Address').fill('https://hooks.example.com/dh');
+  await dialog.getByRole('button', { name: 'Add webhook' }).click();
+  await expect(dialog.locator('code')).toContainText('whsec_');
+  await dialog.getByRole('button', { name: 'I copied the values' }).click();
+  await page.getByRole('button', { name: 'Stop https://hooks.example.com/dh' }).click();
+  await page.getByRole('button', { name: 'Stop webhook' }).click();
+  await expect(page.getByText('Stopped', { exact: true })).toBeVisible();
+
+  // Test access has its own people.
+  await open(page, '/partner/new');
+  await page.getByLabel('Name of the product').fill('Trial Desk');
+  await page.getByLabel('Website').fill('https://trial.example.com');
+  await page.getByRole('button', { name: 'Send request' }).click();
+  await expect(page.getByRole('heading', { name: 'Trial Desk' })).toBeVisible();
+  const trialPath = new URL(page.url()).pathname;
+  await open(boss, '/admin/partners?status=waiting');
+  await boss.getByRole('button', { name: 'Approve Trial Desk' }).click();
+  await boss.getByLabel('Reason').fill('We examined the company.');
+  await boss.getByRole('button', { name: 'Approve partner' }).click();
+  await expect(boss.getByRole('dialog')).toHaveCount(0);
+  await open(page, trialPath);
+  await page.getByRole('button', { name: 'Add test person' }).click();
+  await dialog.getByRole('button', { name: 'Add test person' }).click();
+  await expect(dialog.locator('code').first()).toContainText('@');
+  const [email = '', password = ''] = await dialog.locator('code').allInnerTexts();
+  await dialog.getByRole('button', { name: 'I copied the values' }).click();
+  const trial = await (await browser.newContext()).newPage();
+  await open(trial, '/sign-in');
+  await fillSignIn(trial, email, password);
+  await trial.waitForURL('**/home');
+  await trial.context().close();
 
   // The partner reports a payment that the platform does not have.
   await open(page, partnerPath);
@@ -125,7 +167,7 @@ test('a partner connects an application, and the person removes it', async ({ br
 
   await open(visitor, '/security');
   await expect(visitor.getByText('Jobs agent by Jobs Desk')).toBeVisible();
-  await visitor.getByRole('button', { name: 'Remove', exact: true }).click();
+  await visitor.getByRole('button', { name: 'Remove Jobs agent' }).click();
   await visitor.getByRole('button', { name: 'Remove application' }).click();
   await expect(visitor.getByText('No application can act for you.')).toBeVisible();
   expect(await read()).toBe(401);

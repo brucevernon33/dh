@@ -14,6 +14,7 @@ export function CancelBid({ id, time }: { id: string; time: string }) {
   return (
     <ConfirmDialog
       trigger="Cancel bid"
+      triggerLabel={`Cancel bid for ${time}`}
       triggerVariant="quiet"
       title={`Cancel the bid for ${time}`}
       description="You can make a new bid until the bids close."

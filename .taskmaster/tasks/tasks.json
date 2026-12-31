@@ -1218,13 +1218,25 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2026-12-31T09:18:22.795Z"
+      },
+      {
+        "id": "39",
+        "title": "Test the last five functions in a browser",
+        "description": "Country status, country shares, partner webhooks and test persons, refused agent order, erasure, and price approval by a second person. Correct each fault.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T09:58:21.242Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-31T09:18:22.795Z",
-      "taskCount": 38,
-      "completedCount": 36,
+      "lastModified": "2026-12-31T09:58:21.243Z",
+      "taskCount": 39,
+      "completedCount": 37,
       "tags": [
         "master"
       ]

@@ -87,6 +87,7 @@ export function ApplicationActions({
       {canApprove ? (
         <ConfirmDialog
           trigger="Approve application"
+          triggerLabel={`Approve application ${name}`}
           title={`Approve ${name}`}
           description="People can then connect this application. Examine each return address first."
           confirm="Approve"
@@ -97,6 +98,7 @@ export function ApplicationActions({
       ) : null}
       <ConfirmDialog
         trigger="Stop application"
+        triggerLabel={`Stop application ${name}`}
         triggerVariant="outline"
         title={`Stop ${name}`}
         description="The application loses access for all people. It cannot start again."
@@ -126,6 +128,7 @@ export function ShareActions({
       {canApprove ? (
         <ConfirmDialog
           trigger="Approve share"
+          triggerLabel={`Approve share ${share} for ${name}`}
           title={`Approve ${share} for ${name}`}
           description="New payments use this share. Older payments keep their share."
           confirm="Approve share"
@@ -136,6 +139,7 @@ export function ShareActions({
       ) : null}
       <ConfirmDialog
         trigger="Cancel share"
+        triggerLabel={`Cancel share ${share} for ${name}`}
         triggerVariant="outline"
         title={`Cancel ${share} for ${name}`}
         description="The current share stays."
