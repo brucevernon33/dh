@@ -9,6 +9,7 @@ import { FormProblem } from '@/components/reason-dialog';
 import { SecretDialog } from '@/components/secret-dialog';
 import { api, apiMessage } from '@/lib/browser-api';
 import { parseMoney } from '@/lib/money';
+import { paymentPage } from '@/lib/payment-page';
 import { checkKindNames } from '@/lib/text';
 import { text } from '@/lib/use-form';
 
@@ -106,7 +107,7 @@ export function PayRule({ id }: { id: string }) {
     setPending(true);
     setError(null);
     try {
-      window.location.assign((await api.agents.payRule(id)).data.url);
+      window.location.assign(paymentPage((await api.agents.payRule(id)).data.url));
     } catch (problem) {
       setError(apiMessage(problem));
       setPending(false);
@@ -158,7 +159,7 @@ export function StartRule({ agentId, currency }: { agentId: string; currency: st
           // One hour less, because the clock of this computer can be different.
           endsAt: new Date(Date.now() + Number(text(data, 'days')) * DAY - DAY / 24).toISOString(),
         });
-        window.location.assign(checkout.data.url);
+        window.location.assign(paymentPage(checkout.data.url));
       }}
     >
       <Field label="Categories" hint="Put a comma between two categories.">

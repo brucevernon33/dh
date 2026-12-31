@@ -81,6 +81,8 @@ describe('public endpoints', () => {
         'delete /api/v1/organisations/{id}/members/{memberId}',
         'put /api/v1/organisations/{id}/members/{memberId}/budget',
         'get /api/v1/organisations/{id}/agents',
+        'get /api/v1/organisations/{id}/payments',
+        'get /api/v1/organisations/{id}/payments/{paymentId}',
         'get /api/v1/organisations/{id}/invitations',
         'post /api/v1/organisations/{id}/invitations',
         'delete /api/v1/organisations/{id}/invitations/{invitationId}',

@@ -577,6 +577,10 @@ export function listPayments(db: Db, identity: ActorIdentity, page: PageInput) {
     return toPage(rows, limit);
   });
 }
+/** For example "IN-2027-000012". */
+export const invoiceNumber = (countryCode: string, year: number, number: number) =>
+  `${countryCode}-${year}-${String(number).padStart(6, '0')}`;
+
 /** One payment with its number and its parties (rule 7.6). A person can print it. */
 export function getInvoice(db: Db, identity: ActorIdentity, id: string) {
   return withActor(db, identity, async (tx) => {
@@ -603,7 +607,7 @@ export function getInvoice(db: Db, identity: ActorIdentity, id: string) {
       .where(and(eq(payments.id, id), eq(payments.userId, identity.userId)));
     if (!row) throw new NotFoundError();
     const { year, number, ...rest } = row;
-    return { ...rest, number: `${row.countryCode}-${year}-${String(number).padStart(6, '0')}` };
+    return { ...rest, number: invoiceNumber(row.countryCode, year, number) };
   });
 }
 

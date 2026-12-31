@@ -268,3 +268,89 @@ describe('a buyer', () => {
     expect(await spent()).toBe(0);
   });
 });
+
+describe('the payments of an organisation (rules 4.5, 4.8 and 7.6)', () => {
+  const list = (by: Person, page = {}) =>
+    money.listOrganisationPayments(database.app, by, organisationId, page);
+  const invoice = (by: Person, id: string) =>
+    money.getOrganisationInvoice(database.app, by, organisationId, id);
+  const paid = async (needId: string) => {
+    const { paymentId } = await accept(await consented(needId));
+    await pay(paymentId);
+    return paymentId;
+  };
+
+  it('show to the owner and to the finance member, also after the buyer goes', async () => {
+    const needId = await publish();
+    await setBudget(5 * FEE);
+    const first = await paid(needId);
+    const second = await paid(needId);
+    // Nobody paid this checkout, so it is not in the list.
+    await accept(await consented(needId));
+    const { someone: finance } = await join('finance');
+    await organisations.removeMember(database.app, owner, organisationId, buyerMember, meta);
+
+    for (const reader of [owner, finance]) {
+      const { items } = await list(reader);
+      expect(items.map(({ id }) => id)).toEqual([second, first]);
+      expect(items[0]).toMatchObject({
+        kind: 'reward',
+        amount: FEE,
+        refunded: 0,
+        currency: 'INR',
+        status: 'paid',
+        needTitle: 'A new accounting system',
+        paidAt: expect.any(Date),
+      });
+      expect(items[0]?.buyerName).toBeTruthy();
+      expect(await invoice(reader, first)).toMatchObject({
+        id: first,
+        number: expect.stringMatching(/^IN-\d{4}-\d{6}$/),
+        organisationName: 'Acme',
+        countryName: 'India',
+      });
+    }
+    const page = await list(finance, { limit: 1 });
+    expect(page.items.map(({ id }) => id)).toEqual([second]);
+    const next = await list(finance, { limit: 1, cursor: page.nextCursor });
+    expect(next.items.map(({ id }) => id)).toEqual([first]);
+    expect(next.nextCursor).toBeUndefined();
+  });
+
+  it('do not show to the other roles, to a former member or to a stranger', async () => {
+    const needId = await publish();
+    await setBudget(FEE);
+    const id = await paid(needId);
+    for (const role of ['admin', 'poster', 'approver', 'viewer'] as const) {
+      const { someone } = await join(role);
+      await expect(list(someone)).rejects.toBeInstanceOf(ForbiddenError);
+      await expect(invoice(someone, id)).rejects.toBeInstanceOf(ForbiddenError);
+    }
+    await expect(list(buyer)).rejects.toBeInstanceOf(ForbiddenError);
+    const { someone: finance, memberId } = await join('finance');
+    await organisations.removeMember(database.app, owner, organisationId, memberId, meta);
+    await expect(list(finance)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(list(referrer)).rejects.toBeInstanceOf(NotFoundError);
+    await expect(invoice(referrer, id)).rejects.toBeInstanceOf(NotFoundError);
+  });
+
+  it('do not include the own payments of a member or a different organisation', async () => {
+    const [own] = (await money.listPayments(database.app, owner, {})).items;
+    expect(own?.kind).toBe('plan');
+    expect((await list(owner)).items).toEqual([]);
+    await expect(invoice(owner, own?.id as string)).rejects.toBeInstanceOf(NotFoundError);
+    const needId = await publish();
+    await setBudget(FEE);
+    const id = await paid(needId);
+    const stranger = await person();
+    const other = await organisations.create(
+      database.app,
+      stranger,
+      { name: 'Other', countryCode: 'IN' },
+      meta,
+    );
+    await expect(
+      money.getOrganisationInvoice(database.app, stranger, other.id, id),
+    ).rejects.toBeInstanceOf(NotFoundError);
+  });
+});

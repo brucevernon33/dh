@@ -1,12 +1,11 @@
 # Handover
 
-Last update: 2026-12-29
+Last update: 2026-12-31
 
 ## Status
 
-Steps 1 to 12 and tasks 33 and 34 are merged into `main` (PR 14, 2026-12-29).
-Task 13.5 (hold limit) is on the branch `step-13-hold-limit`. Its merge needs a request of the user.
-Step 10 has the payout accounts, the automatic renewal and the SMS adapter.
+Steps 1 to 12 and tasks 13.5, 33 and 34 are merged into `main` (PR 15, 2026-12-29). The CI run of `main` passed.
+Tasks 35, 36 and 37 are complete. They are in the branch `organisation-payments`, in a pull request that waits for a merge. The remaining tasks 13.6 and 17 need keys and answers from the user.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
 - `packages/*`: configuration, database, core rules and design system.
@@ -21,21 +20,25 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 ## Last run
 
-- `docs/architecture/` describes the rules of each step.
-- 29 to 32 correct the gaps of a second comparison, and are merged. `docs/architecture/step-12-checks.md` describes them and the known differences.
-- The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
+- `docs/architecture/` describes the rules of each step. `step-12-checks.md` has the known differences. The provider adapters (Stripe, Razorpay, Twilio) have only simulated tests. No call to a true provider occurred.
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 - 33 prepares the live start: `docker/setup-production.sh` makes `.env.production`, `check-keys.js` tests the keys, and `LEGAL_*` completes the legal pages. `docs/DEPLOY.md` has the steps.
-- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-6ace6e27a14b-amd64.tar`.
-- The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with this archive in an empty Docker.
+- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-790dff31a36a-amd64.tar`. The file with `6ace6e27a14b` is older, without 13.5. No archive has 35 and 36.
+- The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with the older archive in an empty Docker.
 - 13.5: a reward for success without a result goes back to the requester 80 days after the acceptance (user decision, 2026-12-29). Emails go out after 60 and 75 days. `docs/architecture/step-3-money.md` has the rules.
-- The release file in `release/` is older than 13.5. Run `docker/make-release.sh` again after the merge.
+- On 2026-12-29, `deploy.sh` started this archive in an empty Docker with a test mail server, and all services were healthy. Sign-up, the first superadmin and an update had a test only with the older archive.
 - The seed permits only the countries IN and US at sign-up.
+- 35, 2026-12-31: `apps/web/src/lib/payment-page.ts` keeps the test payment page on the present address. Before, a browser on the forwarded Codespace address could not pay. `/opportunities/new` now shows the need for a plan first.
+- A reward between two accounts of one network waits in `/admin/rewards` (`app.hold_linked_reward`). This is a rule, not a fault.
+- 36, 2026-12-31: the owner and the finance member see the payments and the invoices of the organisation on `/organisations/:id/payments`. Migration 0037 adds `app.organisation_payments`, which examines the role. `dh` and `dh_demo` have it. All checks passed, with all 29 browser tests (one corrected and run again).
+- `/prices` gave 500 on 2026-12-31 because the API was off after the Codespace stopped (`NETWORK_ERROR` in the web log). With the API on, the page operates. Start all three services, not only the web.
+- 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place.
+- An organisation cannot earn rewards. The user must decide.
 
 ## Next steps
 
-1. The user examines the local app (built API, worker and web on port 3000). Correct what they find. Do not add `a.py` and `a.sh`.
+1. The user examines the local app. Since 2026-12-31 it uses the separate database `dh_demo` with demo accounts and synthetic data: needs, referrals in most states, reviews, opportunities, organisations and reports (credentials only in the chat). Set `DATABASE_URL` to `dh_demo`, `APP_URL=http://localhost:3000` and `TRUSTED_ORIGINS` to the Codespace address of port 3000. An `https` `APP_URL` refuses the test payments. Set `AUTH_RATE_LIMIT=off` for this local use: a network can make only five accounts, and the demo accounts used them. The file with the old demo passwords is lost. `tester@example.com` is a new account with a plan (password only in the chat). Correct what they find. Do not add `a.py` and `a.sh`.
 2. 17: payouts and renewal in India. Razorpay must confirm that Route can pay individual persons.
 3. Ask Stripe and Razorpay to confirm their limits for held money. `HOLD_DAYS` in `referrals/shared.ts` has the value.
 4. 13.6: test with the true test accounts. The user must supply the keys.
@@ -64,13 +67,12 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-29T09:55Z, event Stop
-- Continue the session: `claude --resume 6ed646d4-3d27-4276-8d3d-ca7fe4a10373`
-- Tasks: 32 of 34 done. In progress:
+- Saved: 2026-12-31T08:13Z, event Stop
+- Continue the session: `claude --resume 67958c98-4dcf-4e66-83eb-a16c8bf90b52`
+- Tasks: 35 of 37 done. In progress:
   - 13 Stripe and Razorpay adapters
-  - 13.5 Rewards longer than the hold limit of the provider (in-progress)
   - 13.6 Test with the true test accounts (pending)
-- Code graph: the update failed. Run `code-review-graph build`
+- Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0
 <!-- auto:end -->

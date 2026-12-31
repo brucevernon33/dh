@@ -478,6 +478,8 @@ export type Invoice = Payment & {
   organisationName: string | null;
   organisationTaxNumber: string | null;
 };
+/** A payment of a member for an organisation. */
+export type OrganisationPayment = Payment & { buyerName: string };
 export type AdminPayment = PaymentRow & { userName: string | null };
 
 /** The totals of a referrer in one currency, less the commission. */
@@ -1539,6 +1541,13 @@ export function createApiClient(options: ApiClientOptions = {}) {
       /** The agents whose limits a buyer can pay. */
       agents: (organisationId: string) =>
         request<FundableAgent[]>('GET', `/organisations/${id(organisationId)}/agents`),
+      /** Only for an owner and a finance member. */
+      payments: (organisationId: string, query: PageQuery = {}) =>
+        request<OrganisationPayment[]>('GET', `/organisations/${id(organisationId)}/payments`, {
+          query,
+        }),
+      invoice: (organisationId: string, paymentId: string) =>
+        request<Invoice>('GET', `/organisations/${id(organisationId)}/payments/${id(paymentId)}`),
       removeMember: (organisationId: string, memberId: string) =>
         request<{ id: string }>(
           'DELETE',

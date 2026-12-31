@@ -4,6 +4,7 @@ import type { Referral } from '@dh/api/client';
 import { ConfirmDialog } from '@/components/confirm-dialog';
 import { ReasonDialog } from '@/components/reason-dialog';
 import { api } from '@/lib/browser-api';
+import { paymentPage } from '@/lib/payment-page';
 
 const NO_CONTACT = 'All sides of the referral can read this text. Do not write contact data.';
 
@@ -31,7 +32,7 @@ export function ReferralActions({
           done="The payment page opens"
           action={async () => {
             const { data } = await api.referrals.accept(id);
-            window.location.assign(data.url);
+            window.location.assign(paymentPage(data.url));
           }}
         />
       ) : null}
