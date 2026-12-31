@@ -6,6 +6,17 @@ import { useState } from 'react';
 import { api, apiMessage } from '@/lib/browser-api';
 import { emailError, text, useForm } from '@/lib/use-form';
 
+const DAY = 86_400_000;
+const MAX_DAYS = 90;
+const endOf = (day: string) => new Date(`${day}T23:59:59`);
+/** The API has the same limit. This check gives the message at the field. */
+function dayError(day: string): string | undefined {
+  if (!day) return 'Select the last day.';
+  const last = new Date(Date.now() + MAX_DAYS * DAY).setHours(23, 59, 59, 999);
+  const end = endOf(day).getTime();
+  return end > Date.now() && end <= last ? undefined : `Select a day in the next ${MAX_DAYS} days.`;
+}
+
 export function NewOpportunityForm() {
   const router = useRouter();
   const toast = useToast();
@@ -15,7 +26,7 @@ export function NewOpportunityForm() {
       title: text(data, 'title').length < 5 ? 'Use 5 to 120 characters.' : undefined,
       description: text(data, 'description').length < 10 ? 'Use 10 to 5000 characters.' : undefined,
       category: text(data, 'category').length < 2 ? 'Use 2 to 60 characters.' : undefined,
-      endsOn: text(data, 'endsOn') ? undefined : 'Select the last day.',
+      endsOn: dayError(text(data, 'endsOn')),
       name: hasPerson && !text(data, 'name') ? 'Enter the name.' : undefined,
       email: hasPerson ? emailError(text(data, 'email')) : undefined,
       permission:
@@ -30,14 +41,14 @@ export function NewOpportunityForm() {
           description: text(data, 'description'),
           category: text(data, 'category'),
           city: text(data, 'city') || null,
-          endsAt: new Date(`${text(data, 'endsOn')}T23:59:59`).toISOString(),
+          endsAt: endOf(text(data, 'endsOn')).toISOString(),
           person: hasPerson ? { name: text(data, 'name'), email: text(data, 'email') } : null,
           permissionConfirmed: hasPerson,
         });
         toast({
           title: hasPerson ? 'We ask the person for consent' : 'Your opportunity is public',
         });
-        router.push(`/opportunities/${saved.id}`);
+        return () => router.push(`/opportunities/${saved.id}`);
       } catch (error) {
         return apiMessage(error);
       }

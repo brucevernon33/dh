@@ -44,7 +44,7 @@ export function NewAgentForm({ organisations }: { organisations: { id: string; n
         ).data;
         if (secret) return setMade({ id, secret });
         toast({ title: 'The agent is ready' });
-        router.push(`/agents/${id}`);
+        return () => router.push(`/agents/${id}`);
       } catch (error) {
         return apiMessage(error);
       }

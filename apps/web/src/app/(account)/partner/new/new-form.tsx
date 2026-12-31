@@ -26,7 +26,7 @@ export function NewPartnerForm() {
           })
         ).data;
         toast({ title: 'Your request waits for approval' });
-        router.push(`/partner/${id}`);
+        return () => router.push(`/partner/${id}`);
       } catch (error) {
         return apiMessage(error);
       }

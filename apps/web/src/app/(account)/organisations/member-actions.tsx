@@ -18,7 +18,7 @@ const ROLE_TEXT: Record<OrganisationRole, string> = {
   poster: 'writes needs',
   approver: 'approves needs and decides referrals',
   buyer: 'pays for referrals, promotions and agents with a monthly budget',
-  finance: 'sees the organisation',
+  finance: 'sees the organisation and its payments',
   viewer: 'sees the organisation',
 };
 

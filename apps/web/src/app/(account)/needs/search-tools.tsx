@@ -17,7 +17,7 @@ export function AskForm({ data }: { data: SearchData }) {
     submit: async (form) => {
       try {
         const { data: filters } = await api.assistant.question(text(form, 'question'));
-        router.push(hrefWith('/needs', toQuery(filters, data)));
+        return () => router.push(hrefWith('/needs', toQuery(filters, data)));
       } catch (error) {
         return apiMessage(error);
       }

@@ -30,7 +30,7 @@ export function NewOrganisationForm({
           taxNumber: text(data, 'taxNumber') || undefined,
         });
         toast({ title: 'Organisation added', description: created.data.name });
-        router.push(`/organisations/${created.data.id}`);
+        return () => router.push(`/organisations/${created.data.id}`);
       } catch (error) {
         return apiMessage(error);
       }

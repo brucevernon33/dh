@@ -3,7 +3,7 @@ import { describe, expect, test } from 'vitest';
 import { canChangeUser, canRevoke, grantableRoles, hasIn } from '@/lib/access';
 import { safeNextPath, withNext } from '@/lib/next-path';
 import { contentSecurityPolicy } from '@/lib/policy';
-import { deviceName } from '@/lib/text';
+import { deviceName, isProtected } from '@/lib/text';
 
 describe('safeNextPath', () => {
   test.each(['/security', '/admin/users?query=a&status=active', '/organisations/1#top'])(
@@ -94,4 +94,16 @@ test('a device name is short', () => {
   expect(deviceName(agent)).toBe('Chrome on Windows');
   expect(deviceName(null)).toBe('Unknown device');
   expect(deviceName('curl/8')).toBe('Unknown device');
+});
+
+describe('isProtected', () => {
+  const consentedAt = '2026-12-01T00:00:00.000Z';
+  test('agrees with the rule in the database', () => {
+    expect(isProtected({ status: 'sent', consentedAt: null })).toBe(true);
+    expect(isProtected({ status: 'successful', consentedAt })).toBe(true);
+    expect(isProtected({ status: 'rejected', consentedAt })).toBe(true);
+    expect(isProtected({ status: 'rejected', consentedAt: null })).toBe(false);
+    expect(isProtected({ status: 'expired', consentedAt })).toBe(false);
+    expect(isProtected({ status: 'expired', consentedAt: null })).toBe(false);
+  });
 });

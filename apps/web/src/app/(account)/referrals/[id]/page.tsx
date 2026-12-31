@@ -10,6 +10,7 @@ import { orNotFound, requireMe, serverApi } from '@/lib/api';
 import { formatMoney } from '@/lib/money';
 import {
   formatDate,
+  isProtected,
   partyNames,
   referralStatusNames,
   scoreText,
@@ -97,7 +98,10 @@ export default async function ReferralPage({ params }: PageProps<'/referrals/[id
           ReactNode,
         ][])
       : []),
-    ['Protected until', formatDate(referral.protectedUntil)],
+    [
+      'Protected until',
+      isProtected(referral) ? formatDate(referral.protectedUntil) : 'No protection',
+    ],
   ];
 
   return (

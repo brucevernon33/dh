@@ -191,9 +191,18 @@ describe('the limits of an opportunity', () => {
       'name of the person',
     );
     await expect(create({ permissionConfirmed: false })).rejects.toThrow('18 or older');
-    await expect(create({ endsAt: new Date(Date.now() + 91 * 86_400_000) })).rejects.toThrow(
+    await expect(create({ endsAt: new Date(Date.now() + 91.1 * 86_400_000) })).rejects.toThrow(
       'last day',
     );
+  });
+
+  it('stays open until the end of day 90', async () => {
+    const endsAt = new Date(Date.now() + 90.9 * 86_400_000);
+    const saved = await opportunities.create(database.app, await member(), {
+      ...input(person()),
+      endsAt,
+    });
+    expect(saved.endsAt).toEqual(endsAt);
   });
 
   it('ends when nobody answers for 14 days', async () => {
