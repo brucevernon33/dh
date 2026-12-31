@@ -1206,13 +1206,25 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2026-12-31T08:13:33.311Z"
+      },
+      {
+        "id": "38",
+        "title": "Test the functions that no browser test operates",
+        "description": "Find buttons without a test, operate them as a user, and correct each fault.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T09:18:22.795Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-31T08:13:33.311Z",
-      "taskCount": 37,
-      "completedCount": 35,
+      "lastModified": "2026-12-31T09:18:22.795Z",
+      "taskCount": 38,
+      "completedCount": 36,
       "tags": [
         "master"
       ]
