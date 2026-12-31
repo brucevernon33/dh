@@ -104,8 +104,24 @@ test('an agent sells, a second agent buys, and an administrator stops the seller
     await expect(limits.getByText('Write "Total" as a number.')).toBeVisible();
     await limits.getByLabel('Total in INR').fill('500');
     await limits.getByLabel('Limit for each order in INR').fill('200');
-    await limits.getByRole('button', { name: 'Continue to payment' }).click();
+    // A second click while the payment page loads must not make a second request.
+    let requests = 0;
+    page.on('request', (request) => {
+      const isRule = new URL(request.url()).pathname.endsWith('/rules');
+      if (request.method() === 'POST' && isRule) requests += 1;
+    });
+    await page.route('**/checkout/test/**', async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 3000));
+      await route.continue();
+    });
+    // The page clicks, because Playwright waits for the new page before its next click.
+    await limits.getByRole('button', { name: 'Continue to payment' }).evaluate((button) => {
+      setTimeout(() => (button as HTMLButtonElement).click(), 0);
+      setTimeout(() => (button as HTMLButtonElement).click(), 2000);
+    });
     await page.waitForURL('**/checkout/test/**');
+    expect(requests).toBe(1);
+    await page.unroute('**/checkout/test/**');
     await expect(page.getByRole('heading', { name: 'Spending limits of an agent' })).toBeVisible();
     await page.getByRole('button', { name: 'Pay', exact: true }).click();
     await page.getByRole('link', { name: 'Continue' }).click();
