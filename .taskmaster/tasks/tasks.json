@@ -1230,12 +1230,24 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2026-12-31T09:58:21.242Z"
+      },
+      {
+        "id": "40",
+        "title": "Correct the protection text of a refused referral",
+        "description": "The referral page shows 'Protected until' also if the person refused consent. Such a referral gives no protection (step-2-referral-core.md). Hide the line for it in apps/web referrals/[id]/page.tsx. Also, the empty text of the need page says that a referral shows only after consent, but a refused referral shows as Closed.",
+        "details": "",
+        "testStrategy": "",
+        "status": "in-progress",
+        "dependencies": [],
+        "priority": "low",
+        "subtasks": [],
+        "updatedAt": "2026-12-31T11:21:50.593Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-31T09:58:21.243Z",
-      "taskCount": 39,
+      "lastModified": "2026-12-31T11:21:50.594Z",
+      "taskCount": 40,
       "completedCount": 37,
       "tags": [
         "master"

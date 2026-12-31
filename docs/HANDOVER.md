@@ -4,7 +4,7 @@ Last update: 2026-12-31
 
 ## Status
 
-Steps 1 to 12 and tasks 13.5 and 33 to 37 are merged into `main` (PR 16, 2026-12-31). The CI run of `main` passed.
+Steps 1 to 12 and tasks 13.5 and 33 to 39 are merged into `main` (PR 17, 2026-12-31). The CI run of `main` passed.
 The remaining tasks 13.6 and 17 need keys and answers from the user.
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
@@ -24,7 +24,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - Search uses the database if `SEARCH_URL` is empty. The Meilisearch tests need `TEST_MEILI_URL=http://127.0.0.1:7700`.
 - The assistant is off until the environment has an `AI_*_KEY` and a global superadmin selects a provider and a model.
 - 33 prepares the live start: `docker/setup-production.sh` makes `.env.production`, `check-keys.js` tests the keys, and `LEGAL_*` completes the legal pages. `docs/DEPLOY.md` has the steps.
-- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-dc7d5227f0a8-amd64.tar`. It has all merged tasks.
+- 34: `docker/make-release.sh` makes one archive with the finished images. `docker/deploy.sh` starts and updates it. The file is in `release/` (not in git): `dh-bc99d6e4f189-amd64.tar`. It has all merged tasks. The file with `dc7d5227f0a8` is older.
 - The full production test, `deploy.sh`, an update, sign-up, the first superadmin and sign-in passed with the older archive in an empty Docker.
 - 13.5: a reward for success without a result goes back to the requester 80 days after the acceptance (user decision, 2026-12-29). Emails go out after 60 and 75 days. `docs/architecture/step-3-money.md` has the rules.
 - On 2026-12-31, `deploy.sh` started this archive in an empty Docker with a test mail server. All services were healthy, and sign-up, email confirmation and sign-in passed. An update and the first superadmin had a test only with an older archive.
@@ -34,7 +34,7 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - A reward between two accounts of one network waits in `/admin/rewards` (`app.hold_linked_reward`). This is a rule, not a fault.
 - 36, 2026-12-31: the owner and the finance member see the payments and the invoices of the organisation on `/organisations/:id/payments`. Migration 0037 adds `app.organisation_payments`, which examines the role. `dh` and `dh_demo` have it. All checks passed, with all 29 browser tests (one corrected and run again).
 - `/prices` gave 500 on 2026-12-31 because the API was off after the Codespace stopped (`NETWORK_ERROR` in the web log). With the API on, the page operates. Start all three services, not only the web.
-- 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. 38: a second test operated the functions that no browser test uses (drafts, refusals, sessions, password, passkey, backup codes, organisation approval, payout and administrator actions). No fault. 39 (branch `button-names-and-tests`): the browser tests now also operate the country status, country shares, partner webhooks and test persons, a refused agent order, a request for erasure, and a price approval by a second person. Each button of a list now has a full name for a screen reader (`triggerLabel` in `confirm-dialog.tsx`). The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place.
+- 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. 38: a second test operated the functions that no browser test uses (drafts, refusals, sessions, password, passkey, backup codes, organisation approval, payout and administrator actions). No fault. 39: the browser tests now also operate the country status, country shares, partner webhooks and test persons, a refused agent order, a request for erasure, and a price approval by a second person. Each button of a list now has a full name for a screen reader (`triggerLabel` in `confirm-dialog.tsx`). The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place. Later on 2026-12-31, a third test as a user on `dh_demo` passed with mouse and keyboard only (44 steps): account, need, opportunity, organisation with approval and payment, and a phone-size screen. 40: it found two incorrect texts, and both are corrected. A refused or expired referral now shows `No protection` (`isProtected` in `lib/text.ts`), and the need page tells when a requester sees the name. These changes are not committed, and the release archive does not have them. The test accounts start with `walk-`.
 - An organisation cannot earn rewards. The user must decide.
 
 ## Next steps
@@ -68,11 +68,12 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2026-12-31T09:18Z, event Stop
-- Continue the session: `claude --resume 67958c98-4dcf-4e66-83eb-a16c8bf90b52`
-- Tasks: 36 of 38 done. In progress:
+- Saved: 2026-12-31T11:26Z, event Stop
+- Continue the session: `claude --resume cdd56c1c-8b70-4933-85b5-e549de87bb7b`
+- Tasks: 37 of 40 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.6 Test with the true test accounts (pending)
+  - 40 Correct the protection text of a refused referral
 - Code graph: updated
 - claude-mem: the worker operates
 - Files that changed after the last handover text: 0

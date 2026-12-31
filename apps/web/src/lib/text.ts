@@ -22,6 +22,7 @@ import type {
   PaymentStatus,
   Payout,
   PlatformRole,
+  Referral,
   ReferralParty,
   ReferralStatus,
   RemovalKind,
@@ -262,6 +263,10 @@ export const referralStatusNames: Record<ReferralStatus, string> = {
   rejected: 'Closed',
   expired: 'Expired',
 };
+
+/** Obeys the same rule as `app.candidate_is_protected` in the database. */
+export const isProtected = ({ status, consentedAt }: Pick<Referral, 'status' | 'consentedAt'>) =>
+  status !== 'expired' && !(status === 'rejected' && consentedAt === null);
 
 export const partyNames: Record<ReferralParty, string> = {
   requester: 'The requester',

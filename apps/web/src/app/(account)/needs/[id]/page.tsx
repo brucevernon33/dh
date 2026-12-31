@@ -127,7 +127,10 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
           <Panel>
             {referrals.data.length === 0 ? (
               <EmptyState as="h3" title="No referrals yet">
-                <p>A referral shows here after the referred person gives consent.</p>
+                <p>
+                  A new referral shows here without a name. You see the name after the person gives
+                  consent and you accept the referral.
+                </p>
               </EmptyState>
             ) : (
               <ReferralList referrals={referrals.data} />
