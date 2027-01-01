@@ -4,7 +4,8 @@ Last update: 2027-01-01
 
 ## Status
 
-Steps 1 to 12 and tasks 13.5 and 33 to 43 are merged into `main` (PR 20, 2026-12-31). The CI run of `main` passed.
+Steps 1 to 12 and tasks 13.5 and 33 to 43 are merged into `main` (PR 21, 2027-01-01).
+All core functions operate locally: on 2027-01-01 all unit, integration (825) and browser (30) tests passed (task 44). `docs/architecture/functional-test.md` has the result of each function and the items that are not tested (true providers, load on the server).
 The remaining tasks 13.6 and 17 need keys and answers from the user. No other task is open (examined on 2027-01-01).
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
@@ -31,6 +32,8 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - 36, 2026-12-31: the owner and the finance member see the payments and the invoices of the organisation on `/organisations/:id/payments`. Migration 0037 adds `app.organisation_payments`, which examines the role. `dh` and `dh_demo` have it. All checks passed, with all 29 browser tests (one corrected and run again).
 - Start all three services, not only the web. If the API is off, pages such as `/prices` give 500.
 - 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. 38: a second test operated the functions that no browser test uses (drafts, refusals, sessions, password, passkey, backup codes, organisation approval, payout and administrator actions). No fault. 39: the browser tests now also operate the country status, country shares, partner webhooks and test persons, a refused agent order, a request for erasure, and a price approval by a second person. Each button of a list now has a full name for a screen reader (`triggerLabel` in `confirm-dialog.tsx`). The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place. Later on 2026-12-31, a third test as a user on `dh_demo` passed with mouse and keyboard only (44 steps): account, need, opportunity, organisation with approval and payment, and a phone-size screen. 40: it found two incorrect texts, and both are corrected. A refused or expired referral now shows `No protection` (`isProtected` in `lib/text.ts`), and the need page tells when a requester sees the name. 41: a test with unusual input found three faults, and all are corrected. A second click during a slow page load made a second organisation or need. Now a `submit` of `useForm` returns a function that opens the next page, and the form stays locked until then. A last day of 90 days is now possible for an opportunity. The text of the finance role tells about the payments. 42: the last day of a need or an opportunity ends in UTC, and `formatLastDay` shows the same day in each zone (India saw one day too many). `leaveTo` in `lib/payment-page.ts` keeps a form locked while a payment page opens. `0.00` is the same as `0` for a limit and a budget. 43: `last-day.test.ts` and `agent.spec.ts` now test the last day in three zones and the second click. The release archive does not have 43, but 43 changes no function. The test accounts start with `walk-`. An organisation cannot earn rewards. The user must decide.
+
+- 45, 2027-01-01: the Codespace restarted and stopped all services. They operate again on `dh_demo`. `.mcp.json` now starts the installed `task-master-ai` (0.43.1), because `npx` exceeded the 30 s limit. A new computer needs `npm install -g task-master-ai@0.43.1`. Lint, types, unit, hook and integration tests passed. No application code changed.
 
 ## Next steps
 
@@ -62,9 +65,9 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2027-01-01T04:04Z, event Stop
-- Continue the session: `claude --resume 0f5c10ea-515c-4a33-a20d-2dc3a8f094d0`
-- Tasks: 41 of 43 done. In progress:
+- Saved: 2027-01-01T11:44Z, event Stop
+- Continue the session: `claude --resume c01391f9-a220-4e0d-8ca4-ceb5f5087547`
+- Tasks: 43 of 45 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.6 Test with the true test accounts (pending)
 - Code graph: updated
