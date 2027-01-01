@@ -4,7 +4,7 @@ Last update: 2027-01-01
 
 ## Status
 
-Steps 1 to 12 and tasks 13.5 and 33 to 43 are merged into `main` (PR 21, 2027-01-01).
+Steps 1 to 12 and tasks 13.5 and 33 to 45 are merged into `main` (PR 22, 2027-01-01).
 All core functions operate locally: on 2027-01-01 all unit, integration (825) and browser (30) tests passed (task 44). `docs/architecture/functional-test.md` has the result of each function and the items that are not tested (true providers, load on the server).
 The remaining tasks 13.6 and 17 need keys and answers from the user. No other task is open (examined on 2027-01-01).
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
@@ -34,6 +34,8 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. 38: a second test operated the functions that no browser test uses (drafts, refusals, sessions, password, passkey, backup codes, organisation approval, payout and administrator actions). No fault. 39: the browser tests now also operate the country status, country shares, partner webhooks and test persons, a refused agent order, a request for erasure, and a price approval by a second person. Each button of a list now has a full name for a screen reader (`triggerLabel` in `confirm-dialog.tsx`). The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place. Later on 2026-12-31, a third test as a user on `dh_demo` passed with mouse and keyboard only (44 steps): account, need, opportunity, organisation with approval and payment, and a phone-size screen. 40: it found two incorrect texts, and both are corrected. A refused or expired referral now shows `No protection` (`isProtected` in `lib/text.ts`), and the need page tells when a requester sees the name. 41: a test with unusual input found three faults, and all are corrected. A second click during a slow page load made a second organisation or need. Now a `submit` of `useForm` returns a function that opens the next page, and the form stays locked until then. A last day of 90 days is now possible for an opportunity. The text of the finance role tells about the payments. 42: the last day of a need or an opportunity ends in UTC, and `formatLastDay` shows the same day in each zone (India saw one day too many). `leaveTo` in `lib/payment-page.ts` keeps a form locked while a payment page opens. `0.00` is the same as `0` for a limit and a budget. 43: `last-day.test.ts` and `agent.spec.ts` now test the last day in three zones and the second click. The release archive does not have 43, but 43 changes no function. The test accounts start with `walk-`. An organisation cannot earn rewards. The user must decide.
 
 - 45, 2027-01-01: the Codespace restarted and stopped all services. They operate again on `dh_demo`. `.mcp.json` now starts the installed `task-master-ai` (0.43.1), because `npx` exceeded the 30 s limit. A new computer needs `npm install -g task-master-ai@0.43.1`. Lint, types, unit, hook and integration tests passed. No application code changed.
+
+- 46 and 47, 2027-01-01, branch `need-page-offers` (pull request open, not merged): the page of an open need has the button `Promote this need` (`permissions.promote`) and a maximum of three related opportunities for its requester (`listRelated`, `GET /api/v1/needs/{id}/opportunities`). `step-11-opportunities.md` has the rules. All tests passed; one browser tab crashed (memory), and its test passed alone. The release archive does not have this change. Possible later: a bundle of plan and promotion, and a higher plan (after 13.6).
 
 ## Next steps
 
@@ -65,12 +67,27 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2027-01-01T11:44Z, event Stop
+- Saved: 2027-01-01T12:46Z, event Stop
 - Continue the session: `claude --resume c01391f9-a220-4e0d-8ca4-ceb5f5087547`
-- Tasks: 43 of 45 done. In progress:
+- Tasks: 43 of 47 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.6 Test with the true test accounts (pending)
+  - 46 Promote button on the need page
+  - 47 Related opportunities on the need page
 - Code graph: updated
 - claude-mem: the worker operates
-- Files that changed after the last handover text: 0
+- Files that changed after the last handover text: 14
+  - `apps/api/src/client/index.ts`
+  - `apps/api/src/opportunity-routes.ts`
+  - `apps/api/src/schemas.ts`
+  - `apps/api/test/app.int.test.ts`
+  - `apps/api/test/discovery.int.test.ts`
+  - `apps/web/e2e/opportunity.spec.ts`
+  - `apps/web/e2e/promotion.spec.ts`
+  - `apps/web/src/app/(account)/needs/[id]/need-actions.tsx`
+  - `apps/web/src/app/(account)/needs/[id]/page.tsx`
+  - `docs/architecture/step-11-opportunities.md`
+  - `packages/core/src/needs/index.ts`
+  - `packages/core/src/opportunities/index.ts`
+  - and 2 more
 <!-- auto:end -->

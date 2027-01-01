@@ -1302,13 +1302,37 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2027-01-01T11:44:22.494Z"
+      },
+      {
+        "id": "46",
+        "title": "Promote button on the need page",
+        "description": "Show a link to /promotions/new?need=<id> on the page of a published need, only to its requester and only while the need can have a promotion.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2027-01-01T13:04:02.954Z"
+      },
+      {
+        "id": "47",
+        "title": "Related opportunities on the need page",
+        "description": "Show public opportunities that are related to the need, with the same visibility rules as the opportunity list. Add core, API, client, page and tests.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2027-01-01T13:04:03.037Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2027-01-01T11:44:22.494Z",
-      "taskCount": 45,
-      "completedCount": 43,
+      "lastModified": "2027-01-01T13:04:03.037Z",
+      "taskCount": 47,
+      "completedCount": 45,
       "tags": [
         "master"
       ]

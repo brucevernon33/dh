@@ -12,6 +12,13 @@ Rules 2.3 and 5.4 to 5.6. The code is in `packages/core/src/opportunities`.
 6. The referrer accepts or refuses. An accepted request makes a usual referral for that need.
 7. The person gives a second consent, for this need. Only then can the requester get the data.
 
+## Related opportunities
+
+The page of an open need shows a maximum of three opportunities to its requester (`listRelated`). They are in the same country, and have the same category or almost the same title. The list does not contain:
+
+- opportunities of the requester or of a member of the organisation of the need
+- opportunities for which this need has a request that the actor can see
+
 ## Safety
 
 - The database keeps the name and the email as encrypted text in `opportunity_candidates`. Only the author reads this row.

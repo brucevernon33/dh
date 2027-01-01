@@ -208,7 +208,10 @@ describe('a buyer', () => {
     expect((await referrals.get(database.app, buyer, referralId)).actions).toEqual(['accept']);
     const need = await needs.get(database.app, buyer, needId);
     expect(need).toMatchObject({ isRequester: true });
-    expect(Object.values(need.permissions).some(Boolean)).toBe(false);
+    // A promotion is a payment.
+    expect(Object.entries(need.permissions).filter(([, allowed]) => allowed)).toEqual([
+      ['promote', true],
+    ]);
     await expect(needs.close(database.app, buyer, needId, meta)).rejects.toBeInstanceOf(
       ForbiddenError,
     );

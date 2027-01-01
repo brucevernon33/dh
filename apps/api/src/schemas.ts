@@ -338,6 +338,7 @@ export const need = z
       approve: z.boolean(),
       close: z.boolean(),
       refer: z.boolean(),
+      promote: z.boolean(),
     }),
   })
   .openapi('Need') satisfies z.ZodType<Need>;
