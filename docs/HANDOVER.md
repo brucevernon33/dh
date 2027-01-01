@@ -33,6 +33,8 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 - Start all three services, not only the web. If the API is off, pages such as `/prices` give 500.
 - 37, 2026-12-31: a test as a user on the local site passed, through a copy of the `https` Codespace address. 121 pages of three roles opened without a fault. The browser suite gave 28 of 29. The other test had a tab crash (memory) and passed alone. No code changed. 38: a second test operated the functions that no browser test uses (drafts, refusals, sessions, password, passkey, backup codes, organisation approval, payout and administrator actions). No fault. 39: the browser tests now also operate the country status, country shares, partner webhooks and test persons, a refused agent order, a request for erasure, and a price approval by a second person. Each button of a list now has a full name for a screen reader (`triggerLabel` in `confirm-dialog.tsx`). The links in the local emails start with `http://localhost:3000`. A browser on a different computer must use the Codespace address in their place. Later on 2026-12-31, a third test as a user on `dh_demo` passed with mouse and keyboard only (44 steps): account, need, opportunity, organisation with approval and payment, and a phone-size screen. 40: it found two incorrect texts, and both are corrected. A refused or expired referral now shows `No protection` (`isProtected` in `lib/text.ts`), and the need page tells when a requester sees the name. 41: a test with unusual input found three faults, and all are corrected. A second click during a slow page load made a second organisation or need. Now a `submit` of `useForm` returns a function that opens the next page, and the form stays locked until then. A last day of 90 days is now possible for an opportunity. The text of the finance role tells about the payments. 42: the last day of a need or an opportunity ends in UTC, and `formatLastDay` shows the same day in each zone (India saw one day too many). `leaveTo` in `lib/payment-page.ts` keeps a form locked while a payment page opens. `0.00` is the same as `0` for a limit and a budget. 43: `last-day.test.ts` and `agent.spec.ts` now test the last day in three zones and the second click. The release archive does not have 43, but 43 changes no function. The test accounts start with `walk-`. An organisation cannot earn rewards. The user must decide.
 
+- 45, 2027-01-01: the Codespace restarted and stopped all services. They operate again on `dh_demo`. `.mcp.json` now starts the installed `task-master-ai` (0.43.1), because `npx` exceeded the 30 s limit. A new computer needs `npm install -g task-master-ai@0.43.1`. Lint, types, unit, hook and integration tests passed. No application code changed.
+
 ## Next steps
 
 1. The user examines the local app. Since 2026-12-31 it uses the separate database `dh_demo` with demo accounts and synthetic data: needs, referrals in most states, reviews, opportunities, organisations and reports (credentials only in the chat). Set `DATABASE_URL` to `dh_demo`, `APP_URL=http://localhost:3000` and `TRUSTED_ORIGINS` to the Codespace address of port 3000. An `https` `APP_URL` refuses the test payments. Set `AUTH_RATE_LIMIT=off` for this local use: a network can make only five accounts, and the demo accounts used them. The file with the old demo passwords is lost. `tester@example.com` is a new account with a plan (password only in the chat). Correct what they find. Do not add `a.py` and `a.sh`.
@@ -63,9 +65,9 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2027-01-01T06:37Z, event Stop
-- Continue the session: `claude --resume de568bd8-bd99-4c01-a827-db0af5224359`
-- Tasks: 42 of 44 done. In progress:
+- Saved: 2027-01-01T11:44Z, event Stop
+- Continue the session: `claude --resume c01391f9-a220-4e0d-8ca4-ceb5f5087547`
+- Tasks: 43 of 45 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.6 Test with the true test accounts (pending)
 - Code graph: updated

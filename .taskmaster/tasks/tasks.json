@@ -1290,13 +1290,25 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2027-01-01T06:37:20.315Z"
+      },
+      {
+        "id": "45",
+        "title": "Correct the errors after the restart",
+        "description": "Start the stopped containers and services. Start the Taskmaster MCP server from the installed program, because npx exceeded the 30 s limit. Run all checks again.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2027-01-01T11:44:22.494Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2027-01-01T06:37:20.315Z",
-      "taskCount": 44,
-      "completedCount": 42,
+      "lastModified": "2027-01-01T11:44:22.494Z",
+      "taskCount": 45,
+      "completedCount": 43,
       "tags": [
         "master"
       ]

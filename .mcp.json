@@ -8,8 +8,8 @@
     },
     "task-master-ai": {
       "type": "stdio",
-      "command": "npx",
-      "args": ["-y", "task-master-ai@0.43.1"],
+      "command": "task-master-ai",
+      "args": [],
       "env": {
         "TASK_MASTER_TOOLS": "standard"
       }
