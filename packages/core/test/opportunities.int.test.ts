@@ -305,3 +305,94 @@ describe('a report about an agent (rule 17.1)', () => {
     await expect(report(await member())).rejects.toThrow(NotFoundError);
   });
 });
+
+describe('the opportunities that are related to a need', () => {
+  /** Each test has its own category, so that it does not find the rows of another test. */
+  async function needIn(userId: string, category: string, title = 'Zebra quilt') {
+    const id = await need(userId);
+    await query('update needs set category = $2, title = $3 where id = $1', [id, category, title]);
+    return id;
+  }
+  const offer = async (category: string, title = 'Somebody can help you', author?: ActorIdentity) =>
+    (
+      await opportunities.create(database.app, author ?? (await member()), {
+        ...input(),
+        category,
+        title,
+      })
+    ).id;
+  const related = async (actor: ActorIdentity, needId: string) =>
+    (await opportunities.listRelated(database.app, actor, needId)).map(({ id }) => id);
+
+  it('have the same category or almost the same title', async () => {
+    const requester = await member(false);
+    const needId = await needIn(requester.userId, 'Harbour work', 'Crane driver for the harbour');
+    const byCategory = await offer('harbour WORK');
+    const byTitle = await offer('Transport', 'Crane driver for a harbour');
+    await offer('Cooking');
+    expect(await related(requester, needId)).toEqual([byTitle, byCategory]);
+  });
+
+  it('are three or fewer, and the newest are first', async () => {
+    const requester = await member(false);
+    const needId = await needIn(requester.userId, 'Beekeeping');
+    const ids: string[] = [];
+    for (let index = 0; index < 4; index += 1) ids.push(await offer('Beekeeping'));
+    expect(await related(requester, needId)).toEqual(ids.slice(1).reverse());
+  });
+
+  it('do not contain an opportunity that the requester cannot use', async () => {
+    const requester = await member();
+    const needId = await needIn(requester.userId, 'Glass work');
+    await offer('Glass work', 'My own opportunity', requester);
+    const [asked, hidden, old, foreign] = [
+      await offer('Glass work'),
+      await offer('Glass work'),
+      await offer('Glass work'),
+      await offer('Glass work'),
+    ];
+    const waiting = await opportunities.create(database.app, await member(), {
+      ...input(person()),
+      category: 'Glass work',
+    });
+    expect(waiting.status).toBe('waiting');
+    await opportunities.request(database.app, requester, { id: asked, needId });
+    await query('update opportunities set hidden_at = now() where id = $1', [hidden]);
+    await query(`update opportunities set ends_at = now() - interval '1 hour' where id = $1`, [
+      old,
+    ]);
+    await query(`update opportunities set country_code = 'US' where id = $1`, [foreign]);
+    expect(await related(requester, needId)).toEqual([]);
+  });
+
+  it('do not contain an opportunity of a member of the organisation', async () => {
+    const [requester, colleague] = [await member(), await member()];
+    const needId = await needIn(requester.userId, 'Clock repair');
+    const fromColleague = await offer('Clock repair', undefined, colleague);
+    expect(await related(requester, needId)).toEqual([fromColleague]);
+    const [organisation] = await query(
+      `insert into organisations (name, country_code) values ('Clocks', 'IN') returning id`,
+    );
+    for (const [userId, role] of [
+      [requester.userId, 'owner'],
+      [colleague.userId, 'poster'],
+    ]) {
+      await query(
+        'insert into organisation_members (organisation_id, user_id, role) values ($1, $2, $3)',
+        [organisation.id, userId, role],
+      );
+    }
+    await query('update needs set organisation_id = $2 where id = $1', [needId, organisation.id]);
+    expect(await related(requester, needId)).toEqual([]);
+  });
+
+  it('are only for the requester of an open need', async () => {
+    const [requester, other] = [await member(false), await member(false)];
+    const needId = await needIn(requester.userId, 'Rope making');
+    await offer('Rope making');
+    await expect(related(other, needId)).rejects.toThrow(NotFoundError);
+    expect(await related(requester, needId)).toHaveLength(1);
+    await query(`update needs set ends_at = now() - interval '1 hour' where id = $1`, [needId]);
+    expect(await related(requester, needId)).toEqual([]);
+  });
+});

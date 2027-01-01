@@ -185,6 +185,7 @@ describe('public endpoints', () => {
         'post /api/v1/admin/partner-shares/{id}/approve',
         'post /api/v1/admin/partner-shares/{id}/cancel',
         'get /api/v1/needs/{id}/similar',
+        'get /api/v1/needs/{id}/opportunities',
         'get /api/v1/me/searches',
         'post /api/v1/me/searches',
         'patch /api/v1/me/searches/{id}',

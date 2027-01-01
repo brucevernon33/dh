@@ -2,6 +2,7 @@ import { Badge, EmptyState, Notice } from '@dh/ui';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { RemoveActions } from '@/components/moderation-actions';
+import { OpportunityList } from '@/components/opportunity-list';
 import { BackLink, Facts, PageHead, Panel } from '@/components/page-head';
 import { one, Pager } from '@/components/pager';
 import { ReferralList } from '@/components/referral-list';
@@ -27,7 +28,12 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
   const api = await serverApi();
   const need = await orNotFound(api.needs.get((await params).id));
   const cursor = one((await searchParams).cursor);
-  const referrals = need.isRequester ? await api.needs.referrals(need.id, { cursor }) : null;
+  const [referrals, related] = need.isRequester
+    ? await Promise.all([
+        api.needs.referrals(need.id, { cursor }),
+        api.needs.opportunities(need.id).then(({ data }) => data),
+      ])
+    : [null, []];
 
   // The person can stop before a second post for the same need.
   const similar = need.permissions.submit ? (await api.needs.similar(need.id)).data : [];
@@ -137,6 +143,19 @@ export default async function NeedPage({ params, searchParams }: PageProps<'/nee
             )}
           </Panel>
           <Pager path={`/needs/${need.id}`} query={{ cursor }} nextCursor={referrals.nextCursor} />
+        </section>
+      ) : null}
+      {related.length > 0 ? (
+        <section aria-labelledby="related" className="mt-14">
+          <h2 id="related" className="mb-2 text-[clamp(1.75rem,3.2vw,2.5rem)] leading-tight">
+            Related opportunities
+          </h2>
+          <p className="mb-5 text-muted">
+            Referrers offer these persons and leads now. Ask for one with this need.
+          </p>
+          <Panel>
+            <OpportunityList items={related} />
+          </Panel>
         </section>
       ) : null}
     </>

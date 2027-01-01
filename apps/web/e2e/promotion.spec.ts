@@ -7,6 +7,7 @@ import {
   newPerson,
   open,
   publishNeed,
+  settled,
   setUpAuthenticator,
 } from './helpers';
 
@@ -26,12 +27,21 @@ test('a person bids for an hour, buys a free position, and an administrator remo
   await page.getByRole('link', { name: 'Promote a need' }).click();
   await expect(page.getByText('You have no public need')).toBeVisible();
   const title = `A payroll system ${bossPerson.email.slice(4, 12)}`;
-  await publishNeed(page, title);
+  const needId = await publishNeed(page, title);
   await open(page, '/promotions/new');
   await expect(page.getByText('A yearly plan is necessary')).toBeVisible();
   await buyPlan(page);
+  // The newest need is the usual selection. Thus, this test needs a second one.
+  await publishNeed(page, 'A different need');
 
-  await open(page, '/promotions/new');
+  await open(boss, `/needs/${needId}`);
+  await expect(boss.getByRole('link', { name: 'Refer a person' })).toBeVisible();
+  await expect(boss.getByRole('link', { name: 'Promote this need' })).toHaveCount(0);
+  await open(page, `/needs/${needId}`);
+  await page.getByRole('link', { name: 'Promote this need' }).click();
+  await page.waitForURL(`**/promotions/new?need=${needId}`);
+  await settled(page);
+  await expect(page.getByLabel('Need')).toHaveValue(needId);
   // The first hour of each group can close while the test operates. The second cannot.
   await page
     .getByRole('button', { name: /^Bid for/ })
@@ -44,7 +54,7 @@ test('a person bids for an hour, buys a free position, and an administrator remo
   await dialog.getByLabel(/^Highest price/).fill('20');
   await dialog.getByRole('button', { name: 'Save bid' }).click();
   await expect(page.getByText('Your bid: ₹20')).toBeVisible();
-  await examine(page, '/promotions/new');
+  await examine(page, `/promotions/new?need=${needId}`);
 
   await page
     .getByRole('button', { name: /^Buy for/ })

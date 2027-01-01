@@ -76,6 +76,20 @@ it('shows needs that are almost the same as a draft', async () => {
   expect(similar.map((need) => need.id)).toEqual([id]);
 });
 
+it('shows opportunities that are related to a need, only to its requester', async () => {
+  const needId = await publish({ category: 'Boat repair' });
+  await addPlan(database, reader.id);
+  const { data } = await reader.client.opportunities.create({
+    title: 'A team that repairs boats',
+    description: 'They have nine years of work.',
+    category: 'Boat repair',
+    endsAt: new Date(Date.now() + 9 * 86_400_000).toISOString(),
+  });
+  const related = (await author.client.needs.opportunities(needId)).data;
+  expect(related.map((item) => schemas.opportunity.parse(item).id)).toEqual([data.id]);
+  await expect(reader.client.needs.opportunities(needId)).rejects.toMatchObject({ status: 404 });
+});
+
 it('keeps saved searches', async () => {
   const { searches } = reader.client;
   const saved = await searches.create({ name: 'Jobs', filters: { type: 'job' }, alerts: true });

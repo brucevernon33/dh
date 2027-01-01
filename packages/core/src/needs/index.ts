@@ -143,6 +143,8 @@ export function toNeed({ role, authorId, score, hiddenAt, testPartnerId, ...need
       close: has(CLOSERS, row) && need.status !== 'closed',
       // A member of the organisation cannot earn its reward.
       refer: role === null && isOpen(row),
+      // Test data has no promotion. The purchase examines the plan and the country.
+      promote: isRequester(row) && isOpen(row) && testPartnerId === null,
     },
   };
 }

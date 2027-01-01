@@ -22,7 +22,7 @@ test('an opportunity waits for consent and becomes a referral', async ({ browser
   await buyPlan(page);
   await buyPlan(requester);
   const need = 'A finance lead for our office';
-  await publishNeed(requester, need);
+  const needPath = `/needs/${await publishNeed(requester, need)}`;
 
   const title = `A finance lead from ${candidate.email.slice(4, 8).replace(/\d/g, 'x')}`;
   await open(page, '/opportunities/new');
@@ -54,6 +54,13 @@ test('an opportunity waits for consent and becomes a referral', async ({ browser
   await expect(visitor.getByText('You gave your consent')).toBeVisible();
 
   await open(requester, '/opportunities');
+  await expect(requester.getByRole('link', { name: title })).toBeVisible();
+  // The page of the need shows it too, but only to the requester.
+  await open(page, needPath);
+  await expect(page.getByRole('heading', { name: 'Related opportunities' })).toHaveCount(0);
+  await open(requester, needPath);
+  await expect(requester.getByRole('heading', { name: 'Related opportunities' })).toBeVisible();
+  await examine(requester, needPath);
   await requester.getByRole('link', { name: title }).click();
   await requester.getByLabel('Your need').selectOption({ label: need });
   await requester.getByRole('button', { name: 'Send request' }).click();

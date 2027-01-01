@@ -229,7 +229,14 @@ export type Need = {
   createdAt: IsoDateTime;
   isRequester: boolean;
   /** The actions that the signed-in user can do now. */
-  permissions: { edit: boolean; submit: boolean; approve: boolean; close: boolean; refer: boolean };
+  permissions: {
+    edit: boolean;
+    submit: boolean;
+    approve: boolean;
+    close: boolean;
+    refer: boolean;
+    promote: boolean;
+  };
 };
 
 export const REFERRAL_STATUSES = [
@@ -1632,6 +1639,9 @@ export function createApiClient(options: ApiClientOptions = {}) {
       mine: (query: PageQuery = {}) => request<Need[]>('GET', '/me/needs', { query }),
       /** Public needs with almost the same text. */
       similar: (needId: string) => request<Need[]>('GET', `/needs/${id(needId)}/similar`),
+      /** Public opportunities that the requester can ask for with this need. */
+      opportunities: (needId: string) =>
+        request<Opportunity[]>('GET', `/needs/${id(needId)}/opportunities`),
       get: (needId: string) => request<Need>('GET', `/needs/${id(needId)}`),
       create: (body: NeedInput) => request<Need>('POST', '/needs', { body }),
       update: (needId: string, body: NeedInput) =>

@@ -13,13 +13,18 @@ export function NeedActions({
 }: {
   need: Pick<Need, 'id' | 'organisationId' | 'permissions'>;
 }) {
-  const { edit, submit, approve, close, refer } = need.permissions;
-  if (!(edit || submit || approve || close || refer)) return null;
+  const { edit, submit, approve, close, refer, promote } = need.permissions;
+  if (!(edit || submit || approve || close || refer || promote)) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {refer ? (
         <Button asChild>
           <Link href={`/needs/${need.id}/refer`}>Refer a person</Link>
+        </Button>
+      ) : null}
+      {promote ? (
+        <Button asChild variant="outline">
+          <Link href={`/promotions/new?need=${need.id}`}>Promote this need</Link>
         </Button>
       ) : null}
       {submit ? (

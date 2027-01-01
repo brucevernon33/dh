@@ -135,7 +135,14 @@ describe('a need', () => {
       currency: 'INR',
       requesterName: 'Asha Rao',
       protectionDays: 180,
-      permissions: { edit: true, submit: true, approve: false, close: true, refer: false },
+      permissions: {
+        edit: true,
+        submit: true,
+        approve: false,
+        close: true,
+        refer: false,
+        promote: false,
+      },
     });
     await expect(needs.get(database.app, second, need.id)).rejects.toThrow(NotFoundError);
   });
@@ -151,7 +158,7 @@ describe('a need', () => {
       { needId: need.id, paymentConfirmed: true },
       meta,
     );
-    expect(published.status).toBe('published');
+    expect(published).toMatchObject({ status: 'published', permissions: { promote: true } });
     const seen = await needs.get(database.app, second, need.id);
     expect(seen.permissions).toEqual({
       edit: false,
@@ -159,6 +166,7 @@ describe('a need', () => {
       approve: false,
       close: false,
       refer: true,
+      promote: false,
     });
     const list = await search.needs({ db: database.app, index: null }, second, {
       type: 'service',

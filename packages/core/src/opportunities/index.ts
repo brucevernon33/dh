@@ -1,5 +1,5 @@
 import { type ActorIdentity, type Db, schema, type Tx, withActor, withContext } from '@dh/db';
-import { and, desc, eq, inArray, lt, or, type SQL, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, lt, ne, or, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { isUniqueViolation } from '../database-errors.ts';
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from '../errors.ts';
@@ -30,6 +30,7 @@ const MAX_DAYS = 90;
 const MAX_EACH_DAY = 20;
 /** The person has the same time as for a referral. */
 const CONSENT_DAYS = 14;
+const MAX_RELATED = 3;
 const email = z.email().max(254);
 
 export type OpportunityInput = {
@@ -108,6 +109,12 @@ async function readPage(tx: Tx, userId: string, page: PageInput, filter: SQL | u
   );
 }
 
+const isPublicOpportunity = () =>
+  and(
+    eq(opportunities.status, 'public'),
+    sql`${opportunities.hiddenAt} is null and ${opportunities.endsAt} > now()`,
+  );
+
 /** The public opportunities, newest first. */
 export const list = (
   db: Db,
@@ -120,12 +127,49 @@ export const list = (
       identity.userId,
       input,
       and(
-        eq(opportunities.status, 'public'),
-        sql`${opportunities.hiddenAt} is null and ${opportunities.endsAt} > now()`,
+        isPublicOpportunity(),
         input.countryCode ? eq(opportunities.countryCode, input.countryCode) : undefined,
       ),
     ),
   );
+
+/**
+ * The public opportunities that the requester can use for this need: the same category or a title
+ * that is almost the same. It uses no model. A member of the organisation cannot earn its reward.
+ */
+export const listRelated = (
+  db: Db,
+  identity: ActorIdentity,
+  needId: string,
+): Promise<Opportunity[]> =>
+  withActor(db, identity, async (tx) => {
+    const { userId } = identity;
+    const need = await readNeed(tx, userId, needId);
+    if (!isRequester(need)) throw new NotFoundError();
+    if (!isOpen(need)) return [];
+    const similarity = sql`similarity(${opportunities.title}, ${need.title})`;
+    const rows = await tx
+      .select(columns)
+      .from(opportunities)
+      .where(
+        and(
+          isPublicOpportunity(),
+          eq(opportunities.countryCode, need.countryCode),
+          ne(opportunities.authorId, userId),
+          sql`(lower(${opportunities.category}) = lower(${need.category}) or ${similarity} >= 0.3)`,
+          sql`not exists (select 1 from opportunity_requests r
+            where r.opportunity_id = ${opportunities.id} and r.need_id = ${need.id})`,
+          need.organisationId
+            ? sql`not exists (select 1 from organisation_members m
+                where m.organisation_id = ${need.organisationId}
+                  and m.user_id = ${opportunities.authorId} and m.removed_at is null)`
+            : undefined,
+        ),
+      )
+      .orderBy(sql`${similarity} desc`, desc(opportunities.id))
+      .limit(MAX_RELATED);
+    return rows.map((row) => view(row, userId));
+  });
 
 export const listMine = (
   db: Db,

@@ -36,6 +36,19 @@ export function addOpportunityRoutes(
   app.openapi(
     createRoute({
       method: 'get',
+      path: '/api/v1/needs/{id}/opportunities',
+      ...signedIn,
+      request: { params: schemas.idParam },
+      responses: { 200: many(schemas.opportunity), ...errors },
+    }),
+    async (c) => {
+      const data = await opportunities.listRelated(db, c.get('actor'), c.req.valid('param').id);
+      return c.json({ data: wire(data) }, 200);
+    },
+  );
+  app.openapi(
+    createRoute({
+      method: 'get',
       path: '/api/v1/me/open-needs',
       ...signedIn,
       responses: { 200: one(z.array(schemas.openNeed)), ...errors },
