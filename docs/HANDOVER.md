@@ -4,7 +4,8 @@ Last update: 2027-01-01
 
 ## Status
 
-Steps 1 to 12 and tasks 13.5 and 33 to 43 are merged into `main` (PR 20, 2026-12-31). The CI run of `main` passed.
+Steps 1 to 12 and tasks 13.5 and 33 to 43 are merged into `main` (PR 21, 2027-01-01).
+All core functions operate locally: on 2027-01-01 all unit, integration (825) and browser (30) tests passed (task 44). `docs/architecture/functional-test.md` has the result of each function and the items that are not tested (true providers, load on the server).
 The remaining tasks 13.6 and 17 need keys and answers from the user. No other task is open (examined on 2027-01-01).
 The user permits pushes of each completed part (2026-12-28). A merge into `main` needs a request.
 
@@ -62,9 +63,9 @@ The user permits pushes of each completed part (2026-12-28). A merge into `main`
 
 A hook writes this part. Do not change it. The text above is by Claude and can be older.
 
-- Saved: 2027-01-01T04:04Z, event Stop
-- Continue the session: `claude --resume 0f5c10ea-515c-4a33-a20d-2dc3a8f094d0`
-- Tasks: 41 of 43 done. In progress:
+- Saved: 2027-01-01T06:37Z, event Stop
+- Continue the session: `claude --resume de568bd8-bd99-4c01-a827-db0af5224359`
+- Tasks: 42 of 44 done. In progress:
   - 13 Stripe and Razorpay adapters
   - 13.6 Test with the true test accounts (pending)
 - Code graph: updated

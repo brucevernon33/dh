@@ -1278,13 +1278,25 @@
         "priority": "medium",
         "subtasks": [],
         "updatedAt": "2026-12-31T13:40:13.137Z"
+      },
+      {
+        "id": "44",
+        "title": "Test all core functions",
+        "description": "Run all checks on main and record the result of each core function in docs/architecture/functional-test.md.",
+        "details": "",
+        "testStrategy": "",
+        "status": "done",
+        "dependencies": [],
+        "priority": "medium",
+        "subtasks": [],
+        "updatedAt": "2027-01-01T06:37:20.315Z"
       }
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2027-01-01T04:02:24.993Z",
-      "taskCount": 43,
-      "completedCount": 41,
+      "lastModified": "2027-01-01T06:37:20.315Z",
+      "taskCount": 44,
+      "completedCount": 42,
       "tags": [
         "master"
       ]
