@@ -1237,11 +1237,11 @@
         "description": "The referral page shows 'Protected until' also if the person refused consent. Such a referral gives no protection (step-2-referral-core.md). Hide the line for it in apps/web referrals/[id]/page.tsx. Also, the empty text of the need page says that a referral shows only after consent, but a refused referral shows as Closed.",
         "details": "",
         "testStrategy": "",
-        "status": "in-progress",
+        "status": "done",
         "dependencies": [],
         "priority": "low",
         "subtasks": [],
-        "updatedAt": "2026-12-31T11:21:50.593Z"
+        "updatedAt": "2027-01-01T04:02:24.992Z"
       },
       {
         "id": "41",
@@ -1282,9 +1282,9 @@
     ],
     "metadata": {
       "version": "1.0.0",
-      "lastModified": "2026-12-31T13:40:13.137Z",
+      "lastModified": "2027-01-01T04:02:24.993Z",
       "taskCount": 43,
-      "completedCount": 40,
+      "completedCount": 41,
       "tags": [
         "master"
       ]
